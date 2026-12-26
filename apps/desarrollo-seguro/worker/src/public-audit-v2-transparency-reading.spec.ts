@@ -209,3 +209,12 @@ describe("conexión de lo ya observado: lo que no puede existir no aplica", () =
     });
   });
 });
+
+describe("TR-B1 no afirma que falte el rechazo con un control sin clasificar", () => {
+  it.each(["Disagree", "No, gracias", "No consentir", "Desactivar todas"])("«%s»", (text) => {
+    const result = readPublicAuditV2Transparency(facts({
+      controlNodes: [control("Aceptar todo"), control("Configurar"), control(text)],
+    }));
+    expect(states(result)["TR-B1"]).toBe("not_measured");
+  });
+});

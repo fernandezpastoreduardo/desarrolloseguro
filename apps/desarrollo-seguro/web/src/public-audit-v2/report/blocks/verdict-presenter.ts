@@ -1,3 +1,4 @@
+import { countNotEvaluatedControls, selectDimensionMissingReasons } from "./dimension-missing-presenter.js";
 import { CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION } from "./current-rubric.js";
 import { resolveTransparencyCardState } from "./transparency-presenter.js";
 import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
@@ -47,6 +48,8 @@ export type VerdictModel = {
   readonly summary: { readonly title: string; readonly description: string } | null;
   /** Explicación de las dos restas por almacenamiento; `null` si no hay ambos hechos o no hay cifra. */
   readonly twoStorageFactsNote: string | null;
+  /** Por qué cada parte «No evaluada» lo está (lista vacía si el informe no lo permite explicar). */
+  readonly missingReasons: readonly string[];
   readonly score: VerdictScore;
   /** Dictamen 43 §2: informe antiguo sin medición del aviso; sin cifra global y con «Metodología anterior». */
   readonly inconclusiveBeforeChoice: boolean;
@@ -252,11 +255,11 @@ function selectPresentedKeyPoints(report: PublicAuditReport, inconclusive: boole
 }
 
 /**
- * «Comprobaciones sin medir» cuenta los controles esenciales no observados. Un 0 no se muestra (`null`) si el informe tiene
+ * «Comprobaciones sin medir» suma los controles esenciales no observados y los controles de la nota sin evaluar. Un 0 no se muestra (`null`) si el informe tiene
  * otra cosa sin medir o sin ejecutar: la misma página la nombra.
  */
 function selectUnmeasuredCount(report: PublicAuditReport): number | null {
-  const count = report.coverage.unobserved.length;
+  const count = report.coverage.unobserved.length + countNotEvaluatedControls(selectSingleScore(report));
   if (count > 0) return count;
   const transparency = "transparencyMeasurement" in report ? report.transparencyMeasurement : undefined;
   const accessibility = "accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined;
@@ -309,6 +312,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     firstLayerNote: selectFirstLayerNote(report, single),
     dimensions: provisionalHttpNoteApplies ? null : selectPresentedDimensions(report, inconclusive),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
+    missingReasons: selectDimensionMissingReasons(selectSingleScore(report)),
     rubricNotice: inconclusive ? null : selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
     accessibility: resolveAccessibilityCardState("accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined),

@@ -24,7 +24,7 @@ describe("coherencia del informe guardado 0f41bd10", () => {
     show();
     const coverage = region("Qué pudimos comprobar y qué no");
     expect(coverage).not.toHaveTextContent("Ninguna fase quedó a medias");
-    expect(coverage).toHaveTextContent("El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.");
+    expect(coverage).toHaveTextContent("El análisis asistido no forma parte de esta versión del informe y no afecta a la nota.");
   });
 
   it("2. con señales sin medir no dice «0 comprobaciones sin medir»", () => {
@@ -44,13 +44,25 @@ describe("coherencia del informe guardado 0f41bd10", () => {
     expect(block).not.toBeNull();
     expect(block).not.toHaveTextContent("inconclusive");
     expect(block).not.toHaveTextContent("La observación de esta etapa no se completó");
-    expect(block.textContent!.match(/DS-DNS-01 · No aplica/gu)).toHaveLength(3);
-    expect(block).toHaveTextContent("outcome: observed");
+    // Con la comprobación medida al cargar, sus otras fases no se listan.
+    expect(block).toHaveTextContent("Que el nombre de la web se localiza (DNS) · medido");
+    expect(block).not.toHaveTextContent("Tras aceptar");
+    expect(block).not.toHaveTextContent("outcome:");
+  });
+
+  it("4 bis. una comprobación sin medir al cargar lista sus fases posteriores como «No aplica»", () => {
+    const value = report() as { deterministicMeasurements: { observations: Array<Record<string, unknown>> } } & Record<string, unknown>;
+    const rows = value.deterministicMeasurements.observations.filter((item) => item.controlId === "DS-DNS-01");
+    const initial = rows.find((item) => item.phase === "before_consent")!;
+    // La carga inicial queda como una fila sin medir real del mismo informe, con su misma fase y referencia.
+    Object.assign(initial, { ...rows.find((item) => item.status === "unknown"), phase: "before_consent", observationRef: initial.observationRef });
+    const block = show(value).querySelector<HTMLElement>("#connection-security")!;
+    expect(block.textContent!.match(/Que el nombre de la web se localiza \(DNS\) · No aplica/gu)).toHaveLength(3);
   });
 
   it("5. con un aviso visible sin opciones no dice que no hay mecanismos", () => {
     const container = show();
-    expect(container).toHaveTextContent("sin opciones que pudiéramos reconocer");
+    expect(container).toHaveTextContent("sin botones para elegir");
     expect(container).not.toHaveTextContent("ni mecanismos destinados a gestionarlo");
     expect(container).toHaveTextContent("Se detectaron indicios de un aviso; no se localizaron opciones para elegir.");
   });

@@ -125,7 +125,7 @@ export function buildBrowserStateModel(
     counts,
     providers: [...providers.values()].sort((left, right) => left.name.localeCompare(right.name, "es")),
     unrecognized,
-    rows: rows.map(toRow),
+    rows: orderNumberedKeys(rows.map(toRow)),
   };
 }
 
@@ -193,4 +193,16 @@ function cookieAttributes(row: CookieEvidence): string {
 
 function yesNo(value: boolean): string {
   return value ? "sí" : "no";
+}
+
+const NUMBERED_KEY = /#(\d+)$/u;
+
+/** Las «clave no reconocida #n» se muestran por número, ocupando los mismos huecos que traían. */
+function orderNumberedKeys(rows: BrowserStateRow[]): BrowserStateRow[] {
+  const slots = rows.flatMap((row, index) => (NUMBERED_KEY.test(row.name) ? [index] : []));
+  const sorted = slots.map((index) => rows[index]!)
+    .sort((left, right) => Number(NUMBERED_KEY.exec(left.name)![1]) - Number(NUMBERED_KEY.exec(right.name)![1]));
+  const result = [...rows];
+  slots.forEach((slot, position) => { result[slot] = sorted[position]!; });
+  return result;
 }

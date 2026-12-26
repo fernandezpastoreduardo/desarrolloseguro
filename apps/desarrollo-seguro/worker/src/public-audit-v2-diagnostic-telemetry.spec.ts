@@ -180,3 +180,19 @@ describe("createJsonLinePublicAuditV2Diagnostic: consent and report events", () 
     expect(write).not.toHaveBeenCalled();
   });
 });
+
+describe("public audit V2 diagnostic of a rejected processor result", () => {
+  const event = { stage: "processor", code: "public_processor_result_invalid" } as const;
+
+  it("writes the closed name of the rejected part", () => {
+    const lines: string[] = [];
+    createJsonLinePublicAuditV2Diagnostic((line) => lines.push(line))({ ...event, resultRejection: "report" });
+    expect(JSON.parse(lines[0] ?? "null")).toEqual({ type: "public_audit_v2_diagnostic", ...event, resultRejection: "report" });
+  });
+
+  it("drops the event when the rejected part is open text", () => {
+    const lines: string[] = [];
+    createJsonLinePublicAuditV2Diagnostic((line) => lines.push(line))({ ...event, resultRejection: "_ga=valor" as never });
+    expect(lines).toEqual([]);
+  });
+});

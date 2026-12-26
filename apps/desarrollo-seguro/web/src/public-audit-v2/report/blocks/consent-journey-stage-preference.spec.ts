@@ -10,7 +10,7 @@ const paragraphs = (notes: PublishedConsentStageNoteV2[]) => {
 };
 // Literales del dictamen n.º 43, tal como llegaron de la central.
 const notice = "Durante las dos cargas independientes realizadas no se identificaron tecnologías sujetas a consentimiento. La web muestra un aviso informativo, sin opciones para elegir. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.";
-const only = "Solo se observó una preferencia de interfaz de la web. En las observaciones realizadas no se identificó un valor que identifique al usuario ni su envío a terceros.";
+const only = "Solo se observó una preferencia de interfaz de la web. En las observaciones realizadas no se observó que identificara directamente al usuario ni que se enviara a terceros.";
 
 describe("CLAVES: texto de «no aplica» según lo visto", () => {
   it("el literal A1 solo sin aviso ni preferencia", () => {
@@ -60,7 +60,7 @@ describe("CLAVES: texto de «no aplica» según lo visto", () => {
 
   it("reCAPTCHA se nombra sin acusar", () => {
     const text = CONSENT_STAGE_NOTE_COPY.recaptcha_exemption_undetermined;
-    expect(text).toMatch(/reCAPTCHA.*Google.*según su proveedor.*abusos/u);
+    expect(text).toMatch(/reCAPTCHA.*Google.*según la documentación del proveedor.*abusos/u);
     expect(text).not.toMatch(/incumpl|infrac|sin permiso|rastre|seguimiento/iu);
   });
 });

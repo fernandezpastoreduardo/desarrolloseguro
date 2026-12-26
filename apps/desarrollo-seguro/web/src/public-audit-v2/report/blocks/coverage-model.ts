@@ -1,5 +1,5 @@
 import type { PublicAuditReport } from "../report-block.js";
-import { getCauseLabel, getLimitationLabel, getLimitationScopeLabel, getPhaseLabel, getStageLabel, getTimelineStateLabel } from "../public-audit-report-copy.js";
+import { getCauseLabel, getReportLimitationLabel, getLimitationScopeLabel, getPhaseLabel, getStageLabel, getTimelineStateLabel } from "../public-audit-report-copy.js";
 import type { ReportStateId } from "../../copy/report-state-copy.js";
 import { ASSISTED_ANALYSIS_NOT_AVAILABLE, isAssistedAnalysisSkipped } from "./stage-cause.js";
 
@@ -73,7 +73,7 @@ export function selectCoverage(report: PublicAuditReport): CoverageModel {
         const scopeLabel = code === "accept_withdraw_not_executed_in_version"
           ? `${getPhaseLabel("accepted")} y ${getPhaseLabel("withdrawn")}`
           : scope ? getLimitationScopeLabel(scope) : null;
-        return { key: `${code}:${index}`, label: getLimitationLabel(code), scope: scopeLabel };
+        return { key: `${code}:${index}`, label: getReportLimitationLabel(report, code), scope: scopeLabel };
       }),
       ...(report.timeline.some(isAssistedAnalysisSkipped)
         ? [{ key: ASSISTED_ANALYSIS_NOT_AVAILABLE, label: getCauseLabel(ASSISTED_ANALYSIS_NOT_AVAILABLE), scope: null }]

@@ -2,6 +2,7 @@ import { createServer } from "node:https";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { chromium } from "playwright";
+import { repeatOnHostNetworkChange } from "./public-audit-host-network-change-fixtures.js";
 import { PublicAuditCdpNetworkInterceptorV1, type PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 
 const { createEphemeralHttpsFixture } = createRequire(import.meta.url)(
@@ -151,7 +152,7 @@ describe("public audit CDP network interceptor v1", () => {
     expect(session.calls).toContainEqual({ method: "Network.disable", params: {} });
   });
 
-  it("captures and replays an HTTPS document through Chromium without exposing its canary", async () => {
+  it("captures and replays an HTTPS document through Chromium without exposing its canary", () => repeatOnHostNetworkChange(async () => {
     const hostname = "scan-fixture.example.net";
     const canary = "cdp-interceptor-response-canary";
     const html = `<html><body>${canary}</body></html>`;
@@ -236,7 +237,7 @@ describe("public audit CDP network interceptor v1", () => {
       await browser?.close().catch(() => undefined);
       if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-  }, 30_000);
+  }), 30_000);
 });
 
 function networkRequest(overrides: Record<string, unknown> = {}) {

@@ -12,6 +12,7 @@ import {
   type PublicAuditAccessibilityLoadResultV1,
   type PublicAuditAccessibilityProfileV1,
 } from "@desarrolloseguro/core";
+import type { PublicAuditAccessibilityReasonCodeV1 } from "@desarrolloseguro/core/public-audit-accessibility-limits-v1";
 import { checkPublicAuditV2AccessibilityLanguage } from "./public-audit-v2-accessibility-check-language.js";
 import { checkPublicAuditV2AccessibilityPageTitle } from "./public-audit-v2-accessibility-check-page-title.js";
 import { checkPublicAuditV2AccessibilityImageAlternatives } from "./public-audit-v2-accessibility-check-image-alternative.js";
@@ -35,10 +36,12 @@ export type AccessibilityPageSnapshotV1 = {
   title: string | null;
   elements: readonly PublicAuditAccessibilityElementV1[];
   /**
-   * `true` si menos de la mitad de los candidatos visibles que necesitan nombre están en el árbol de accesibilidad (un aviso
-   * cubría la página y no se pudo leer el fondo). Las comprobaciones que dependen del árbol quedan no evaluables.
+   * `true` si menos de la mitad de los candidatos visibles que necesitan nombre están en el árbol de accesibilidad (no se
+   * pudo leer el fondo). Las comprobaciones que dependen del árbol quedan no evaluables.
    */
   treeUnavailable?: boolean;
+  /** `true` si se vio un diálogo de aviso de cookies o privacidad. Sin él no se publica que un aviso cubriera la página. */
+  noticeObserved?: boolean;
 };
 
 /** Datos de la carga que van a la evidencia. No contienen valores de la página. */
@@ -94,17 +97,22 @@ function outcomeOf(
     case "page_title_missing":
       return checkPublicAuditV2AccessibilityPageTitle({ observation, title: snapshot.title });
     case "image_text_alternative_missing":
-      if (snapshot.treeUnavailable === true) return blockedOutcome("element_not_evaluable", variant);
+      if (snapshot.treeUnavailable === true) return blockedOutcome(unreadTreeReason(snapshot), variant);
       return checkPublicAuditV2AccessibilityImageAlternatives({ observation, variant, elements });
     case "form_field_name_missing":
-      if (snapshot.treeUnavailable === true) return blockedOutcome("element_not_evaluable");
+      if (snapshot.treeUnavailable === true) return blockedOutcome(unreadTreeReason(snapshot));
       return checkPublicAuditV2AccessibilityFormFieldNames({ observation, elements });
     case "link_or_button_name_missing":
-      if (snapshot.treeUnavailable === true) return blockedOutcome("element_not_evaluable");
+      if (snapshot.treeUnavailable === true) return blockedOutcome(unreadTreeReason(snapshot));
       return checkPublicAuditV2AccessibilityLinkOrButtonNames({ observation, elements });
     case "viewport_zoom_restricted":
       return checkPublicAuditV2AccessibilityViewportZoom({ observation, viewportMeta: viewportMetaOf(elements) });
   }
+}
+
+/** La causa que nombra un aviso solo se publica si se observó uno. */
+function unreadTreeReason({ noticeObserved }: AccessibilityPageSnapshotV1): PublicAuditAccessibilityReasonCodeV1 {
+  return noticeObserved === true ? "notice_covering_page" : "element_not_evaluable";
 }
 
 function toLoadResult(

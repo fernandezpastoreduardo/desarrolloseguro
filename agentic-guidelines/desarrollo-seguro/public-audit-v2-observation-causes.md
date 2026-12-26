@@ -95,8 +95,8 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
   es `null`. Luna no vuelve provisional la nota ni impide `complete`.
 - Su causa es propia: `causeCode: assisted_analysis_not_available` (EE1, 2026-12-24). Ya no se reutiliza
   `capture_observation_incomplete`, que describía la captura y se mostraba bajo «Análisis asistido». El texto público es
-  «El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.» (pendiente de aprobación en
-  `textos-a-comprobar-por-el-abogado.md`, AA-1). Los informes ya publicados con la causa antigua siguen siendo válidos y
+  «El análisis asistido no forma parte de esta versión del informe y no afecta a la nota.» (literal del
+  dictamen 40 B4; `textos-a-comprobar-por-el-abogado.md`, AA-1). Los informes ya publicados con la causa antigua siguen siendo válidos y
   su texto se conserva en la interfaz.
 - En `diagnostics` la omisión tiene efecto propio: `{ stage: luna_analysis, code: assisted_analysis_not_available,
   effect: stage_skipped }`, sin `controlId`. No es un fallo ni aparece como `assessment_incomplete`. Un fallo real de
@@ -178,7 +178,7 @@ Canal de transporte (2026-12-25): el origen de la respuesta y la presencia de ca
 
 - Causa medida de la intermitencia de bigmat.es (`consent_page_load_incomplete`): una de las cargas seguidas de una auditoría recibía `429`. Ni `load` ni el reposo de red fallaban (0 peticiones abiertas, 3 s): `pageLoad` es `incomplete` por el estado HTTP `>= 400`.
 - La observación publica, solo en el diagnóstico interno de `observe`, `loadDetail`: `statusCode`, `retryAfterSeconds` (si el sitio lo envía como entero), `loadOutcome`, `quiet`, `elapsedMs` y las peticiones abiertas (host, tipo de recurso y antigüedad; nunca URL ni valores). Es un campo opcional del diagnóstico: no entra en ningún mensaje persistido ni en el contrato de salida del ejecutor.
-- Regla: si una observación queda `incomplete` con estado `429` o `503` y la red en reposo, el ejecutor espera `Retry-After` (máximo 20 s; 15 s si no lo indica) y repite la observación UNA vez, con un `afterObserve` nuevo. Se conserva la segunda observación, sea cual sea. No se reintenta ningún otro estado ni una carga lenta. No se rebaja ninguna exigencia: una segunda negativa sigue siendo carga incompleta y el informe lo dice como hasta ahora.
+- Regla: si una observación queda `incomplete` con estado `429` o `503` y la red en reposo, el ejecutor espera `Retry-After` (máximo 20 s; 15 s si no lo indica) y repite la observación UNA vez, con un `afterObserve` nuevo. Se conserva la segunda observación, sea cual sea. No se reintenta ningún otro estado ni una carga lenta. No se rebaja ninguna exigencia: una segunda negativa sigue siendo carga incompleta y el informe lo dice como hasta ahora. El reintento recorre las mismas fases de progreso: el ejecutor escribe cada fase una sola vez, porque el worker rechaza una secuencia repetida y perdería la observación entera.
 - Un script de terceros que no responde impide el evento `load`: la carga se agota por presupuesto (`loadOutcome: load_timeout`) y la observación es `incomplete`. Ese caso no se ha cambiado (ver la pregunta pendiente en el informe de la tarea).
 
 ## Lectura estable de cookies y almacenamiento, y tercera carga (mac/cargas)
