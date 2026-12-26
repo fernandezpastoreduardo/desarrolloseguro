@@ -60,6 +60,10 @@ describe("«pagar o aceptar» sin nada que restar", () => {
     ],
   } as unknown as PublicAuditPublishedSingleScoreV1;
 
+  it("arriba conserva la frase de la primera pantalla", () => {
+    expect(selectDimensionMissing(unscored).map(({ headline }) => headline)).toEqual(["Falta la parte de Privacidad: no pudimos comprobar qué ocurre después de rechazar."]);
+  });
+
   it("dice «Sin nota» y que el rechazo no se pudo probar", () => {
     expect(reasons(unscored)).toEqual([
       "Privacidad: Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.",

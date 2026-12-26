@@ -31,11 +31,6 @@ export function selectDimensionMissing(score: PublicAuditPublishedSingleScoreV1 
       out.push({ reason, headline: reason });
     }
     if (score.dimensions[dimension].status !== "not_evaluated") continue;
-    if (dimension === "privacy" && paidRejectionUntested(score)) {
-      const reason = `${COPY.names.privacy}: ${COPY.paidRejectNoScore}`;
-      out.push({ reason, headline: reason });
-      continue;
-    }
     const missing = score.controls.filter((c) => c.status === "not_evaluated" && CONTROL_DIMENSION[c.controlId] === dimension);
     if (missing.length === 0) continue;
     const parts = missing.map((c) => {
@@ -45,7 +40,10 @@ export function selectDimensionMissing(score: PublicAuditPublishedSingleScoreV1 
     const name = COPY.names[dimension];
     const reason = COPY.sentence(name, parts.join("; "));
     const onlyAfterReject = missing.every((c) => AFTER_REJECT_CONTROLS.has(c.controlId) && c.observation !== PAID);
-    out.push({ reason, headline: onlyAfterReject ? COPY.onlyAfterReject(name) : reason });
+    const headline = onlyAfterReject ? COPY.onlyAfterReject(name) : reason;
+    // «Pagar o aceptar» sin nada que restar: la frase de arriba no cambia; la fila de Privacidad explica que no hay nota.
+    const unscoredPaid = dimension === "privacy" && paidRejectionUntested(score);
+    out.push({ reason: unscoredPaid ? `${name}: ${COPY.paidRejectNoScore}` : reason, headline });
   }
   return out;
 }

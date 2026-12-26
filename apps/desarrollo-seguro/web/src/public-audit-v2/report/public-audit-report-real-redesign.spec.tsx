@@ -11,17 +11,25 @@ import { parsePublicAuditReportResponse } from "./public-audit-report-parser.js"
 const DIR = join(dirname(new URL(import.meta.url).pathname), "../../../e2e/fixtures/real-reports");
 const load = (name: string) => parsePublicAuditReportResponse(JSON.parse(readFileSync(join(DIR, `${name}.json`), "utf8")));
 
+// Variante sintética de «legal-findings» con el hallazgo de identificador tras rechazar (rúbrica y nota recalculadas).
+const loadIdentifierAfterReject = (attempted: boolean) => {
+  const raw = JSON.parse(readFileSync(join(DIR, "../identifier-after-reject.json"), "utf8")) as { evidence: Record<string, unknown>[] };
+  for (const row of raw.evidence) if (row.type === "identifier_transmission" && attempted) row.attempted = true;
+  return parsePublicAuditReportResponse(raw);
+};
+
 describe("informes reales en el rediseño", () => {
   afterEach(cleanup);
 
   it("pagar o aceptar: dice arriba qué parte falta y no la repite debajo", () => {
     const model = selectVerdict(load("paid-alternative"));
-    // V4: con la alternativa de pago y nada que restar, la frase dice «Sin nota» y que el rechazo no se pudo probar.
-    expect(model.missingHeadline).toEqual(["Privacidad: Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo."]);
+    expect(model.missingHeadline).toEqual(["Falta la parte de Privacidad: no pudimos comprobar qué ocurre después de rechazar."]);
     render(<PublicAuditReportView report={load("paid-alternative")} />);
     expect(screen.getAllByText(model.missingHeadline[0]!)).toHaveLength(1);
-    // La frase ya dicha arriba no se repite en «Notas por partes».
-    expect(model.missingReasons).not.toContain(model.missingHeadline[0]);
+    // V4: la fila de Privacidad explica que no hay nota, sin sustituir la frase de arriba.
+    const row = screen.getByText("Privacidad: Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.").closest("li");
+    expect(row).toHaveTextContent("Privacidad");
+    expect(screen.getAllByText("Privacidad: Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.")).toHaveLength(1);
   });
 
   it.each(["paid-alternative", "legal-findings"])("«%s» no usa vocabulario vetado", (name) => {
@@ -46,5 +54,18 @@ describe("informes reales en el rediseño", () => {
   it("sin hallazgos jurídicos no hay hueco arriba", () => {
     const { container } = render(<PublicAuditReportView report={load("paid-alternative")} />);
     expect(container.querySelector(".ds-verdict__lead")).toBeNull();
+  });
+});
+
+describe("identificador tras rechazar en su tarjeta jurídica", () => {
+  afterEach(cleanup);
+
+  it.each([
+    [false, "se acreditó la transmisión a un proveedor de seguimiento de un identificador ya guardado en el navegador."],
+    [true, "la página intentó transmitir a un proveedor de seguimiento un identificador ya guardado en el navegador."],
+  ])("pinta qué pasa y qué hacer (envío bloqueado: %s)", (attempted, happens) => {
+    render(<PublicAuditReportView report={loadIdentifierAfterReject(attempted)} />);
+    const card = screen.getByText(new RegExp(happens.replaceAll(".", "\\."), "u")).closest("article, li, section")!;
+    expect(card).toHaveTextContent("Revisar que el rechazo detenga esos envíos.");
   });
 });

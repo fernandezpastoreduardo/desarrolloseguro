@@ -57,3 +57,23 @@ for (const name of CASES) {
     }
   }
 }
+
+test("pagar o aceptar: la fila de Privacidad explica que no hay nota", async ({ page }) => {
+  await open(page, "paid-alternative");
+  await expect(page.locator(".ds-dimension-summary__list li").filter({ hasText: "Privacidad: Sin nota." }))
+    .toContainText("no se pudo probar el rechazo");
+});
+
+for (const attempted of [false, true]) {
+  test(`identificador tras rechazar: la tarjeta pinta qué pasa y qué hacer (bloqueado: ${attempted})`, async ({ page }) => {
+    const report = JSON.parse(readFileSync(new URL("./fixtures/identifier-after-reject.json", import.meta.url), "utf8")) as {
+      reportId: string; hostname: string; evidence: Record<string, unknown>[];
+    };
+    for (const row of report.evidence) if (row.type === "identifier_transmission" && attempted) row.attempted = true;
+    await page.route("**/public-audit-v2/reports/*", (route) => route.fulfill({ json: report }));
+    await page.goto(`/app/v2/?audit-report=${report.reportId}&audit-host=${report.hostname}`);
+    const happens = attempted ? "intentó transmitir a un proveedor de seguimiento" : "se acreditó la transmisión a un proveedor de seguimiento";
+    await expect(page.getByText(new RegExp(happens, "u")).first()).toBeVisible();
+    await expect(page.getByText("Revisar que el rechazo detenga esos envíos.")).toBeVisible();
+  });
+}
