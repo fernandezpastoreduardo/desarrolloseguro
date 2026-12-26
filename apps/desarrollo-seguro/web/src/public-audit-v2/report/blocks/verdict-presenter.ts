@@ -16,6 +16,7 @@ import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { resolveAccessibilityCardState, type AccessibilityCardState, type PublishedDimensions } from "./dimension-summary-model.js";
+import { selectDeclaredData, type DeclaredDataModel } from "./declared-data/declared-data-presenter.js";
 import { selectKeyPoints, type KeyPointsModel } from "./key-points-presenter.js";
 import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
 import { capSentence50For } from "./cap-sentence.js";
@@ -80,6 +81,8 @@ export type VerdictModel = {
   /** Nota única: título y texto del hallazgo con el aviso ya visible (dictamen 44, B). */
   readonly firstLayerNote: { readonly title: string | null; readonly text: string } | null;
   readonly installedBeforeChoiceNote: { readonly title: string | null; readonly text: string } | null;
+  /** Datos que la web declara recoger (Transparencia): hueco propio, no depende de la cifra ni del tope de hechos. */
+  readonly declaredData: DeclaredDataModel | null;
   /** «Lo que debes saber»: hechos cortos tras los jurídicos; `null` si no hay nada o la cifra está oculta por el aviso provisional. */
   readonly keyPoints: KeyPointsModel | null;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
@@ -365,6 +368,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     rubricNotice: inconclusive ? null : selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
     ...selectUnscoredCards(report),
+    declaredData: selectDeclaredData(report),
     keyPoints: provisionalHttpNoteApplies ? null
       : selectPresentedKeyPoints(presented, inconclusive, selectFirstLayerNote(report, single) !== null),
   };

@@ -7,6 +7,7 @@ import { VerdictScoreChips, VerdictScoreNotes } from "./verdict-score-notes.js";
 import type { VerdictModel } from "./verdict-presenter.js";
 import { VerdictOverview } from "./verdict-overview.js";
 import type { ReactNode } from "react";
+import { DeclaredDataBlock } from "./declared-data/declared-data-block.js";
 import "./verdict.scss";
 
 /**
@@ -59,6 +60,7 @@ export function VerdictBlock({ model, lead = null, leadPending = false }: { mode
       {(leadPending || (Array.isArray(lead) ? lead.length > 0 : lead !== null)) && (
         <div className="ds-verdict__lead" data-pending={leadPending || undefined}>{lead}</div>
       )}
+      {model.declaredData !== null && <DeclaredDataBlock model={model.declaredData} />}
       <VerdictOverview model={model} />
     </article>
   );

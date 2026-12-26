@@ -25,6 +25,7 @@ Estado: **en implementación** (2026-12-26): RD-1, RD-2, RD-3, RD-4 y RD-7 hecha
 | R17 | (P5) Los pendientes de confirmar y las pistas de revisión van en la vista de su tema, no en el resumen. |
 | R18 | (P6) El interés legítimo va en «Cookies y aviso». |
 | R19 | P1, P2, P4, P7, P8 y P12 se consultarán al abogado más adelante; entretanto valen los textos actuales y los provisionales. |
+| R20 | El listado de datos que la web declara recoger si aceptas es un hallazgo importante de **Transparencia**, no jurídico: hueco propio tras los jurídicos, visible siempre que haya dato, fuera del tope de «Lo que debes saber» (RD-15). |
 
 ## 2. Qué sustituye de `public-audit-v2-report-ui.md`
 
@@ -84,6 +85,14 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **Aceptación:** con 5 hallazgos jurídicos salen los 5 y ningún otro hecho; con 2 jurídicos, como máximo 2 más; sin jurídicos, hasta 4; no aparece «según el orden de la metodología» ni «Hay N hechos más» para los jurídicos; los hechos que no caben siguen en su bloque o vista.
 - **Pruebas:** `key-points-presenter.spec.ts` parametrizada por combinaciones; casos reales de pagar o aceptar y de dos hallazgos jurídicos.
 - **Hecho:** el botón sustituto (REJ2) no se repite si ya lo dicen la nota L4 o el hallazgo de persistencia. «Hay N hechos más…» solo cuenta técnicos que no caben tras otro técnico que sí salió. El destacado de datos declarados (RD-15) no cuenta para el tope.
+
+### RD-15. Datos que la web declara recoger (Transparencia)
+
+- **Alcance:** destacado propio en el resumen, después de los hallazgos jurídicos y antes de «Lo que debes saber» (R20). Rótulo «Transparencia»: sin «Hallazgo jurídico acreditado», precepto, organismo, «Qué hacer», AEPD ni lenguaje de incumplimiento, y no cuenta en el recuento de incumplimientos ni en el tope de cuatro. Lista corta de cuatro y el resto en «Ver todo»; solo nombres de datos, sin citas ni destinatarios.
+- **Contrato** (opcional, `transparencyMeasurement.declaredData`; ausente = no pintar): `status` `"declared" | "none_recognized" | "unreadable" | "not_applicable"`; `reason` `null | "no_notice" | "no_accept_option" | "notice_unread" | "time_limit" | "read_error"`; `sourcesRead` `("notice" | "panel")[]`; `sourcesNotRead` `{source, reason: "time_limit" | "read_error" | "not_offered"}[]`; `items` `{code, recipients: ("partners" | "providers" | "third_parties" | "collaborators")[] no vacío, sources: ("notice" | "panel")[] no vacío}[]`. `declared` ⇔ `items` no vacío.
+- **Orden de pintado:** `precise_location`, `location`, `browsing_data`, `ip_address`, `cookie_identifiers`, `unique_identifiers`, `device_identifiers`, `device_characteristics`, `devices_used`, `interactions`, `profile_data`, `email`, `phone`, `name`, `registration_data`, `personal_data`.
+- Solo `declared` pinta. Con alguna fuente sin leer por `time_limit` o `read_error` se dice que puede faltar algo (RS-18).
+- **Pendiente (motor):** `core` valida las claves de `transparencyMeasurement` de forma cerrada; hay que añadir `declaredData` a su contrato antes de publicarlo, o el informe no se podrá mostrar.
 
 ### RD-3. Hallazgos jurídicos y normativa arriba
 
