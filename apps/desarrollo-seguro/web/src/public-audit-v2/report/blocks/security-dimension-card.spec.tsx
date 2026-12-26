@@ -24,7 +24,7 @@ describe("tarjeta «Seguridad» en «Notas por partes»", () => {
 
   it("«Medida» parcial: nota propia, comprobaciones resueltas, «Provisional» y aviso de que no cuenta", () => {
     const row = renderReport({ securityDimension: PARTIAL });
-    expect(row.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Seguridad: 95 de 100");
+    expect(normalized(row)).toContain("Seguridad: 95 de 100");
     expect(row.getAttribute("data-state")).toBe("scored");
     for (const text of ["Provisional", "3 de 6 comprobaciones resueltas.", NOT_IN_GLOBAL]) {
       expect(row.textContent).toContain(text);
@@ -41,7 +41,7 @@ describe("tarjeta «Seguridad» en «Notas por partes»", () => {
   it("con menos de la mitad medida: «No evaluada» y «Nota provisional no disponible.», sin cifra", () => {
     const row = renderReport({ securityDimension: { ...PARTIAL, score: null, measured: 2 } });
     expect(normalized(row)).toBe("Seguridad: No evaluada Nota provisional no disponible.");
-    expect(row.querySelector('[role="img"]')).toBeNull();
+    expect(row.querySelector("svg")).toBeNull();
   });
 
   it("sin ninguna comprobación medida: «No evaluada»", () => {
@@ -64,7 +64,7 @@ describe("tarjeta «Seguridad» en «Notas por partes»", () => {
     });
     const { container } = render(<PublicAuditReportView report={{ ...base, securityDimension: PARTIAL }} />);
     expect(rowOf(container).textContent).toContain(NOT_IN_GLOBAL);
-    expect(container.querySelector('[data-dimension="privacy"] [role="img"]')?.getAttribute("aria-label")).toBe("Privacidad: 85 de 100");
+    expect(normalized(container.querySelector('[data-dimension="privacy"]')!)).toContain("Privacidad: 85 de 100");
     expect(findVocabularyViolations(container.querySelector(".ds-dimension-summary")?.textContent ?? "", { expectLegalConsequences: false })).toEqual([]);
   });
 

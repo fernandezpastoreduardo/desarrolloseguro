@@ -533,6 +533,7 @@ Constantes en `before-choice-connections-copy.ts`: `RECAPTCHA_NOT_CONFIRMED`; `O
 | INT-4 | Tipo de evidencia | «Identificador que la web intentó transmitir a un proveedor (envío bloqueado)» |
 | PAGO-2 | «Pagar o aceptar» sin nada que restar | «Privacidad: Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.» |
 
+- **Desde el rediseño (PR 505)** la tarjeta jurídica solo muestra el título de GA-1; las frases GA-2 y GA-3 ya no se pintan (el detalle es INT-1).
 - **Por confirmar:** el hallazgo jurídico con solo intento conserva título («acceso a identificadores»), cita y bloque de consecuencias del completado.
 
 - **Por confirmar (intentos bloqueados tras rechazar):** `tracking_identifier_request_after_reject` («se observaron peticiones … que incluían parámetros…») y `tracking_request_attempt_after_reject` pueden apoyarse solo en intentos que el análisis bloqueó. El literal del dictamen 52 para el intento dice «Antes de cualquier interacción…»; no hay variante para después de rechazar y no se ha inventado.
@@ -589,3 +590,17 @@ Provisionales, sin comprobar.
 | NP-8 | Transparencia sin nota por falta de medición | «No se pudo comprobar lo suficiente» | Provisional. |
 
 - NP-7 con la sección «Incompleto» (alguna señal sin medir) va seguido del literal de NP-4.
+
+## Rediseño del informe (2026-12-26, provisional, sin publicar)
+
+Textos RS-1 a RS-15 en [`public-audit-v2-report-redesign.md`](public-audit-v2-report-redesign.md) §6, y preguntas jurídicas P1, P2, P4, P7, P8 y P12 en su §8. Ninguno está publicado: cada uno se copia aquí al implementar su unidad.
+
+| Id | Dónde | Literal | Estado |
+|---|---|---|---|
+| RS-1 | Encima del dominio, si se observó la portada; sustituye a SP-1 | «Analizamos solo la portada de esta web, el {fecha} a las {hora} UTC.» | Publicable tras revisión (RD-1). |
+| RS-2 | Bajo la nota, cuando una parte falta solo porque no se pudo probar el rechazo (sin alternativa de pago como motivo) | «Falta la parte de {Parte}: no pudimos comprobar qué ocurre después de rechazar.» | Publicable tras revisión (RD-1). |
+| RD-3a | Encabezado del bloque de hallazgos jurídicos, con un solo hallazgo | «1 hallazgo jurídico acreditado» (el plural «N hallazgos jurídicos acreditados» ya estaba en el recuento) | Publicable tras revisión (RD-3). |
+| RS-8 | «Notas por partes», encabezado del grupo de filas que no mueven la nota | «Aún no puntúan: no cambian la nota» | Publicable tras revisión (RD-4). |
+| RS-9 | Encabezado del consejo a quien visita | «Qué puedes hacer» | Publicable tras revisión (RD-7). |
+| RS-10 | Aviso con aceptar, pagar y «Configurar», sin hallazgo acreditado | «Además de aceptar o pagar, el aviso tenía la opción «Configurar». No comprobamos qué ocurre al usarla.» | Publicable tras revisión (RD-7). |
+| RS-15 | Hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar; enlace a `https://sedeaepd.gob.es/` | «Puedes reclamar ante la Agencia Española de Protección de Datos (AEPD).» | Publicable tras revisión (RD-7, R13). |

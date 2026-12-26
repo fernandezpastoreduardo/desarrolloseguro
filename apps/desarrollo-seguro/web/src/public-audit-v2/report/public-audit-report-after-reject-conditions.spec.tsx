@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { afterEach, describe, expect, it } from "vitest";
-import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { ReportFindings } from "../test-support/report-findings.js";
 import { COOKIE_EVIDENCE_REF, OBSERVED_AT, legalPresentationReport } from "../test-support/legal-report-fixture.js";
 
 const PREFIX = "Condiciones de medición: Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas. ";
@@ -31,7 +31,7 @@ function rejectedReport(findingCode: string, rows: Row[] = [], status = "accredi
 }
 
 function conditions(report: PublicAuditPublishedReportV2): string {
-  render(<PublicAuditReportFindingsSection report={report} />);
+  render(<ReportFindings report={report} />);
   return screen.getByText("Condiciones de medición:").closest("p")!.textContent!;
 }
 
@@ -69,12 +69,12 @@ describe("measurement conditions of a finding observed after rejecting (dictamen
   });
 
   it("adds the approved individual statement to an accredited finding", () => {
-    render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    render(<ReportFindings report={legalPresentationReport()} />);
     expect(screen.getByText("Se ha acreditado un hecho incompatible con el requisito indicado en este informe.")).toBeInTheDocument();
   });
 
   it("uses the approved block meaning", () => {
-    render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    render(<ReportFindings report={legalPresentationReport()} />);
     expect(screen.getByText(
       "La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.",
     )).toBeInTheDocument();
