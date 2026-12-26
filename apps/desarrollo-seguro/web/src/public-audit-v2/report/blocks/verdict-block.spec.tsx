@@ -63,7 +63,7 @@ describe("Cabecera y veredicto del informe", () => {
 
   it("el recuento sale del informe, no de datos de ejemplo", () => {
     const model = selectVerdict(parsePublicAuditReportResponse(publicAuditReportV2Fixture("critical-cap")));
-    expect(model.counts.legal + model.counts.pending + model.counts.unmeasured).toBeGreaterThanOrEqual(0);
+    expect(model.counts.legal + model.counts.pending + (model.counts.unmeasured ?? 0)).toBeGreaterThanOrEqual(0);
     expect(model.hostname).toBe("example.org");
   });
 
@@ -108,5 +108,23 @@ describe("Cabecera y veredicto del informe", () => {
     render(<PublicAuditReportView report={report} />);
     expect(screen.queryByText("El informe incluye hechos respaldados por la evidencia publicada.")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Lo más importante" })).toBeInTheDocument();
+  });
+
+  // Todos los informes publicados (V1 y V2, con o sin nota) analizaron solo la portada: el aviso no depende de ningún dato.
+  it.each([
+    ["v1-complete", () => publicAuditReportFixture()],
+    ["v1-incomplete", () => publicAuditReportFixture("incomplete")],
+    ...(["complete", "incomplete", "grave-cap", "critical-cap", "browser-state", "legitimate-interest"] as const)
+      .map((mode) => [`v2-${mode}`, () => publicAuditReportV2Fixture(mode)] as const),
+    ["v2-score-v3", () => legalCapReportWithScoreV3()],
+  ] as const)("«%s»: avisa junto a la nota, una sola vez, de que solo se analizó la página de inicio", (_name, report) => {
+    const { container } = render(<PublicAuditReportView report={report()} />);
+    const notice = screen.getByText("Solo se ha analizado la página de inicio.");
+    expect(container.querySelector(".ds-verdict__text > h2")?.nextElementSibling).toBe(notice);
+  });
+
+  it("con la navegación sin observar no dice que se analizó la portada", () => {
+    render(<PublicAuditReportView report={publicAuditReportV2Fixture("unknown-destination")} />);
+    expect(screen.queryByText("Solo se ha analizado la página de inicio.")).toBeNull();
   });
 });

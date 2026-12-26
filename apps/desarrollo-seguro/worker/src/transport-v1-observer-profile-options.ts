@@ -3,7 +3,8 @@ import type { TransportV1NetworkObserverDependencies } from "./transport-v1-netw
 
 type ProfileObserverOptions = Pick<
   TransportV1NetworkObserverDependencies,
-  "inspectPage" | "probeTlsVersions" | "inspectPublicPolicies" | "allowCustomTargetPath" | "diagnoseCertificateFailure"
+  "inspectPage" | "probeTlsVersions" | "inspectPublicPolicies" | "allowCustomTargetPath" | "diagnoseCertificateFailure" |
+  "reportWwwAliasRedirect"
 >;
 
 /** Observer behavior each profile asks the egress broker for. Domain profiles must keep their exact probes. */
@@ -19,5 +20,6 @@ export function getTransportV1ObserverProfileOptions(profileVersion: ScanProfile
     allowCustomTargetPath: profileVersion === "domain-v5",
     // Legacy profile consumed only by V2: it adds one handshake that reads why verification failed.
     diagnoseCertificateFailure: profileVersion === "transport-v1",
+    reportWwwAliasRedirect: profileVersion === "transport-v1",
   };
 }

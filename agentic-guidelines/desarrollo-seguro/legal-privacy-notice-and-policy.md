@@ -85,6 +85,9 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
   estado cubra también `/app/`. Ambas duran un año y usan `SameSite=Lax` y
   `Secure` cuando la conexión es HTTPS.
 - El enlace a la política permanece visible y operativo dentro del diálogo.
+- Escape cierra el diálogo sin aceptar nada: equivale a no elegir, no escribe
+  cookie ni almacenamiento y el aviso vuelve a aparecer en la siguiente visita
+  o recarga. Solo «Entendido» crea la cookie de reconocimiento.
 - Implementación accesible, teclado y móvil; no bloquea ni oculta contenido de
   fondo más allá del diálogo modal.
 - CSS solo en SCSS; no se añade dependencia.
@@ -114,6 +117,8 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
   seguridad operativa. La política describe expresamente esos intereses.
 - Las quince páginas estáticas y `/app/` muestran el aviso antes de la cookie de
   reconocimiento; «Entendido» lo cierra y evita que reaparezca durante un año.
+- Escape lo cierra en las páginas estáticas y en `/app/` sin guardar nada, y
+  reaparece al recargar.
 - No se crea cookie de tema en la primera visita ni antes de una elección
   explícita. Los dos nombres, valores, rutas, duración y atributos están
   declarados en la política.

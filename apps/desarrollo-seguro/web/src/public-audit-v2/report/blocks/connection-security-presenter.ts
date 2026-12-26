@@ -1,5 +1,6 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { CONNECTION_SECURITY_COPY } from "../../copy/connection-security-copy.js";
+import { CONSENT_STAGE_STATUS_LABELS } from "../../copy/consent-stage-copy.js";
 import type { ReportStateId } from "../../copy/report-state-copy.js";
 import { resolveReportState } from "../../ui/resolve-report-state.js";
 import { getCauseLabel, getPhaseLabel } from "../public-audit-report-copy.js";
@@ -23,12 +24,16 @@ export type ConnectionTechnicalLine = {
   readonly status: string;
   readonly outcome: string;
   readonly cause: string | null;
+  /** Fase sin objeto (consentimiento «no aplica»): se muestra solo esta etiqueta, sin estado ni causa. */
+  readonly notApplicable: string | null;
   readonly evidence: readonly { readonly ref: string; readonly description: string; readonly provenance: string; readonly observedAt: string }[];
 };
 
 export type ConnectionSecurityModel = {
   readonly state: ReportStateId;
   readonly checks: readonly ConnectionCheck[];
+  /** Nombres cuyo DNS y certificado se midieron, según la evidencia (vale para informes guardados). */
+  readonly measuredAddresses: readonly string[];
   readonly technicalByPhase: readonly { readonly phase: string; readonly lines: readonly ConnectionTechnicalLine[] }[];
 };
 
@@ -59,7 +64,39 @@ function checkState(observations: readonly Observation[]): ReportStateId {
   return mergeStates(relevant.map(observationState));
 }
 
-export function buildConnectionSecurityModel(measurements: Measurements): ConnectionSecurityModel {
+function measuredAddressLines(evidence: Measurements["evidence"]): string[] {
+  const rows = evidence.filter(isControlEvidence)
+    .flatMap((row) => (row.kind === "dns" || row.kind === "tls") && row.phase === "before_consent" ? [row] : []);
+  // Un TLS sin ningún resultado es un nombre examinado al que no se pudo conectar: no cuenta como medido.
+  const unexamined = (row: typeof rows[number]) =>
+    row.kind === "tls" && row.protocol === null && row.certificate === "unknown" && row.hostnameMatch === "unknown";
+  const hostsOf = (kind: "dns" | "tls") =>
+    [...new Set(rows.filter((row) => row.kind === kind && !unexamined(row)).map((row) => row.hostname))];
+  const failed = [...new Set(rows.filter(unexamined).map((row) => row.hostname))];
+  const { measuredAddress, measuredSubjects, uncheckedAddress, uncheckedSubjects } = CONNECTION_SECURITY_COPY;
+  const dns = hostsOf("dns");
+  const tls = hostsOf("tls");
+  const measured = dns.length > 0 && dns.join() === tls.join()
+    ? [measuredAddress(dns, measuredSubjects.both)]
+    : [
+      ...(dns.length > 0 ? [measuredAddress(dns, measuredSubjects.dns)] : []),
+      ...(tls.length > 0 ? [measuredAddress(tls, measuredSubjects.tls)] : []),
+    ];
+  return [...measured, ...(["dns", "tls"] as const).flatMap((kind) => {
+    const hosts = failed.filter((host) => !hostsOf(kind).includes(host));
+    return hosts.length > 0 ? [uncheckedAddress(hosts, uncheckedSubjects[kind])] : [];
+  })];
+}
+
+function isPhaseWithoutSubject(item: Observation): boolean {
+  return item.phase !== "before_consent" && item.status === "unknown" && item.causeCode != null &&
+    NOT_MEASURED_BY_DESIGN.includes(item.causeCode);
+}
+
+export function buildConnectionSecurityModel(
+  measurements: Measurements,
+  consentNotApplicable = false,
+): ConnectionSecurityModel {
   const evidenceByRef = new Map(measurements.evidence.filter(isControlEvidence).map((evidence) => [evidence.evidenceRef, evidence]));
   const checks = CONTROL_IDS.map((controlId): ConnectionCheck => ({
     controlId,
@@ -80,6 +117,7 @@ export function buildConnectionSecurityModel(measurements: Measurements): Connec
       status: item.status,
       outcome: item.outcome,
       cause: item.causeCode ? getCauseLabel(item.causeCode) : null,
+      notApplicable: consentNotApplicable && isPhaseWithoutSubject(item) ? CONSENT_STAGE_STATUS_LABELS.not_applicable : null,
       evidence: item.status !== "observed" ? [] : item.evidenceRefs.flatMap((ref) => {
         const evidence = evidenceByRef.get(ref);
         if (evidence === undefined) return [];
@@ -88,5 +126,6 @@ export function buildConnectionSecurityModel(measurements: Measurements): Connec
       }),
     })),
   }));
-  return { state: mergeStates(checks.map((check) => check.state)), checks, technicalByPhase: technicalByPhase.filter(({ lines }) => lines.length > 0) };
+  return { state: mergeStates(checks.map((check) => check.state)), checks,
+    measuredAddresses: measuredAddressLines(measurements.evidence), technicalByPhase: technicalByPhase.filter(({ lines }) => lines.length > 0) };
 }

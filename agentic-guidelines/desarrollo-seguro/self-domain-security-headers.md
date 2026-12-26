@@ -52,3 +52,8 @@ Lighthouse permanece aislado, local y sin recursos externos.
    existentes en escritorio y móvil.
 5. Una nueva lectura de `desarrolloseguro.org` no presenta `nosniff=false` ni
    `csp=false`.
+
+## HSTS en la redirección de `www` (nodo/AUTO1, 2026-12-25)
+
+La redirección `https://www.desarrolloseguro.org` → dominio sin `www` la responde Caddy, así que también debe enviar
+`Strict-Transport-Security: max-age=31536000; includeSubDomains`. Lo comprueba `scripts/caddyfile-hsts.spec.mjs`.

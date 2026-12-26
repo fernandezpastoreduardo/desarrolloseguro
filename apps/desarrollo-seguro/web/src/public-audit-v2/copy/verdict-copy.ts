@@ -10,6 +10,8 @@ export const VERDICT_COPY = {
   scoreExplanation: "Es una nota de 0 a 100 sobre lo que pudimos comprobar desde fuera. No es una certificación ni un sello.",
   unmeasuredSentence: "Lo que no se pudo medir no suma ni resta.",
   noScoreTitle: "Nota no disponible con la evidencia actual",
+  /** Alcance, junto a la nota (provisional, SP-1): todo informe publicado analizó solo la portada. */
+  singlePageScope: "Solo se ha analizado la página de inicio.",
   countsLabel: "Recuento por nivel",
   countLegal: "Hallazgos jurídicos acreditados",
   countPending: "Pendientes de confirmar o de revisar",

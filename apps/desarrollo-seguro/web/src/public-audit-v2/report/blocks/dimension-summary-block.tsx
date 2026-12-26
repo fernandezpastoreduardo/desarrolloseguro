@@ -22,9 +22,9 @@ function isPending(state: DimensionRowState): boolean {
  * el aviso provisional) es el resumen estático de UI-22: todas «Próximamente» o «Previsto», sin cifras. Con `dimensions`
  * pinta la nota de privacidad, cumplimiento legal y rendimiento; transparencia sigue igual.
  * Con `security` la fila de seguridad muestra su estado (spec public-audit-v2-security-dimension-view.md).
- * Con `accessibility` (ACC1) la fila de accesibilidad muestra «Medida», «No evaluada» o «No aplica», sin cifra.
+ * Con `accessibility` (ACC1) o `transparency` la fila dice que no puntúa, sin cifra, y lo que traiga su `results`.
  */
-export function DimensionSummaryBlock({ dimensions = null, note = null, missingReasons = [], security = null, accessibility, transparency }: {
+export function DimensionSummaryBlock({ dimensions = null, note = null, missingReasons = [], security = null, accessibility, transparency, results = {} }: {
   dimensions?: PublishedDimensions | null;
   /** Explicación de por qué restan dos hechos; solo con cifras publicadas. */
   note?: string | null;
@@ -33,6 +33,8 @@ export function DimensionSummaryBlock({ dimensions = null, note = null, missingR
   security?: SecurityCardState | null;
   accessibility?: AccessibilityCardState;
   transparency?: AccessibilityCardState;
+  /** Líneas de resultado de las filas de peso cero, por clave de dimensión. */
+  results?: Readonly<Partial<Record<string, readonly string[]>>>;
 }) {
   const titleId = `ds-dimension-summary-${useId().replace(/:/g, "")}`;
   // Con una cifra de seguridad, la frase «Todavía no calculamos puntuaciones independientes» dejaría de ser cierta.
@@ -43,7 +45,7 @@ export function DimensionSummaryBlock({ dimensions = null, note = null, missingR
   const pending = ({ item, state }: Row) => isPending(state) && !(item.key === "security" && security !== null);
   const card = ({ item, state }: Row) => (item.key === "security" && security !== null
     ? <SecurityDimensionRow key={item.key} item={item} state={security} />
-    : <DimensionSummaryRow key={item.key} item={item} state={state} />);
+    : <DimensionSummaryRow key={item.key} item={item} state={state} details={results[item.key]} />);
   return (
     <section className="ds-dimension-summary" aria-labelledby={titleId}>
       <h3 id={titleId} className="ds-dimension-summary__title">{DIMENSION_SUMMARY_COPY.title}</h3>

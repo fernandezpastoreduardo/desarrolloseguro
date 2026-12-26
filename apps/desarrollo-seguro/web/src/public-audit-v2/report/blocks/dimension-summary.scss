@@ -30,7 +30,8 @@
     list-style: none;
 
     @media (max-width: tk.$breakpoint-mobile) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      // Dos columnas mientras quepa «Transparencia» entera; una si no (nunca se parte una palabra).
+      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
       gap: tk.$space-xs - 2px;
     }
   }
@@ -72,11 +73,31 @@
     border-radius: tk.$radius-card * 0.75;
     background: var(--ds-surface);
     text-align: center;
+
+    @media (max-width: tk.$breakpoint-mobile) {
+      padding-inline: tk.$space-2xs;
+    }
   }
 
   // Fila con nota: borde continuo (la discontinua es solo de «sin medir») y el anillo de nota en tamaño pequeño.
   &__item[data-state="scored"] {
     border-style: solid;
+  }
+
+  // De peso cero con medición: no está a medias, así que borde continuo y sin anillo.
+  &__item[data-unscored] {
+    border-style: solid;
+
+    .ds-dimension-summary__state {
+      color: var(--ds-text);
+      font-weight: 600;
+    }
+  }
+
+  &__result {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+    overflow-wrap: anywhere;
   }
 
   &__name {
