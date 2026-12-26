@@ -140,12 +140,33 @@ Con lo que hay hoy se pueden aplicar **tres** casos (sin política, sin rechazo 
 
 En orden; cada una con sus pruebas en rojo primero. No se emite v5 hasta la U5.
 
-### 7.1 V0: validación de Accesibilidad (previa, en curso)
+### 7.1 V0: validación de Accesibilidad (ejecutada el 26/12: **no pasa**)
 
 - **Corpus permanente:** páginas sintéticas etiquetadas, positivas y negativas, para cada una de las seis comprobaciones, leídas con Chromium real por el mismo colector y evaluador que producción. La verdad de cada caso es la regla de la spec de accesibilidad y, donde difiera de HTML/ACCNAME/WCAG, se anota.
 - **Webs reales:** las 7 autorizadas, solo cargar y observar en contenedor propio; revisión manual de todos los hallazgos y de una muestra de «superados».
 - **Medida:** falsos positivos y falsos negativos por comprobación, en corpus y en real, sin mezclarlos. Las tasas reales son de esta muestra, no de la web en general.
 - **Criterio para puntuar (propuesta):** ningún falso positivo en el corpus ni en los hallazgos reales revisados; los falsos negativos conocidos, listados y aceptados.
+
+**Corpus** (86 casos; `worker/src/public-audit-v2-accessibility-validation*`; los defectos quedan como `it.fails`):
+
+| Comprobación | Falsos positivos / negativos esperados sin hallazgo | Falsos negativos / casos con hallazgo | Defectos |
+|---|---|---|---|
+| Idioma | 0 / 3 | 0 / 4 | — |
+| Título | 0 / 2 | 1 / 4 | toma el `<title>` de un SVG como título de página |
+| Zoom | 1 / 5 | 3 / 7 | FP: `maximum-scale=-1`. FN: `user-scalable=0`; separador `;`; solo lee el primer meta |
+| Imágenes | 3 / 11 | 2 / 7 | FP: imagen nombrada solo con `aria-label`, `aria-labelledby` o `title`. FN: shadow DOM; iframe del mismo origen |
+| Campos | 0 / 10 | 0 / 11 | divergencia: nombre solo por `placeholder` o `title` es hallazgo por la regla propia, aunque el navegador sí lo nombra |
+| Enlaces y botones | 0 / 12 | 1 / 10 | `input type=button` sin `value` |
+
+**Webs reales** (7 webs, móvil y escritorio): idioma y título, sin hallazgos y correctos a la vista (no juzga que el idioma declarado sea el del texto). Zoom: hallazgos en 3 webs (6 de 14 páginas-perfil), 0 falsos positivos; las 4 restantes, 0 falsos negativos. Enlaces: solo cubbe (16 en móvil, 12 en escritorio), enlaces de solo imagen con `alt=""`; 0 falsos positivos en los 16 recortes revisados y coincide con una lectura independiente del DOM. Campos: 1 hallazgo (buscador de bigmat, nombre solo por `placeholder`): cierto según la regla propia, discutible según ACCNAME. Imágenes: sin hallazgos; la muestra de «superados» tiene nombre. Las tasas son de esta muestra.
+
+**Defectos del colector**, más graves que los de cada regla:
+
+1. **Lee justo tras `load`, sin esperar a que la página se pinte.** talentoypersonas en móvil se midió sobre la pantalla de carga (0 caracteres de texto, 1 imagen) y dio «superado» a imágenes, campos y enlaces; 5 s después había 30 enlaces, 6 botones y 9 campos (en otra pasada le ocurrió también a escritorio). Releída ya pintada, sigue sin hallazgos salvo el zoom: aquí el «superado» vacío acertó por casualidad.
+2. **Un nodo retirado durante la lectura aborta la carga** (`DOM.describeNode: Could not find node with given id`; el reintento solo cubre `accessibility_dom_mismatch`). desarrolloseguro móvil quedó sin medir en 2 de 3 pasadas; el mensaje de producción va censurado y la causa se atribuye por la lectura de evidencia, que dio ese error.
+3. **«Superado» sin ningún elemento evaluado**: con todos los campos ocultos (heraldo, cubbe, casarurallola) el resultado es igual que si se hubieran revisado.
+
+**Veredicto:** con el criterio propuesto, Accesibilidad **no puede puntuar**: hay falsos positivos (imágenes, zoom) y el colector puede dar «superado» sobre una página sin pintar. Para volver a validar: corregir 1 y 2, decidir 3, corregir los FP de imágenes y zoom, y repetir este corpus y las 7 webs.
 
 | U | Alcance | Criterio de aceptación |
 |---|---|---|
@@ -175,7 +196,7 @@ Fuente: `*.report.json` de `STACK7/int13-c16fd3cf` (26/12, base `c16fd3cf`). Tra
 | bigmat.es | 90 prov. | 100/ne/74/84/60/ne | — | **90 prov.** · 56 | **87 prov.** · 62 |
 | heraldo.es | 92 prov. | ne/100/87/72/100/ne | 70 **estimado**, solo tras U7 | **92 prov.** · 56 | **93 prov.** · 62 (con U7: **70**, estimado) |
 
-Restas de Accesibilidad: talentoypersonas, zoom (15); cubbe, enlaces (25) y zoom (15); bigmat, campos (25) y zoom (15). En talentoypersonas el móvil no evaluó imágenes, campos ni enlaces (sí el escritorio).
+Restas de Accesibilidad: talentoypersonas, zoom (15); cubbe, enlaces (25) y zoom (15); bigmat, campos (25) y zoom (15). En talentoypersonas el móvil no evaluó imágenes, campos ni enlaces (sí el escritorio), y V0 muestra que se lee la pantalla de carga: su cifra de Accesibilidad no es fiable. La columna «con Accesibilidad» es solo ilustrativa mientras V0 no pase.
 
 Transparencia «ne»: medidas/aplicables casarurallola 1/11, cubbe 4/11, bigmat 1/12, heraldo 5/11. En heraldo quedan sin cifra «paga o acepta» (25) y 889 socios (30), 45 con el techo: por falta de una señal medida no entran en la nota.
 
