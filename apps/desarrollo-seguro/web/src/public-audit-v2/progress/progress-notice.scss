@@ -29,6 +29,9 @@
     margin-top: tk.$space-2xs;
 
     a:not(.ds-progress-notice__button) {
+      display: inline-flex;
+      min-height: tk.$touch-target;
+      align-items: center;
       font-weight: 600;
     }
   }

@@ -3,7 +3,7 @@ import { PROVISIONAL_UNAVAILABLE_TEXT_V1 } from "@desarrolloseguro/core/public-a
 import { DIMENSION_SUMMARY_COPY } from "../../copy/dimension-summary-copy.js";
 import { SCORE_V3_COPY, scoreCoverageSentence } from "../../copy/score-v3-copy.js";
 import { SECURITY_DIMENSION_COPY } from "../../copy/security-dimension-copy.js";
-import { ScoreRing } from "../../ui/score-ring.js";
+import { DimensionScoreValue } from "./dimension-score-value.js";
 import type { DimensionSummaryItem } from "./dimension-summary-model.js";
 import type { SecurityCardState } from "./security-dimension-model.js";
 
@@ -12,18 +12,19 @@ export function SecurityDimensionRow({ item, state }: { item: DimensionSummaryIt
   return (
     <li className="ds-dimension-summary__item" data-dimension={item.key} data-state={state.kind === "measured" ? "scored" : state.kind}>
       <span className="ds-dimension-summary__name">{item.name}</span>
+      <span className="ds-dimension-summary__hidden">{DIMENSION_SUMMARY_COPY.screenReaderSeparator}</span>
       {state.kind === "measured"
-        ? <MeasuredSecurity name={item.name} state={state} />
+        ? <MeasuredSecurity state={state} />
         : <UnscoredSecurity state={state} />}
       <SessionCookieAdvice advice={state.cookieAdvice ?? []} />
     </li>
   );
 }
 
-function MeasuredSecurity({ name, state }: { name: string; state: Extract<SecurityCardState, { kind: "measured" }> }) {
+function MeasuredSecurity({ state }: { state: Extract<SecurityCardState, { kind: "measured" }> }) {
   return (
     <>
-      <ScoreRing score={state.score} label={name} size="sm" />
+      <DimensionScoreValue score={state.score} />
       {state.measured < state.applicable
         ? (
           <>
@@ -40,10 +41,6 @@ function MeasuredSecurity({ name, state }: { name: string; state: Extract<Securi
 function UnscoredSecurity({ state }: { state: Exclude<SecurityCardState, { kind: "measured" }> }) {
   return (
     <>
-      <span className="ds-dimension-summary__separator">{DIMENSION_SUMMARY_COPY.screenReaderSeparator}</span>
-      <svg className="ds-dimension-summary__ring" viewBox="0 0 84 84" aria-hidden="true" focusable="false">
-        <circle cx="42" cy="42" r="32" />
-      </svg>
       <span className="ds-dimension-summary__state">
         {state.kind === "not_applicable" ? DIMENSION_SUMMARY_COPY.published.notApplicable : DIMENSION_SUMMARY_COPY.published.notEvaluated}
       </span>

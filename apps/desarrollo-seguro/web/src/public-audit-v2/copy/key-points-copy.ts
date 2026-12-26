@@ -12,7 +12,6 @@ export const KEY_POINTS_COPY = {
   paidRejectTitle: "Alternativa de pago para rechazar en el primer paso",
   partnersTitle: "Número elevado de socios declarados",
   todoLabel: "Qué hacer",
-  legalTag: "Hallazgo jurídico",
   technicalTag: "Hallazgo técnico",
   moreSentence: (count: number) => `Hay ${count} ${count === 1 ? "hecho más" : "hechos más"} acreditados con menos gravedad; están abajo, en «Otros hechos acreditados».`,
   nothing: {
@@ -37,6 +36,12 @@ export const SECURITY_HEADERS_POINT = {
   titleMany: (count: number) => `Faltan ${count} protecciones de seguridad en la web`,
   happens: (names: readonly string[]) => `El servidor no envía al navegador: ${names.join("; ")}.`,
   todo: "Quien administre el servidor las añade en su configuración (son unas líneas de texto en nginx, Apache o el panel del hosting). No hace falta rehacer la web.",
+  /** H2: la cabecera existe pero no protege; no se puede decir que falta ni que hay que añadirla. */
+  insufficientTitleOne: "Una protección de seguridad de la web no es suficiente",
+  insufficientTitleMany: (count: number) => `${count} protecciones de seguridad de la web no son suficientes`,
+  insufficientTodo: "Quien administre el servidor revisa esas líneas en su configuración (nginx, Apache o el panel del hosting). No hace falta rehacer la web.",
+  mixedTitle: (count: number) => `Hay ${count} protecciones de seguridad que revisar en la web`,
+  mixedTodo: "Quien administre el servidor añade las que faltan y corrige las que no bastan en su configuración (nginx, Apache o el panel del hosting). No hace falta rehacer la web.",
 } as const;
 
 /** Resto de hechos acreditados con texto propio en llano. Un código sin entrada usa el título del catálogo y un «qué hacer» general. */
@@ -111,7 +116,6 @@ export const PERSISTS_AFTER_REJECT = (noun: "cookies" | "tecnologías"): KeyPoin
 });
 
 export const FALLBACK_TODO = {
-  legal: "Revisar con quien gestione la web cómo funcionan el aviso de cookies y las herramientas de seguimiento; el detalle está más abajo.",
   technical: "Consultar el detalle más abajo y trasladarlo a quien administre la web.",
 } as const;
 

@@ -1,7 +1,7 @@
 import type { PublicAuditReport } from "../report-block.js";
 import { formatAuditDate } from "../public-audit-report-copy.js";
 import { httpsUrlOrUndefined } from "../../../public-navigation/public-links.js";
-import { SOURCE_KIND_LABEL } from "../../copy/sources-copy.js";
+import { SOURCE_KIND_LABEL, SOURCE_LICENSE_LABEL, SOURCE_REVISION_LABEL } from "../../copy/sources-copy.js";
 
 export type SourceItem = {
   key: string;
@@ -30,8 +30,8 @@ export function selectSources(report: PublicAuditReport): SourcesModel {
       origin: `${source.issuer} · ${source.jurisdiction} · ${source.language}`,
       details: [
         { term: "Versión", value: source.version },
-        { term: "Revisión", value: source.revision },
-        { term: "Licencia", value: source.license },
+        { term: "Revisión", value: SOURCE_REVISION_LABEL[source.revision] ?? source.revision },
+        { term: "Licencia", value: SOURCE_LICENSE_LABEL[source.license] ?? source.license },
         { term: "Consultada", value: formatAuditDate(source.retrievedAt) },
         { term: "Revisada", value: formatAuditDate(source.reviewedAt) },
       ],

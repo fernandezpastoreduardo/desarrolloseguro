@@ -35,15 +35,10 @@ describe("resumen «Notas por partes»", () => {
     }
   });
 
-  it("el anillo es decorativo: aria-hidden y sin texto ni número", () => {
+  it("sin cifras publicadas no hay barras ni grupos", () => {
     const { container } = render(<DimensionSummaryBlock />);
-    const rings = container.querySelectorAll("svg");
-    expect(rings).toHaveLength(6);
-    for (const ring of rings) {
-      expect(ring).toHaveAttribute("aria-hidden", "true");
-      expect(ring.querySelector("text")).toBeNull();
-      expect(ring.querySelector("title")).toBeNull();
-    }
+    expect(container.querySelectorAll("svg")).toHaveLength(0);
+    expect(screen.queryByRole("heading", { level: 4 })).toBeNull();
   });
 
   it("título, subtítulo y frase literales del dictamen #15, sin ningún número ni estado reservado", () => {
@@ -106,11 +101,16 @@ describe("resumen «Notas por partes»", () => {
       performance: { status: "not_evaluated" },
     } as const;
 
-    it("pinta la nota de privacidad y legal con el anillo de nota; rendimiento sin cifra; las otras tres no cambian", () => {
+    it("pinta privacidad y legal con cifra y barra; rendimiento sin cifra; accesibilidad y transparencia, aparte", () => {
       const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, dimensions: DIMENSIONS })} />);
       const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
-      expect(within(summary).getByRole("img", { name: "Privacidad: 85 de 100" })).toBeInTheDocument();
-      expect(within(summary).getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeInTheDocument();
+      const row = (key: string) => summary.querySelector(`[data-dimension="${key}"]`)!;
+      expect(normalized(row("privacy"))).toContain("Privacidad: 85 de 100");
+      expect(normalized(row("legal-compliance"))).toBe("Cumplimiento legal: 40 de 100");
+      expect(row("legal-compliance").querySelector(".ds-dimension-summary__meter")).toHaveAttribute("aria-hidden", "true");
+      expect(row("performance").querySelector("svg")).toBeNull();
+      const rest = within(summary).getByRole("list", { name: "Aún no puntúan: no cambian la nota" });
+      expect([...rest.querySelectorAll("li")].map((item) => item.getAttribute("data-dimension"))).toEqual(["accessibility", "security", "transparency"]);
       const states = [...summary.querySelectorAll(".ds-dimension-summary__state")].map((node) => node.textContent);
       // Accesibilidad sin mediciones en el informe conserva su estado estático «Próximamente» (ACC1, H1).
       expect(states).toEqual(["No evaluada", "Próximamente", "Previsto", "Previsto"]);
@@ -126,7 +126,7 @@ describe("resumen «Notas por partes»", () => {
       })} />);
       const legal = container.querySelector('[data-dimension="legal-compliance"]') as HTMLElement;
       expect(normalized(legal)).toBe("Cumplimiento legal: No aplica");
-      expect(legal.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect(legal.querySelector("svg")).toBeNull();
       expect(legal.textContent).not.toMatch(/\d/u);
     });
 

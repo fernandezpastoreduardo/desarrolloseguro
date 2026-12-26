@@ -1,9 +1,9 @@
-import { isPublicAuditAttemptedOnlyFindingV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
-import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, PERSISTS_AFTER_REJECT, IDENTIFIER_AFTER_REJECT, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
-import type { KeyPointText } from "../../copy/key-points-copy.js";
+import { FALLBACK_TODO, KEY_POINTS_COPY, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
 import { TRANSPARENCY_COPY, TRANSPARENCY_SIGNAL_TEXTS } from "../../copy/transparency-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
-import { rejectRequiresPayment, selectNoticeState } from "./notice-state.js";
+import { selectPlainFindingText } from "./finding-plain-text.js";
+import { rejectRequiresPayment } from "./notice-state.js";
+import { securityHeaderFindingDescription } from "./security-header-state.js";
 import { getFindingTitle } from "./findings-shared.js";
 
 export type KeyPoint = {
@@ -35,13 +35,16 @@ type Finding = PublicAuditReport["findings"][number];
 
 /** Hasta tres puntos, del más grave al menos: los hechos acreditados con su «qué pasa» y «qué hacer» en llano. */
 export function selectKeyPoints(report: PublicAuditReport): KeyPointsModel {
-  const accredited = report.findings.filter(({ status }) => status === "accredited");
+  // Los jurídicos acreditados van arriba, en su tarjeta completa: aquí no se repiten.
+  const legal = report.findings.some(({ status, classification }) => status === "accredited" && classification === "legal");
+  const accredited = report.findings.filter(({ status, classification }) => status === "accredited" && classification !== "legal");
   const headers = accredited.filter(({ findingCode }) => findingCode in SECURITY_HEADER_COPY);
   const others = accredited.filter(({ findingCode }) => !(findingCode in SECURITY_HEADER_COPY));
-  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, report)), ...(headers.length > 0 ? [headersPoint(headers)] : [])];
+  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, report)), ...(headers.length > 0 ? [headersPoint(report, headers)] : [])];
   points.sort((left, right) => RANK[left.severity] - RANK[right.severity]);
   if (points.length === 0) {
-    return { points: [], omitted: 0, nothing: nothingSentence(report), notes: transparencyNotes(report) };
+    // Con hallazgos jurídicos arriba, «Sin hallazgos acreditados» sería falso.
+    return { points: [], omitted: 0, nothing: legal ? null : nothingSentence(report), notes: transparencyNotes(report) };
   }
   const shown = points.slice(0, MAX_POINTS);
   const omitted = points.slice(MAX_POINTS).reduce((total, point) => total + (point.id === "security-headers" ? headerCount(headers) : 1), 0);
@@ -88,50 +91,42 @@ function headerCount(headers: readonly Finding[]): number {
 }
 
 function pointOf(finding: Finding, report: PublicAuditReport): KeyPoint {
-  const legal = finding.classification === "legal";
-  const text = textOf(finding, report);
+  const text = selectPlainFindingText(finding, report);
   return {
     id: finding.findingId,
     severity: finding.severity,
-    tag: legal ? KEY_POINTS_COPY.legalTag : KEY_POINTS_COPY.technicalTag,
+    tag: KEY_POINTS_COPY.technicalTag,
     title: text?.title ?? getFindingTitle(finding),
     happens: text?.happens ?? getFindingTitle(finding),
-    todo: text?.todo ?? (legal ? FALLBACK_TODO.legal : FALLBACK_TODO.technical),
+    todo: text?.todo ?? FALLBACK_TODO.technical,
   };
 }
 
-function textOf(finding: Finding, report: PublicAuditReport): KeyPointText | undefined {
-  if (finding.findingCode === "tracking_storage_before_choice") return TRACKING_BEFORE_CHOICE_BY_NOTICE[selectNoticeState(report)];
-  if (finding.findingCode === "tracking_storage_persists_after_reject") return PERSISTS_AFTER_REJECT(storageNoun(finding, report));
-  if (finding.findingCode === "tracking_identifier_after_reject") return IDENTIFIER_AFTER_REJECT(recipientsOf(finding, report), isPublicAuditAttemptedOnlyFindingV1(finding, report.evidence));
-  return KEY_POINT_BY_FINDING_CODE[finding.findingCode];
-}
-
-/** Nombres de los destinatarios tal como el informe ya los publica antes de elegir; sin ellos no se nombra ninguno. */
-function recipientsOf(finding: Finding, report: PublicAuditReport): string[] {
-  const ids = new Set(report.evidence.flatMap((row) =>
-    finding.evidenceRefs.includes(row.evidenceRef) && row.type === "identifier_transmission" ? [row.providerId] : []));
-  const loads = "beforeChoiceConnections" in report ? report.beforeChoiceConnections?.loads ?? [] : [];
-  const published = loads.flatMap(({ rows, stored }) => [...rows, ...stored]);
-  return [...new Set(published.flatMap(({ providerId, provider }) =>
-    providerId !== null && provider !== null && ids.has(providerId) ? [provider] : []))];
-}
-
-/** «cookies» solo si todas las filas observadas tras rechazar son cookies; si no está probado, «tecnologías». */
-function storageNoun(finding: Finding, report: PublicAuditReport): "cookies" | "tecnologías" {
-  const rows = report.evidence.filter((row) => finding.evidenceRefs.includes(row.evidenceRef) && row.phase === "rejected");
-  return rows.length > 0 && rows.every((row) => row.type === "cookie") ? "cookies" : "tecnologías";
-}
-
-function headersPoint(headers: readonly Finding[]): KeyPoint {
+function headersPoint(report: PublicAuditReport, headers: readonly Finding[]): KeyPoint {
   const worst = headers.map(({ severity }) => severity).sort((left, right) => RANK[left] - RANK[right])[0]!;
-  const names = headers.map(({ findingCode }) => SECURITY_HEADER_COPY[findingCode]!);
+  // H2: una cabecera que existe pero no protege no «falta por enviar»; se explica con el mismo texto que su detalle.
+  const absent: string[] = [];
+  const insufficient: string[] = [];
+  for (const finding of headers) {
+    const present = securityHeaderFindingDescription(report, finding, "").trim();
+    if (present === "") absent.push(SECURITY_HEADER_COPY[finding.findingCode]!);
+    else insufficient.push(present);
+  }
   return {
     id: "security-headers",
     severity: worst,
     tag: KEY_POINTS_COPY.technicalTag,
-    title: headers.length === 1 ? SECURITY_HEADERS_POINT.titleOne : SECURITY_HEADERS_POINT.titleMany(headers.length),
-    happens: SECURITY_HEADERS_POINT.happens(names),
-    todo: SECURITY_HEADERS_POINT.todo,
+    ...headerWording(absent.length, insufficient.length),
+    happens: [...(absent.length > 0 ? [SECURITY_HEADERS_POINT.happens(absent)] : []), ...insufficient].join(" "),
   };
+}
+
+/** Título y acción según si las cabeceras faltan, existen sin proteger lo suficiente, o hay de las dos. */
+function headerWording(absent: number, insufficient: number): { title: string; todo: string } {
+  const copy = SECURITY_HEADERS_POINT;
+  if (insufficient === 0) return { title: absent === 1 ? copy.titleOne : copy.titleMany(absent), todo: copy.todo };
+  if (absent === 0) {
+    return { title: insufficient === 1 ? copy.insufficientTitleOne : copy.insufficientTitleMany(insufficient), todo: copy.insufficientTodo };
+  }
+  return { title: copy.mixedTitle(absent + insufficient), todo: copy.mixedTodo };
 }

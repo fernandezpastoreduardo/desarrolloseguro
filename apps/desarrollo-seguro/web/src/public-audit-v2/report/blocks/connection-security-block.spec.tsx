@@ -47,6 +47,54 @@ describe("ConnectionSecurityBlock", () => {
   });
 });
 
+describe("connection security: dirección medida", () => {
+  afterEach(cleanup);
+  const report = (...rows: Array<[kind: "dns" | "tls", hostname: string]>) => {
+    const base = publicAuditReportV2Fixture();
+    const dns = base.deterministicMeasurements.evidence.find((row) => row.kind === "dns")!;
+    return { ...base, deterministicMeasurements: { ...base.deterministicMeasurements,
+      evidence: rows.map(([kind, hostname], index) => ({ ...dns, kind, hostname, evidenceRef: `ref-${index}` })) } } as typeof base;
+  };
+  const lines = (...rows: Array<["dns" | "tls", string]>) =>
+    buildConnectionSecurityModel(report(...rows).deterministicMeasurements).measuredAddresses;
+
+  it("dice qué direcciones se midieron, también en informes guardados con una sola", () => {
+    expect(lines(["dns", "example.org"], ["tls", "example.org"], ["tls", "example.org"]))
+      .toEqual(["Dirección medida (DNS y certificado): example.org."]);
+    expect(lines(["dns", "example.org"], ["dns", "www.example.org"], ["tls", "example.org"], ["tls", "www.example.org"]))
+      .toEqual(["Direcciones medidas (DNS y certificado): example.org y www.example.org."]);
+  });
+
+  it("si el DNS y el certificado no se midieron en las mismas, lo separa", () => {
+    expect(lines(["dns", "example.org"], ["dns", "www.example.org"], ["tls", "example.org"])).toEqual([
+      "Direcciones medidas (DNS): example.org y www.example.org.",
+      "Dirección medida (certificado): example.org.",
+    ]);
+  });
+
+  it("dice en qué dirección no se pudo comprobar, y no la cuenta como medida", () => {
+    const base = report(["dns", "example.org"], ["tls", "example.org"], ["tls", "www.example.org"]);
+    const evidence = base.deterministicMeasurements.evidence.map((row, index) =>
+      index === 2 ? { ...row, protocol: null, certificate: "unknown", hostnameMatch: "unknown" } : row) as typeof base.deterministicMeasurements.evidence;
+
+    expect(buildConnectionSecurityModel({ ...base.deterministicMeasurements, evidence }).measuredAddresses).toEqual([
+      "Dirección medida (DNS y certificado): example.org.",
+      "No se pudo comprobar el DNS en www.example.org.",
+      "No se pudo comprobar el certificado en www.example.org.",
+    ]);
+  });
+
+  it("sin medición de DNS ni certificado no afirma ninguna dirección", () => {
+    expect(lines()).toEqual([]);
+  });
+
+  it("se ve sin abrir el detalle técnico", () => {
+    render(<ConnectionSecurityBlock report={report(["dns", "www.example.org"])} />);
+    const line = screen.getByText("Dirección medida (DNS): www.example.org.");
+    expect(line.closest("details")).toBeNull();
+  });
+});
+
 describe("connection security presenter: informe real completo", () => {
   // Patrón de un informe real completo (laboratorio 7): medido al cargar; rechazar sin captura; aceptar y retirar no ejecutados.
   const rows = (controlId: string) => [

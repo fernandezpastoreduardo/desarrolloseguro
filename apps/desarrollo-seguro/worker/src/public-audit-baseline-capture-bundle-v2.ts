@@ -5,6 +5,7 @@ import {
   createPublicAuditCaptureBundleV2,
   type PublicAuditCaptureBundleV2,
 } from "./public-audit-capture-bundle-v2.js";
+import { wwwAliasOf } from "./www-alias.js";
 import type { PublicAuditBrowserAnnotatedFactsV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditV2LiPublishedInitialFact } from "./public-audit-v2-li-options-published-fact.js";
 
@@ -50,8 +51,8 @@ export type PublicAuditBaselineCaptureInputV2 = {
     presence?: PublicAuditHeaderPresenceV1;
   }>;
   /**
-   * DNS y certificado del host de destino de un salto seguido dentro del mismo sitio (p. ej. a `www.`), medidos con las
-   * mismas protecciones que el pedido. Solo entra si coincide con ese destino.
+   * DNS y certificado de la variante con o sin `www` a la que redirige el nombre pedido, medidos con las mismas
+   * protecciones que él. No entra si es otro nombre o contradice el salto seguido. Sin medir, el control queda sin observar.
    */
   finalHost?: {
     hostname: string;
@@ -177,12 +178,12 @@ function baselinePhase(branch: Branch, input: PublicAuditBaselineCaptureInputV2)
       addressClass: dns.evidence.addressClass,
       authorization: dns.evidence.addressClass === "all_public" ? "authorized" as const : "blocked" as const,
     }]),
-    tlsConnections: connectionHosts(input).flatMap(({ host, tls }, index) => tls.state !== "observed" ? [] : [{
+    tlsConnections: tlsHosts(input).flatMap(({ host, tls }, index) => tls === null ? [] : [{
       ...common, hostname: host, connectionSequence: index + 1, observedPhase: "before_consent" as const,
-      protocol: tls.evidence.protocol, certificate: tls.evidence.certificate,
-      hostnameMatch: tls.evidence.hostnameMatch,
-      ...(tls.evidence.tls10Accepted !== undefined ? { tls10Accepted: tls.evidence.tls10Accepted } : {}),
-      ...(tls.evidence.tls11Accepted !== undefined ? { tls11Accepted: tls.evidence.tls11Accepted } : {}),
+      protocol: tls.protocol, certificate: tls.certificate,
+      hostnameMatch: tls.hostnameMatch,
+      ...(tls.tls10Accepted !== undefined ? { tls10Accepted: tls.tls10Accepted } : {}),
+      ...(tls.tls11Accepted !== undefined ? { tls11Accepted: tls.tls11Accepted } : {}),
     }]),
   };
 }
@@ -190,9 +191,30 @@ function baselinePhase(branch: Branch, input: PublicAuditBaselineCaptureInputV2)
 /** El nombre pedido y, con un salto seguido hasta él, el host final medido. */
 function connectionHosts(input: PublicAuditBaselineCaptureInputV2) {
   const requested = { host: input.requestedHostname, dns: input.dns, tls: input.tls };
+  const destination = destinationOf(input);
+  return destination === undefined
+    ? [requested]
+    : [requested, { host: destination.hostname, dns: destination.dns, tls: destination.tls }];
+}
+
+/**
+ * TLS de cada nombre. Un destino examinado cuya conexión falla queda como fila sin resultado: el informe nombra la
+ * dirección y el certificado del nombre pedido no puede pasar por el suyo (dictamen 26.5).
+ */
+function tlsHosts(input: PublicAuditBaselineCaptureInputV2) {
+  const unexamined = { protocol: null, certificate: "unknown", hostnameMatch: "unknown",
+    tls10Accepted: undefined, tls11Accepted: undefined } as const;
+  return connectionHosts(input).map(({ host, tls }, index) => ({
+    host, tls: tls.state === "observed" ? tls.evidence : index === 0 ? null : unexamined,
+  }));
+}
+
+function destinationOf(input: PublicAuditBaselineCaptureInputV2): PublicAuditBaselineCaptureInputV2["finalHost"] {
   const destination = input.finalHost;
-  if (destination === undefined || destination.hostname !== followedRedirect(input)?.redirect.toHostname) return [requested];
-  return [requested, { host: destination.hostname, dns: destination.dns, tls: destination.tls }];
+  const followed = followedRedirect(input)?.redirect.toHostname;
+  if (destination === undefined || destination.hostname !== wwwAliasOf(input.requestedHostname) ||
+      followed !== undefined && followed !== destination.hostname) return undefined;
+  return destination;
 }
 
 /**
@@ -330,7 +352,14 @@ export function followedRedirect(input: PublicAuditBaselineCaptureInputV2) {
 
 function sourceCauses(input: PublicAuditBaselineCaptureInputV2): Record<Source, PublicAuditCaptureSourceCauseV2 | null> {
   const cause = <E>(source: PublicAuditBaselineSourceV2<E>) => source.state === "observed" ? null : source.cause;
-  return { network: cause(input.http), dns: cause(input.dns), tls: cause(input.tls), headers: cause(input.headers) };
+  // Con destino `www`/apex, DNS y certificado solo están completos si se midieron los dos nombres.
+  const destination = destinationOf(input);
+  return {
+    network: cause(input.http),
+    dns: cause(input.dns) ?? (destination === undefined ? null : cause(destination.dns)),
+    tls: cause(input.tls) ?? (destination === undefined ? null : cause(destination.tls)),
+    headers: cause(input.headers),
+  };
 }
 
 function navigationEvents(input: PublicAuditBaselineCaptureInputV2) {
