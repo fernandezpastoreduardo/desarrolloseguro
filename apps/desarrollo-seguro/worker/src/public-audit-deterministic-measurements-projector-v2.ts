@@ -15,6 +15,8 @@ import {
   parseTransportHttpHomepageEvidenceV2,
   parseTransportHstsPolicyEvidenceV2,
 } from "@desarrolloseguro/core";
+import { isSameRegistrableSite } from "./registrable-site.js";
+import { wwwAliasOf } from "./www-alias.js";
 
 const MEASUREMENT_VERSION = "public-audit-deterministic-measurements-v1" as const;
 const OBSERVATION_VERSION = "public-audit-deterministic-observation-v1" as const;
@@ -102,7 +104,8 @@ export function projectPublicAuditDeterministicMeasurementsV2(
 
 /**
  * DNS y certificado exigen siempre el nombre pedido y además cada destino observado. No dependen de que la sonda HTTP dejara
- * eventos: sin ellos, lo medido del nombre pedido sigue contando.
+ * eventos: sin ellos, lo medido del nombre pedido sigue contando. Un subdominio de destino que no es la variante `www`
+ * no se mide y no se exige.
  */
 function hasCheckpointEvidence(
   requestedHostname: string,
@@ -116,10 +119,13 @@ function hasCheckpointEvidence(
   const rows = evidence.filter((row) => row.kind !== "transport_http_homepage" && row.kind !== "transport_hsts_policy" &&
     row.kind === evidenceKind(control) &&
     row.phase === phase && row.branch === branch && row.checkpoint === checkpoint);
+  const alias = wwwAliasOf(requestedHostname);
+  const examined = (hostname: string) => hostname === requestedHostname || hostname === alias ||
+    !isSameRegistrableSite(requestedHostname, hostname);
   if (control === "DS-DNS-01") {
     const expected = new Set([requestedHostname, ...phaseFacts.events.filter((event) => event.checkpoint === checkpoint)
       .flatMap((event) => [event.hostname, ...(event.redirect?.followed ? [event.redirect.toHostname] : [])])]);
-    return [...expected].every((hostname) =>
+    return [...expected].filter(examined).every((hostname) =>
       rows.some((row) => row.kind === "dns" && row.hostname === hostname));
   }
   if (control === "DS-TLS-01") {
@@ -127,7 +133,7 @@ function hasCheckpointEvidence(
       .filter((event) => event.checkpoint === checkpoint && event.scheme === "https")
       .flatMap((event) => [event.hostname, ...(event.redirect?.followed && event.redirect.toScheme === "https"
         ? [event.redirect.toHostname] : [])])]);
-    return [...expected].every((hostname) =>
+    return [...expected].filter(examined).every((hostname) =>
       rows.some((row) => row.kind === "tls" && row.hostname === hostname));
   }
   return rows.length > 0;

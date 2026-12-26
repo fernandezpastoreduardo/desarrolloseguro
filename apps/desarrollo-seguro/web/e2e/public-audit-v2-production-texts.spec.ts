@@ -82,8 +82,9 @@ test("nota V3 sin cifra: las partes calculadas constan como «No evaluada»", as
 
 test("guardar antes de preguntar y tras el rechazo se explica en la nota y en el método", async ({ browser }) => {
   const { context, page } = await openReport(browser, reportWithStorageBeforeAndAfterReject());
-  await expect(page.locator(".ds-dimension-summary")).toContainText(REPORT_NOTES_COPY.twoStorageFacts);
-  await expect(block(page, "Cómo se hizo").getByText(REPORT_NOTES_COPY.twoStorageFacts)).toBeAttached();
+  // El informe solo acredita presencia tras el rechazo: la nota no afirma nueva instalación ni transmisión.
+  await expect(page.locator(".ds-dimension-summary")).toContainText(REPORT_NOTES_COPY.twoStorageFactsPresence);
+  await expect(block(page, "Cómo se hizo").getByText(REPORT_NOTES_COPY.twoStorageFactsPresence)).toBeAttached();
   expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
   await context.close();
 });

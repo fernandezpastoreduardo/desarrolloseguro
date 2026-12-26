@@ -129,6 +129,14 @@ function makeElement(tagName) {
     focus() { this.focused = true; },
     click() { listeners.get("click")?.(); },
     listener(name) { return listeners.get(name); },
+    // Secuencia nativa de Escape en un <dialog>: cancel y, si nadie lo impide, cierre y close.
+    escape() {
+      let prevented = false;
+      listeners.get("cancel")?.({ preventDefault() { prevented = true; } });
+      if (prevented) return;
+      this.open = false;
+      listeners.get("close")?.();
+    },
   };
 }
 
@@ -264,6 +272,12 @@ assert.deepEqual(noticeOnHttp.legacyRemovals, [NOTICE_COOKIE], "the legacy local
 const noticeOnHttps = runNotice({ protocol: "https:" });
 findByClass(noticeOnHttps.appended[0], "ds-first-entry-notice__dismiss")?.click();
 assert.ok(noticeOnHttps.writes[0].endsWith("; Secure"), "HTTPS acknowledgement cookie adds Secure");
+
+const escaped = runNotice();
+escaped.appended[0].escape();
+assert.equal(escaped.appended[0].open, false, "Escape closes the notice");
+assert.equal(escaped.appended[0].removed, true, "Escape removes the notice");
+assert.deepEqual(escaped.writes, [], "Escape accepts nothing and stores no cookie");
 
 const alreadyDismissed = runNotice({ cookie: `${NOTICE_COOKIE}=1` });
 assert.equal(alreadyDismissed.appended.length, 0, "saved acknowledgement suppresses the notice");

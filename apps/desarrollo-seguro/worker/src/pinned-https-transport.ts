@@ -25,6 +25,7 @@ import { extractPublicPolicyLinks } from "./public-policy-link-extractor.js";
 import type { PublicPolicyLink } from "./public-policy-link-extractor.js";
 import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 import { isSameRegistrableSite } from "./registrable-site.js";
+import { isWwwAliasPair } from "./www-alias.js";
 
 const HTTPS_PORT = 443;
 const MAX_REDIRECTS = 3;
@@ -79,6 +80,8 @@ export type PinnedHttpsResult = {
   redirectFromHostname: string | null;
   redirectToHostname: string | null;
   canonicalHostname: string | null;
+  /** Solo con `followRedirects: false`: la respuesta redirige a la variante con o sin `www`. Nunca lleva la URL. */
+  redirectsToWwwAlias?: true;
 };
 
 export type HttpsRequestFactory = (
@@ -200,6 +203,10 @@ export async function requestPinnedHttps(
         redirectFromHostname: getSingleHostnameChange(redirectHops, input.allowSameSiteRedirects === true)?.from ?? null,
         redirectToHostname: getSingleHostnameChange(redirectHops, input.allowSameSiteRedirects === true)?.to ?? null,
         canonicalHostname: getCanonicalHostname(requestedHostname, currentHostname, redirectHops),
+        ...(input.followRedirects === false && REDIRECT_STATUS_CODES.has(result.statusCode) &&
+            isRedirectToWwwAlias(result.location, currentHostname, currentPath)
+          ? { redirectsToWwwAlias: true as const }
+          : {}),
       };
     }
 
@@ -502,8 +509,16 @@ function isAllowedRedirectHostname(
     (allowSameSiteRedirects && isSameRegistrableSite(requestedHostname, targetHostname));
 }
 
-function isWwwAliasPair(left: string, right: string): boolean {
-  return left !== right && (left === `www.${right}` || right === `www.${left}`);
+/** Si la respuesta redirige por HTTPS al puerto 443 de la variante con o sin `www`, con cualquier ruta. */
+function isRedirectToWwwAlias(location: string | undefined, hostname: string, currentPath: string): boolean {
+  if (location === undefined || location.length > 2_048) return false;
+  try {
+    const target = new URL(location, `https://${hostname}${currentPath}`);
+    return target.protocol === "https:" && (target.port === "" || target.port === String(HTTPS_PORT)) &&
+      target.username === "" && target.password === "" && isWwwAliasPair(hostname, target.hostname);
+  } catch {
+    return false;
+  }
 }
 
 function isCrossHostnameLocation(location: string | undefined, hostname: string, currentPath: string): boolean {
