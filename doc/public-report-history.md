@@ -17,6 +17,9 @@ informe correspondiente. La interfaz muestra que las puntuaciones solo son
 comparables cuando comparten el mismo perfil de controles; no mezcla perfiles
 históricos de forma silenciosa.
 
+La purga de inactividad descrita a continuación no borra los informes de auditoría de URL, que solo retira la
+purga de 90 días.
+
 La conservación pública ya aplica una ventana de inactividad de 30 días para
 informes `on_demand` sin certificación activa. El scheduler diario ejecuta una
 función `SECURITY DEFINER` con el rol aislado `ds_retention`; elimina únicamente
