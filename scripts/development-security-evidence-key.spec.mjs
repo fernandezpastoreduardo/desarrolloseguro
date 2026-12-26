@@ -78,10 +78,10 @@ test("el plazo publicado y ponderado de la imagen es el que aplica la purga", ()
   // La base jurídica va justo después del tratamiento al que se refiere («esta conservación»).
   assert.match(read("desarrollo-seguro/politica-de-privacidad.html"),
     /una imagen recortada[^\n]*<\/p>\s*<p>La base jurídica de esta conservación/u);
-  // Dictamen 52: base jurídica literal tras cada tratamiento y conservación del hash.
+  // Dictamen 52: base jurídica literal y conservación del hash. Va una sola vez, tras los dos tratamientos (f99b922c).
   const policy = read("desarrollo-seguro/politica-de-privacidad.html").replace(/<[^>]+>/gu, "");
   assert.equal(policy.split("interés legítimo (art. 6.1.f RGPD) en verificar, reproducir, acreditar y defender los "
-    + "resultados publicados. Puedes oponerte escribiendo a contacto@desarrolloseguro.org.").length, 3);
+    + "resultados publicados. Puedes oponerte escribiendo a contacto@desarrolloseguro.org.").length, 2);
   assert.ok(policy.includes("El hash, el resultado del análisis y la referencia del expediente pueden conservarse durante "
     + "el plazo aplicable al informe, aunque la evidencia detallada se haya eliminado."));
   assert.match(assessment, /Borrado automático a los 90 días/u);
