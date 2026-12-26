@@ -178,12 +178,12 @@ function baselinePhase(branch: Branch, input: PublicAuditBaselineCaptureInputV2)
       addressClass: dns.evidence.addressClass,
       authorization: dns.evidence.addressClass === "all_public" ? "authorized" as const : "blocked" as const,
     }]),
-    tlsConnections: connectionHosts(input).flatMap(({ host, tls }, index) => tls.state !== "observed" ? [] : [{
+    tlsConnections: tlsHosts(input).flatMap(({ host, tls }, index) => tls === null ? [] : [{
       ...common, hostname: host, connectionSequence: index + 1, observedPhase: "before_consent" as const,
-      protocol: tls.evidence.protocol, certificate: tls.evidence.certificate,
-      hostnameMatch: tls.evidence.hostnameMatch,
-      ...(tls.evidence.tls10Accepted !== undefined ? { tls10Accepted: tls.evidence.tls10Accepted } : {}),
-      ...(tls.evidence.tls11Accepted !== undefined ? { tls11Accepted: tls.evidence.tls11Accepted } : {}),
+      protocol: tls.protocol, certificate: tls.certificate,
+      hostnameMatch: tls.hostnameMatch,
+      ...(tls.tls10Accepted !== undefined ? { tls10Accepted: tls.tls10Accepted } : {}),
+      ...(tls.tls11Accepted !== undefined ? { tls11Accepted: tls.tls11Accepted } : {}),
     }]),
   };
 }
@@ -195,6 +195,18 @@ function connectionHosts(input: PublicAuditBaselineCaptureInputV2) {
   return destination === undefined
     ? [requested]
     : [requested, { host: destination.hostname, dns: destination.dns, tls: destination.tls }];
+}
+
+/**
+ * TLS de cada nombre. Un destino examinado cuya conexión falla queda como fila sin resultado: el informe nombra la
+ * dirección y el certificado del nombre pedido no puede pasar por el suyo (dictamen 26.5).
+ */
+function tlsHosts(input: PublicAuditBaselineCaptureInputV2) {
+  const unexamined = { protocol: null, certificate: "unknown", hostnameMatch: "unknown",
+    tls10Accepted: undefined, tls11Accepted: undefined } as const;
+  return connectionHosts(input).map(({ host, tls }, index) => ({
+    host, tls: tls.state === "observed" ? tls.evidence : index === 0 ? null : unexamined,
+  }));
 }
 
 function destinationOf(input: PublicAuditBaselineCaptureInputV2): PublicAuditBaselineCaptureInputV2["finalHost"] {

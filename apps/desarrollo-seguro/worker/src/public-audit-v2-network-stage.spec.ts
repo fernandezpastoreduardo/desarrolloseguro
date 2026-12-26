@@ -372,6 +372,12 @@ describe("public audit V2 network stage: solo www y apex, aunque la sonda HTTP n
     expect(calls).toEqual(["example.org"]);
   });
 
+  it("si la portada responde 200 en el nombre pedido (solo redirige HEAD), no se mide la variante", async () => {
+    const { calls } = await measure({ flag: true, http: { statusCode: 200, redirectedToHttps: true, finalScheme: "https" } });
+
+    expect(calls).toEqual(["example.org"]);
+  });
+
   it("si la conexión con el destino no se puede medir, se conserva el hecho", async () => {
     const { capture } = await measure({ flag: true, finalFails: true });
 

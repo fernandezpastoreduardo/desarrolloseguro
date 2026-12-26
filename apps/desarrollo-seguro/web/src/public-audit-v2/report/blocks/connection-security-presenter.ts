@@ -62,16 +62,27 @@ function checkState(observations: readonly Observation[]): ReportStateId {
 }
 
 function measuredAddressLines(evidence: Measurements["evidence"]): string[] {
-  const hostsOf = (kind: "dns" | "tls") => [...new Set(evidence.filter(isControlEvidence)
-    .filter((row) => row.kind === kind && row.phase === "before_consent").map((row) => row.hostname))];
-  const { measuredAddress, measuredSubjects } = CONNECTION_SECURITY_COPY;
+  const rows = evidence.filter(isControlEvidence)
+    .flatMap((row) => (row.kind === "dns" || row.kind === "tls") && row.phase === "before_consent" ? [row] : []);
+  // Un TLS sin ningún resultado es un nombre examinado al que no se pudo conectar: no cuenta como medido.
+  const unexamined = (row: typeof rows[number]) =>
+    row.kind === "tls" && row.protocol === null && row.certificate === "unknown" && row.hostnameMatch === "unknown";
+  const hostsOf = (kind: "dns" | "tls") =>
+    [...new Set(rows.filter((row) => row.kind === kind && !unexamined(row)).map((row) => row.hostname))];
+  const failed = [...new Set(rows.filter(unexamined).map((row) => row.hostname))];
+  const { measuredAddress, measuredSubjects, uncheckedAddress, uncheckedSubjects } = CONNECTION_SECURITY_COPY;
   const dns = hostsOf("dns");
   const tls = hostsOf("tls");
-  if (dns.length > 0 && dns.join() === tls.join()) return [measuredAddress(dns, measuredSubjects.both)];
-  return [
-    ...(dns.length > 0 ? [measuredAddress(dns, measuredSubjects.dns)] : []),
-    ...(tls.length > 0 ? [measuredAddress(tls, measuredSubjects.tls)] : []),
-  ];
+  const measured = dns.length > 0 && dns.join() === tls.join()
+    ? [measuredAddress(dns, measuredSubjects.both)]
+    : [
+      ...(dns.length > 0 ? [measuredAddress(dns, measuredSubjects.dns)] : []),
+      ...(tls.length > 0 ? [measuredAddress(tls, measuredSubjects.tls)] : []),
+    ];
+  return [...measured, ...(["dns", "tls"] as const).flatMap((kind) => {
+    const hosts = failed.filter((host) => !hostsOf(kind).includes(host));
+    return hosts.length > 0 ? [uncheckedAddress(hosts, uncheckedSubjects[kind])] : [];
+  })];
 }
 
 export function buildConnectionSecurityModel(measurements: Measurements): ConnectionSecurityModel {

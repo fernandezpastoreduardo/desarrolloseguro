@@ -14,6 +14,9 @@ export const CONNECTION_SECURITY_COPY = {
   },
   measuredAddress: (hosts: readonly string[], subject: string) =>
     `${hosts.length === 1 ? "Dirección medida" : "Direcciones medidas"} (${subject}): ${hosts.join(" y ")}.`,
+  uncheckedAddress: (hosts: readonly string[], subject: string) =>
+    `No se pudo comprobar ${subject} en ${hosts.join(" y ")}.`,
+  uncheckedSubjects: { dns: "el DNS", tls: "el certificado" },
   measuredSubjects: { both: "DNS y certificado", dns: "DNS", tls: "certificado" },
   noPublishedMeasurements: "No hay mediciones publicadas para esta fase.",
 } as const;

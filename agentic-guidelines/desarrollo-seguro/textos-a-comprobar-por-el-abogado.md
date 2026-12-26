@@ -436,3 +436,4 @@ El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase 
 | --- | --- | --- | --- |
 | DIR-1 | `web/src/public-audit-v2/copy/connection-security-copy.ts`, bajo las cuatro comprobaciones | «Dirección medida (DNS y certificado): {dirección}.» / «Direcciones medidas (DNS y certificado): {dirección} y {dirección}.» | Provisional. |
 | DIR-2 | Ídem, cuando no coinciden las de DNS y certificado | «Dirección medida (DNS): {dirección}.» / «Dirección medida (certificado): {dirección}.» (y sus plurales) | Provisional. |
+| DIR-3 | Ídem, cuando no se pudo conectar con un nombre examinado | «No se pudo comprobar el DNS en {dirección}.» / «No se pudo comprobar el certificado en {dirección}.» | Provisional. |

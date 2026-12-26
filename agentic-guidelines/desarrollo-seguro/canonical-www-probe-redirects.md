@@ -65,14 +65,16 @@ midieron. Solo ese par: ni otros subdominios ni terceros.
 
 - **Cuándo.** Las sondas HTTP y de cabeceras siguieron el salto hasta la variante; o no llegaron (p. ej. `apex` →
   `www/es/`) y la primera respuesta del nombre pedido, con TLS válido, redirige por HTTPS y puerto 443 a la variante. La
-  sonda TLS anota solo un booleano (`redirectsToWwwAlias`), nunca la URL. Si la sonda HTTP terminó en un tercer nombre, no
-  se mide.
+  sonda TLS anota solo un booleano (`redirectsToWwwAlias`), nunca la URL. Si la sonda HTTP terminó en un tercer nombre, o la
+  portada respondió 2xx en el nombre pedido (solo redirige `HEAD`), no se mide.
 - **Seguridad de la segunda sonda.** El destino se deriva del nombre pedido (añadir o quitar `www.`), no se copia de la
   respuesta; pasa la misma normalización y usa el mismo ejecutor aislado, con el mismo DNS fijado, validación TLS y política
   de egress.
 - **Hechos.** Se conservan los dos nombres. Las versiones TLS obsoletas del destino no se publican en esta versión.
 - **Fallo.** Si el DNS o el certificado del destino no se pueden medir, ese control queda sin observar con la causa del
-  destino (nunca se da por comprobado con el del nombre pedido) y lo medido del nombre pedido se conserva.
+  destino (nunca se da por comprobado con el del nombre pedido) y lo medido del nombre pedido se conserva. El TLS del
+  destino queda como fila sin resultado (todo desconocido): el informe dice qué no se pudo comprobar en esa dirección y
+  la dimensión de seguridad no da el certificado por válido (un fallo acreditado del otro nombre sí se mantiene).
 - **Otros saltos.** Con salto seguido a otro subdominio, el destino no se mide y los dos controles quedan sin observar. Con
   salto a otro sitio, solo se mide el nombre pedido.
 - **Lectura.** La web deriva las direcciones de la evidencia publicada: el contrato no cambia y los informes guardados

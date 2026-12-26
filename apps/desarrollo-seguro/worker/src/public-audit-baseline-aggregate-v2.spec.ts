@@ -4,6 +4,7 @@ import { parsePublicAuditRunV2, PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1 } from
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
+import { projectSecurityDimensionFactsV2 } from "./public-audit-security-dimension-facts-v2.js";
 import {
   annotateBrowserObservationWithRecognition,
   createPublicAuditTrackerCatalogV2,
@@ -152,6 +153,22 @@ describe("assemblePublicAuditBaselineAggregateV2", () => {
     expect(connectionOf(result, "DS-DNS-01")?.status).toBe("observed");
     expect(result.report.evidence.some((row) => row.type === "tls" && "hostname" in row && row.hostname === "example.org"))
       .toBe(true);
+  });
+
+  it("si falla el certificado del destino, queda su nombre sin resultado y Seguridad no lo da por válido", () => {
+    const result = aggregate(capture({ ...NO_HTTP, finalHost: {
+      ...WWW,
+      dns: { state: "unavailable", cause: "dns_metadata_unavailable" },
+      tls: { state: "unavailable", cause: "tls_metadata_unavailable" },
+    } }));
+
+    expect(result.report.evidence.filter((row) => row.type === "tls")).toContainEqual(expect.objectContaining({
+      hostname: "www.example.org", protocol: null, certificate: "unknown", hostnameMatch: "unknown",
+    }));
+    expect(result.report.evidence.some((row) => row.type === "dns" && row.hostname === "www.example.org")).toBe(false);
+    expect(projectSecurityDimensionFactsV2({ evidence: result.run.deterministicMeasurements.evidence }).certificate)
+      .toEqual({ kind: "not_measured", reason: "inconclusive" });
+    expect(result.report.findings.filter(({ findingCode }) => findingCode.startsWith("tls_"))).toEqual([]);
   });
 
   it("publishes the presence of HSTS, Referrer-Policy and CSP with the directive names, and reads reports without it", () => {

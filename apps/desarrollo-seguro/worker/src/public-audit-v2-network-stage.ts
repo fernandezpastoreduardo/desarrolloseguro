@@ -191,7 +191,8 @@ function canonicalInstant(value: Date): string {
 
 /**
  * El destino efectivo es `alias`: lo dicen las sondas que siguieron el salto o, si no llegaron (p. ej. redirige a otra
- * ruta), la primera respuesta del nombre pedido sin que la sonda HTTP terminara en un tercer nombre.
+ * ruta), la primera respuesta del nombre pedido sin que la sonda HTTP terminara en un tercer nombre ni la portada
+ * respondiera 2xx en el nombre pedido.
  */
 function redirectsTo(
   alias: string,
@@ -201,7 +202,10 @@ function redirectsTo(
 ): boolean {
   const followed = followedRedirect(capture);
   if (followed !== null) return followed.redirect.toHostname === alias && followed.redirect.toScheme === "https";
-  const httpFinal = checks.find((check) => check.controlId === "DS-HTTP-01" && check.method === "GET")?.evidence?.finalHostname;
+  const homepage = checks.find((check) => check.controlId === "DS-HTTP-01" && check.method === "GET")?.evidence;
+  const httpFinal = homepage?.finalHostname;
+  const status = homepage?.statusCode;
+  if (typeof status === "number" && status >= 200 && status < 300 && httpFinal !== alias) return false;
   return checks.find((check) => check.controlId === "DS-TLS-01")?.evidence?.redirectsToWwwAlias === true &&
     (httpFinal === undefined || httpFinal === requestedHostname || httpFinal === alias);
 }

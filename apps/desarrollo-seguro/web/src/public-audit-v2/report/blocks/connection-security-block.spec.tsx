@@ -72,6 +72,18 @@ describe("connection security: dirección medida", () => {
     ]);
   });
 
+  it("dice en qué dirección no se pudo comprobar, y no la cuenta como medida", () => {
+    const base = report(["dns", "example.org"], ["tls", "example.org"], ["tls", "www.example.org"]);
+    const evidence = base.deterministicMeasurements.evidence.map((row, index) =>
+      index === 2 ? { ...row, protocol: null, certificate: "unknown", hostnameMatch: "unknown" } : row) as typeof base.deterministicMeasurements.evidence;
+
+    expect(buildConnectionSecurityModel({ ...base.deterministicMeasurements, evidence }).measuredAddresses).toEqual([
+      "Dirección medida (DNS y certificado): example.org.",
+      "No se pudo comprobar el DNS en www.example.org.",
+      "No se pudo comprobar el certificado en www.example.org.",
+    ]);
+  });
+
   it("sin medición de DNS ni certificado no afirma ninguna dirección", () => {
     expect(lines()).toEqual([]);
   });
