@@ -1,6 +1,6 @@
 # V2: rediseño del informe público (resumen y vistas por tema)
 
-Estado: **en implementación** (2026-12-26): RD-1 hecha. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
+Estado: **en implementación** (2026-12-26): RD-1 y RD-3 hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
 
 ## 1. Decisiones del usuario (2026-12-26)
 
@@ -85,6 +85,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **No cambia:** las dos frases «Qué hacer» del dictamen 43 §12 (RD-2), título, «Se ha acreditado un hecho incompatible…», descripción, requisito, vía de actuación, fecha, condiciones, descargo en cada tarjeta, severidad como criterio interno, fuentes, aviso de ausencia de aviso y bloque común una sola vez.
 - **Archivos:** `…/report/{report-layout.tsx,report-block-registry.tsx,public-audit-report-findings-section.tsx,deferred-report-blocks.tsx}`, `…/report/blocks/legal-findings-{block,presenter}.ts(x)`.
 - **Aceptación:** primer elemento tras la nota y el aviso de la nota; ningún `details` contiene un hallazgo jurídico ni el bloque común; «Consultar el hallazgo que determina este límite.» sigue enfocando su tarjeta; sin candidatos convertidos en hallazgo.
+- **Hecho:** los dos literales del dictamen 43 §12 se muestran completos en su tarjeta («Qué pasa» y «Qué hacer»), tal como salían en «Lo más importante». Las tarjetas cortas jurídicas salen de ese apartado; sus variantes sin aviso o sin saberlo (SA-1 y SA-2) quedan reducidas a la frase llana (R12).
 - **Pruebas:** `legal-findings-block.spec`, `public-audit-report-legal-finding.spec`, `verdict-coverage-cap-link.spec`, e2e de enfoque.
 
 ### RD-4. Notas por partes en dos grupos

@@ -1,18 +1,19 @@
-import { MetricTile } from "../../ui/metric-tile.js";
 import { ScoreRing } from "../../ui/score-ring.js";
 import { VERDICT_COPY } from "../../copy/verdict-copy.js";
-import { KeyPointsBlock } from "./key-points-block.js";
-import { DimensionSummaryBlock } from "./dimension-summary-block.js";
 import { VerdictBlockingObservations } from "./verdict-blocking-observations.js";
 import { VerdictCaps } from "./verdict-caps.js";
 import { VerdictHeader } from "./verdict-header.js";
 import { VerdictScoreChips, VerdictScoreNotes } from "./verdict-score-notes.js";
 import type { VerdictModel } from "./verdict-presenter.js";
+import { VerdictOverview } from "./verdict-overview.js";
+import type { ReactNode } from "react";
 import "./verdict.scss";
 
-/** Cabecera y veredicto (spec §6.2, bloque 10). Nada se pliega: es lo primero que lee la persona. */
-export function VerdictBlock({ model }: { model: VerdictModel }) {
-  const { score, counts, scoreHidden } = model;
+/**
+ * Resumen (spec §6.2, bloque 10): cabecera y nota, hallazgos jurídicos (`lead`) y lo demás del resumen. Nada se pliega.
+ */
+export function VerdictBlock({ model, lead = null, leadPending = false }: { model: VerdictModel; lead?: ReactNode; leadPending?: boolean }) {
+  const { score, scoreHidden } = model;
   // Con aviso T1 (dictamen 25) no se muestra la cifra: el anillo y el título usan un texto sin número.
   const showNumber = score.kind === "scored" && !scoreHidden;
   const ringReason = score.kind === "unavailable"
@@ -20,6 +21,7 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
     : "Nota provisional no disponible";
   return (
     <article className="ds-verdict" aria-label="Resumen del informe">
+      <div className="ds-verdict__card">
       <VerdictHeader model={model} />
       <div className="ds-verdict__body">
         <div className="ds-verdict__figure" data-ring={score.kind === "scored" && showNumber ? "compact" : "none"}>
@@ -52,17 +54,12 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
           <p className="ds-verdict__strong">{VERDICT_COPY.scoreExplanation}</p>
         </div>
       </div>
-      {model.keyPoints !== null && <KeyPointsBlock model={model.keyPoints} />}
-      <DimensionSummaryBlock dimensions={model.dimensions} note={model.twoStorageFactsNote} missingReasons={model.missingReasons} security={model.security}
-        accessibility={model.accessibility} transparency={model.transparency}
-        results={model.unscoredResults} />
       <VerdictCaps model={model} />
-      <div className="ds-verdict__counts" role="list" aria-label={VERDICT_COPY.countsLabel}>
-        <MetricTile role="listitem" state="measured" value={String(counts.legal)} label={VERDICT_COPY.countLegal} tone={counts.legal > 0 ? "fail" : "default"} />
-        <MetricTile role="listitem" state="measured" value={String(counts.pending)} label={VERDICT_COPY.countPending} />
-        {counts.unmeasured !== null && <MetricTile role="listitem" state="measured" value={String(counts.unmeasured)} label={VERDICT_COPY.countUnmeasured} />}
       </div>
-      <p className="ds-verdict__disclaimer">{VERDICT_COPY.disclaimer}</p>
+      {(leadPending || (Array.isArray(lead) ? lead.length > 0 : lead !== null)) && (
+        <div className="ds-verdict__lead" data-pending={leadPending || undefined}>{lead}</div>
+      )}
+      <VerdictOverview model={model} />
     </article>
   );
 }

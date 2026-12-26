@@ -282,7 +282,10 @@ function selectPresentedDimensions(report: PublicAuditReport, inconclusive: bool
 /** Sin otros hechos, «no hemos acreditado ningún problema» contradiría la comprobación que quedó sin concluir. */
 function selectPresentedKeyPoints(report: PublicAuditReport, inconclusive: boolean): VerdictModel["keyPoints"] {
   const keyPoints = selectKeyPoints(report);
-  return inconclusive && keyPoints.points.length === 0 ? null : keyPoints;
+  if (keyPoints.points.length > 0) return keyPoints;
+  // Sin puntos, sin frase de «nada» y sin notas, el apartado no tiene qué decir.
+  const empty = keyPoints.nothing === null && keyPoints.notes.length === 0;
+  return inconclusive || empty ? null : keyPoints;
 }
 
 /**
