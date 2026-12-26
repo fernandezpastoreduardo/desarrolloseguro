@@ -25,11 +25,16 @@ export function publishedAccessibilityCheckResultV1(
   code: PublicAuditAccessibilityCheckCodeV1,
   confirmation: PublicAuditAccessibilityConfirmationStateV1,
   issueLoads: readonly AccessibilityIssueLoadV1[],
+  noticeCoveredPage = false,
 ): PublicAuditAccessibilityCheckResultV1 {
   const state = PUBLISHED_STATE_BY_CONFIRMATION[confirmation];
   const isImageCheck = code === "image_text_alternative_missing";
   if (confirmation !== "confirmed_issue") {
-    return { code, state, variant: isImageCheck ? "text_alternative" : null, counts: null };
+    return {
+      code, state, variant: isImageCheck ? "text_alternative" : null, counts: null,
+      // Solo se describe lo observado: la causa acompaña a «no evaluada», nunca a un resultado medido.
+      ...(confirmation === "not_evaluated" && noticeCoveredPage ? { cause: "notice_covering_page" as const } : {}),
+    };
   }
   return {
     code,

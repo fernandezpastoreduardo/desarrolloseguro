@@ -169,7 +169,9 @@ function firstLayerOf(
   const [a, b] = [first.firstLayer, second.firstLayer];
   if (a === undefined || b === undefined) return {};
   const agree = a.rejection === b.rejection && a.substitute === b.substitute && first.options.includes("accept") === second.options.includes("accept");
-  const rejection = agree ? a.rejection : "unclear";
+  // Un «rechazar» visto en cualquiera de las dos cargas impide afirmar que no lo hay.
+  const rejectSeen = first.options.includes("reject") || second.options.includes("reject");
+  const rejection = agree && !(a.rejection === "none" && rejectSeen) ? a.rejection : "unclear";
   return { firstLayer: {
     // «No ofrece rechazar» es una ausencia: sin las dos cargas completas y verificadas, la capa no consta leída.
     readComplete: a.readComplete && b.readComplete && (rejection !== "none" || (first.verified && second.verified)),

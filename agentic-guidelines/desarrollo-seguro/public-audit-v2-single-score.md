@@ -263,3 +263,7 @@ Solo presentación web; el informe guardado no cambia. Se aplica a un informe si
 - No hay listado de análisis anteriores que pueda enseñar esa cifra: la vista de historial se retiró (decisión del usuario, 24/12).
 
 Prueba: `inconclusive-before-choice.spec.tsx`, con un informe real.
+
+## L4 y los botones del aviso (2026-12-25, revisión dotese)
+
+Si el informe lista «Rechazar» (en `options` o en `buttons` de `consentNotice`) y la primera capa no lo da por claro, `L4` queda no evaluado (`first_layer_unclear`) y no resta. Un «rechazar» visto en una sola de las dos cargas impide `rejection: "none"`.

@@ -1,4 +1,5 @@
 import {
+  PUBLIC_AUDIT_ACCESSIBILITY_NOT_EVALUATED_CAUSES_V1,
   PUBLIC_AUDIT_ACCESSIBILITY_CHECK_CODES_V1,
   PUBLIC_AUDIT_ACCESSIBILITY_IMAGE_VARIANTS_V1,
   PUBLIC_AUDIT_ACCESSIBILITY_MEASUREMENT_STATUSES_V1,
@@ -31,6 +32,7 @@ const ROW_KEYS = [
 ] as const;
 
 const CHECK_KEYS = ["code", "state", "variant", "counts"] as const;
+const CHECK_KEYS_WITH_CAUSE = [...CHECK_KEYS, "cause"] as const;
 
 /** Tope de recuento por comprobación: cota de validación, no un umbral del producto. */
 const MAX_COUNT = 100_000;
@@ -84,8 +86,13 @@ export function parsePublicAuditAccessibilityMeasurementsV1(input: unknown): Pub
 }
 
 function parseCheck(input: unknown): PublicAuditAccessibilityCheckResultV1 {
-  if (!isPerformancePlainRecord(input) || !hasPerformanceExactKeys(input, CHECK_KEYS)) invalid();
+  if (!isPerformancePlainRecord(input)) invalid();
+  const hasCause = Object.hasOwn(input, "cause");
+  if (!hasPerformanceExactKeys(input, hasCause ? CHECK_KEYS_WITH_CAUSE : CHECK_KEYS)) invalid();
   const { code, state, variant, counts } = input;
+  if (hasCause && (state !== "not_evaluated" ||
+      !isAccessibilityOneOf(input.cause, PUBLIC_AUDIT_ACCESSIBILITY_NOT_EVALUATED_CAUSES_V1))) invalid();
+  const cause = hasCause ? { cause: input.cause as "notice_covering_page" } : {};
   if (!isAccessibilityOneOf(code, PUBLIC_AUDIT_ACCESSIBILITY_CHECK_CODES_V1)) invalid();
   if (!isAccessibilityOneOf(state, PUBLIC_AUDIT_ACCESSIBILITY_PUBLISHED_STATES_V1)) invalid();
 
@@ -99,11 +106,11 @@ function parseCheck(input: unknown): PublicAuditAccessibilityCheckResultV1 {
   const countKeys = PUBLIC_AUDIT_ACCESSIBILITY_COUNT_KEYS_V1[code];
   if (state !== "confirmed_issue") {
     if (counts !== null) invalid();
-    return { code, state, variant: variant as PublicAuditAccessibilityCheckResultV1["variant"], counts: null };
+    return { code, state, variant: variant as PublicAuditAccessibilityCheckResultV1["variant"], counts: null, ...cause };
   }
   if (countKeys.length === 0) {
     if (counts !== null) invalid();
-    return { code, state, variant: variant as PublicAuditAccessibilityCheckResultV1["variant"], counts: null };
+    return { code, state, variant: variant as PublicAuditAccessibilityCheckResultV1["variant"], counts: null, ...cause };
   }
   if (!isPerformancePlainRecord(counts) || !hasPerformanceExactKeys(counts, countKeys)) invalid();
   const values: Record<string, number> = {};

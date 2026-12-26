@@ -58,6 +58,8 @@ discrepan siguen `undetermined`. `L1` queda no evaluado, nunca «superado», cua
 Lo mismo vale para la primera capa (control `L4`): con `rejection: "none"`, si alguna carga no está completa y verificada,
 `readComplete` es `false` y `L4` queda no evaluado (`first_layer_not_read`), sin restar. Un rechazo visto sí cuenta.
 
+**`rejection: "none"` exige todos los controles clasificados** (2026-12-25). Solo se afirma que no hay rechazo si cada control del aviso es uno que consta que no rechaza: aceptar, configurar, informar, cerrar, pagar, un enlace informativo de la lista cerrada (políticas, «más información», socios), el aspa o el idioma. Cualquier otro («Disagree», «No, gracias», «No consentir», «Desactivar todas», «Guardar selección», «aquí») deja la capa en `unclear`: `L4` no se evalúa y no resta. La misma condición exige `TR-B1` para darse por detectada. La lista de rechazos que se pulsan no cambia.
+
 ## Texto en la web (provisional, pendiente del abogado)
 
 Frase llana en el bloque «Qué pasó antes y después de elegir»: «Al entrar se veía un aviso con las opciones …», «No vimos ningún

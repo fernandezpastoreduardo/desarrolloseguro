@@ -775,7 +775,9 @@ async function observeAfterRejectAgain(
   signal: AbortSignal,
 ): Promise<PublicAuditV2AfterReject | undefined> {
   const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId);
-  return "observation" in attempt && attempt.observation.status === "observed" ? attempt.observation.afterReject : undefined;
+  // Sin verificar la salida, la carga no confirma ni desmiente nada: cuenta como no leída, igual que en la primera.
+  return "observation" in attempt && attempt.observation.status === "observed" &&
+    attempt.observation.egressUnverified !== true ? attempt.observation.afterReject : undefined;
 }
 
 /**

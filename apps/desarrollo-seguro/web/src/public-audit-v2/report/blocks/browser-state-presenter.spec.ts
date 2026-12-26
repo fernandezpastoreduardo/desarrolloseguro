@@ -141,3 +141,13 @@ describe("buildBrowserStateModel edge cases", () => {
     }
   });
 });
+
+describe("claves no reconocidas numeradas", () => {
+  it("salen por número sin mover las demás filas", () => {
+    const stored = browserEvidence().find((item) => item.type === "web_storage")!;
+    const keys = ["clave no reconocida #7", "otra", "clave no reconocida #6", "clave no reconocida #10"]
+      .map((keyName, index) => ({ ...stored, evidenceRef: `k${index}`, keyName }));
+    const names = buildBrowserStateModel(keys as unknown as Evidence)!.rows.map((row) => row.name);
+    expect(names).toEqual(["clave no reconocida #6", "otra", "clave no reconocida #7", "clave no reconocida #10"]);
+  });
+});

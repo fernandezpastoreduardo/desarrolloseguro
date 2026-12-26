@@ -18,10 +18,12 @@ export const CONSENT_NOTICE_COPY = {
   label: "Aviso al entrar",
   visibleWithOptions: (options: string, when: string) => `Al entrar se veía un aviso con las opciones ${options}. ${when}`,
   visibleWithoutOptions: (when: string) => `Al entrar se veía un aviso de cookies, sin opciones que pudiéramos reconocer. ${when}`,
+  /** Sin botones para elegir y etapa «No aplica»: es un aviso solo informativo (no choca con «no hay mecanismo de consentimiento»). */
+  informativeOnly: (when: string) => `Al entrar se veía un aviso informativo sobre cookies, sin botones para elegir. ${when}`,
   appeared: (seconds: string) => `Apareció a los ${seconds} segundos`,
   withoutScrolling: " y se veía sin desplazarse.",
   needsScrolling: " y hacía falta desplazarse para verlo.",
-  none: (seconds: string) => `No vimos ningún aviso en ${seconds} segundos.`,
+  none: (seconds: string) => `No se observó ningún aviso durante los primeros ${seconds} segundos de esta carga.`,
   undetermined: "No pudimos determinar si había un aviso al entrar.",
   undeterminedDisagree: "No pudimos determinar si había un aviso al entrar: las dos cargas no coincidieron.",
 } as const;
@@ -29,8 +31,8 @@ export const CONSENT_NOTICE_COPY = {
 /** Lectura de los botones del primer paso (textos PROVISIONALES, pendientes del abogado; solo describen lo visto). */
 export const CONSENT_NOTICE_OFFER_COPY = {
   buttons: (labels: string) => `Los botones del primer paso decían: ${labels}.`,
-  declaredPartners: (count: number) => `El aviso declaraba ${count} socios.`,
-  payToReject: "Para rechazar en el primer paso hay que pagar.",
+  declaredPartners: (count: number) => `El aviso o gestor de consentimiento declaraba ${count} socios.`,
+  payToReject: "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.",
   rejectPerPurpose: "Se puede rechazar finalidad por finalidad dentro de Configurar.",
 } as const;
 

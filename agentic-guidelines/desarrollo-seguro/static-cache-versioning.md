@@ -35,7 +35,7 @@ Cada respuesta `200` de la web estática recibe exactamente una de estas tres po
 
 1. **Con huella de contenido** (`/app/assets/*.js|css` que cumplen la regex de arriba, incluida `site-<16 hex>.css`): `public, max-age=31536000, immutable`. Solo son válidas porque el nombre cambia al cambiar el contenido. El generador de la huella debe calcularla sobre el contenido final servido.
 2. **HTML y rutas sin huella bajo `/app/` o `/desarrollo-seguro/`**: `no-store`. Es más estricto que la revalidación obligatoria y se mantiene. Incluye `/`, `/desarrollo-seguro/`, `/desarrollo-seguro/*.html`, `/app/index.html`, `/app/site.css`.
-3. **Recursos sin huella bajo `/desarrollo-seguro/`** (scripts, imágenes, SVG, favicon, `badge-widget.js`): `no-cache`. El navegador debe revalidar con `ETag` en cada uso: si el archivo no cambió responde `304`, y si cambió responde `200` con el contenido nuevo. Así un despliegue llega sin esperar a que caduque la caché y sin cambiar la URL pública del embed del sello.
+3. **Recursos sin huella bajo `/desarrollo-seguro/`** (scripts, imágenes, SVG, favicon, `badge-widget.js`) y `/favicon.ico`: `no-cache`. El navegador debe revalidar con `ETag` en cada uso: si el archivo no cambió responde `304`, y si cambió responde `200` con el contenido nuevo. Así un despliegue llega sin esperar a que caduque la caché y sin cambiar la URL pública del embed del sello.
 
 Reglas adicionales:
 

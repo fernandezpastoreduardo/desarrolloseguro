@@ -1,3 +1,4 @@
+import { countNotEvaluatedControls, selectDimensionMissingReasons } from "./dimension-missing-presenter.js";
 import { CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION } from "./current-rubric.js";
 import { resolveTransparencyCardState } from "./transparency-presenter.js";
 import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
@@ -47,6 +48,8 @@ export type VerdictModel = {
   readonly summary: { readonly title: string; readonly description: string } | null;
   /** Explicación de las dos restas por almacenamiento; `null` si no hay ambos hechos o no hay cifra. */
   readonly twoStorageFactsNote: string | null;
+  /** Por qué cada parte «No evaluada» lo está (lista vacía si el informe no lo permite explicar). */
+  readonly missingReasons: readonly string[];
   readonly score: VerdictScore;
   /** Dictamen 43 §2: informe antiguo sin medición del aviso; sin cifra global y con «Metodología anterior». */
   readonly inconclusiveBeforeChoice: boolean;
@@ -275,7 +278,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     counts: {
       legal: presented.findings.filter(({ status, classification }) => status === "accredited" && classification === "legal").length,
       pending: presented.findings.filter(({ status }) => status === "candidate").length + modelAdvisories,
-      unmeasured: report.coverage.unobserved.length,
+      unmeasured: report.coverage.unobserved.length + countNotEvaluatedControls(selectSingleScore(report)),
     },
     caps: inconclusive ? [] : selectCaps(report),
     capValue,
@@ -294,6 +297,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     firstLayerNote: selectFirstLayerNote(report, single),
     dimensions: provisionalHttpNoteApplies ? null : selectPresentedDimensions(report, inconclusive),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
+    missingReasons: selectDimensionMissingReasons(selectSingleScore(report)),
     rubricNotice: inconclusive ? null : selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
     accessibility: resolveAccessibilityCardState("accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined),

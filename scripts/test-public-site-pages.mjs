@@ -52,9 +52,10 @@ assert.doesNotMatch(termsText, /provisional|borrador|pendiente de revisión|10 m
 const controllerName = privacyPolicy.match(/El responsable del tratamiento es ([^,<]+),/u)?.[1];
 assert.ok(controllerName, "the privacy policy names the controller");
 for (const literal of [
-  "DesarrolloSeguro.org puede generar un informe técnico y jurídico accesible mediante un enlace privado durante el plazo indicado en la política de privacidad. El informe describe observaciones realizadas en una fecha concreta y no constituye una certificación general, una garantía de seguridad ni una resolución administrativa.",
+  "DesarrolloSeguro.org puede generar un informe técnico con explicaciones jurídicas orientativas accesible mediante un enlace privado durante el plazo indicado en la política de privacidad. El informe describe observaciones realizadas en una fecha concreta y no constituye una certificación general, una garantía de seguridad ni una resolución administrativa.",
   "Para observar la web de forma comparable a una visita ordinaria, el análisis utiliza un navegador corriente. No resuelve captchas, no elude bloqueos ni cambia de identidad o dirección. Si el sitio impide la observación, se indica en el informe.",
   `El responsable de DesarrolloSeguro.org es ${controllerName}.`,
+  "Versión de estas condiciones: 25 de diciembre de 2026.",
   "orientativo", "abusar", "sobrecargar", "eludir", "Rectificación",
 ]) assert.ok(termsText.includes(literal), `terms of use state: ${literal}`);
 assert.match(terms, /href="mailto:contacto@desarrolloseguro\.org"/u, "terms of use give the contact address");
@@ -931,6 +932,8 @@ try {
   await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg"));
   const builtFavicon = await readFile(join(buildDirectory, "desarrollo-seguro/assets/favicon.svg"), "utf8");
   assert.match(builtFavicon, /<svg\b[^>]*width="64" height="64"/u, "the favicon is bundled as a compact square SVG");
+  const builtIcon = await readFile(join(buildDirectory, "desarrollo-seguro/assets/favicon.ico"));
+  assert.deepEqual([...builtIcon.subarray(0, 4)], [0, 0, 1, 0], "/favicon.ico is served from a real ICO file");
   await access(join(buildDirectory, "desarrollo-seguro/navigation.js"));
   await access(join(buildDirectory, "desarrollo-seguro/meadow.js"));
   const builtWidget = await readFile(join(buildDirectory, "desarrollo-seguro/badge-widget.js"), "utf8");

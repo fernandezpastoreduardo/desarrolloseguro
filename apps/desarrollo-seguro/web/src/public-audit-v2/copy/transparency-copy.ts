@@ -84,10 +84,10 @@ export const TRANSPARENCY_SIGNAL_TITLES: Readonly<Record<PublicAuditTransparency
   "TR-B1": "Rechazar cuesta más que aceptar",
   "TR-B2": "Hay opciones ya activadas",
   "TR-B3": "El botón de rechazar se ve menos",
-  "TR-B4": "Hay que aceptar el seguimiento o pagar",
+  "TR-B4": "Alternativa de pago para rechazar en el primer paso",
   "TR-B5": "El aviso no ofrece un rechazo claro",
   "TR-B6": "Quedan publicidad o seguimiento tras elegir solo lo funcional",
-  "TR-C1": "Muchos socios declarados",
+  "TR-C1": "Número elevado de socios declarados",
   "TR-C2": "Socios sin finalidad declarada",
   "TR-D1": "No se identifica al responsable en el aviso",
   "TR-D2": "El aviso no explica para qué usa los datos",
@@ -96,8 +96,8 @@ export const TRANSPARENCY_SIGNAL_TITLES: Readonly<Record<PublicAuditTransparency
 export const TRANSPARENCY_SIGNAL_TEXTS = {
   // Provisionales: anotados en textos-a-comprobar-por-el-abogado.md. Nunca afirman que la política no exista.
   "TR-A1": (legalTextsRead: boolean) => legalTextsRead
-    ? "Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer."
-    : "No hemos encontrado en la portada un enlace a la política de privacidad.",
+    ? "Los textos legales enlazados desde la portada no incluyen un apartado de privacidad que hayamos podido reconocer durante el análisis."
+    : "No hemos encontrado en la portada un enlace a una política de privacidad durante la observación.",
   "TR-A2": "El enlace respondió con un error o sin contenido en la fecha indicada.",
   "TR-A3": "En el aviso examinado no hemos localizado dónde consultarla.",
   "TR-A4": "En el aviso examinado no hemos localizado dónde consultarla.",
@@ -107,11 +107,11 @@ export const TRANSPARENCY_SIGNAL_TEXTS = {
     ? "El panel presenta 1 finalidad activada antes de elegir."
     : `El panel presenta ${count} finalidades activadas antes de elegir.`,
   "TR-B3": "Aceptar y rechazar no se presentan con el mismo tamaño o formato.",
-  "TR-B4": "Para rechazar en la primera capa se ofrece una alternativa de pago. Este informe no determina por sí solo si la elección resultante es jurídicamente válida.",
+  "TR-B4": "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.",
   // Literales de los dictámenes #43 §3 y #46. La frase sobre «Configurar» del §3 no se usa: no se observa.
   "TR-B5": "El aviso no ofrecía una opción denominada «Rechazar».",
-  // Con otro botón, el literal cita su texto: se parametrizará cuando el motor lo exponga.
-  "TR-B6": "Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.",
+  // El literal cita el rótulo del botón que se pulsó, que no siempre es «Solo cookies técnicas».
+  "TR-B6": (buttonLabel: string) => `Después de seleccionar «${buttonLabel}», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.`,
   "TR-C1": "Resta a partir de 251 socios declarados: es un criterio interno de transparencia.",
   "TR-C2": (count: number) => count === 1 ? "1 socio figura sin ninguna finalidad." : `${count} socios figuran sin ninguna finalidad.`,
   "TR-D1": "En el aviso examinado no figura quién responde del sitio.",
@@ -127,7 +127,7 @@ export const TRANSPARENCY_CHECK_NAMES: Readonly<Record<PublicAuditTransparencySi
   "TR-B1": "Si rechazar cuesta más que aceptar",
   "TR-B2": "Opciones ya activadas",
   "TR-B3": "Si el botón de rechazar se ve menos",
-  "TR-B4": "Si hay que pagar para rechazar",
+  "TR-B4": "Alternativa de pago para rechazar en el primer paso",
   "TR-B5": "No se ofrece un rechazo claro",
   "TR-B6": "Publicidad o seguimiento tras elegir solo lo funcional",
   "TR-C1": "Número de socios declarados",

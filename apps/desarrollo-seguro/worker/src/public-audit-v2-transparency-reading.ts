@@ -18,6 +18,7 @@ import {
 } from "@desarrolloseguro/core";
 import type { PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
+import { publicAuditV2NoticeControlsAllClassified } from "./public-audit-v2-notice-probe-options.js";
 import type { PublicAuditV2PrivacyProbe } from "./public-audit-v2-transparency-privacy.js";
 import type { PublicAuditV2TransparencyProbeInput } from "./public-audit-v2-transparency-probes.js";
 import { firstLayerOptions, readPublicAuditV2FirstLayerOffer } from "./public-audit-v2-first-layer-offer.js";
@@ -194,6 +195,9 @@ function firstLayerRejection({ controlNodes, pageComplete, rejectWordingVisible 
   if (classes.includes("reject")) return { code: "TR-B1", state: "not_detected" };
   if (!classes.includes("configure") || classes.includes("save_preferences") || contextlessConsentControls > 0 ||
       rejectWordingVisible !== false) return null;
+  // Un control que no sabemos qué hace puede ser el rechazo («Disagree», «No, gracias»): no se afirma que falte.
+  const texts = controlNodes.filter((node) => node.consentContainer === true).map((node) => node.text ?? "");
+  if (!publicAuditV2NoticeControlsAllClassified(texts.filter((text) => text !== ""))) return null;
   return { code: "TR-B1", state: "detected", clicks: { accept: 1, reject: null, rejectOnFirstLayer: false } };
 }
 

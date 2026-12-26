@@ -62,6 +62,12 @@
     text-anchor: middle;
   }
 
+  // En anillos pequeños y medianos, 8,5 unidades quedaban ilegibles (8,5 px en «sm»).
+  &--md &__unit,
+  &--sm &__unit {
+    font-size: 12px;
+  }
+
   &__reason {
     display: grid;
     gap: tk.$space-3xs;

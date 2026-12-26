@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
@@ -18,6 +19,7 @@ import {
   PUBLIC_AUDIT_V2_REPORT_READER,
   type PublicAuditV2ReportReader,
 } from "./public-audit-v2-read.tokens.js";
+import { PUBLIC_AUDIT_UNREADABLE_ROW, StoredRowError } from "./public-audit-v2-postgres-reader.js";
 
 const HISTORY_LIMIT = 12;
 const REPORT_NOT_FOUND = "public_audit_v2_report_not_found";
@@ -40,6 +42,8 @@ export type PublicAuditV2HistoryEntry = {
 
 @Injectable()
 export class PublicAuditV2ReadService {
+  private readonly logger = new Logger(PublicAuditV2ReadService.name);
+
   constructor(
     @Inject(PUBLIC_AUDIT_V2_REPORT_READER)
     private readonly reports: PublicAuditV2ReportReader,
@@ -56,6 +60,7 @@ export class PublicAuditV2ReadService {
       return toServedReportV2(report);
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
+      this.logger.error(`public_audit_v2_report_read_failed ${JSON.stringify({ ...describeFailure(error), reportId })}`);
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
     }
   }
@@ -67,11 +72,17 @@ export class PublicAuditV2ReadService {
       if (!Array.isArray(records) || records.length > HISTORY_LIMIT) invalidStoredData();
 
       const entries: PublicAuditV2HistoryEntry[] = [];
+      // H1 (norma 23): una fila ilegible se registra con su diagnóstico y no tumba las demás. Una fila de otro
+      // dominio sigue siendo un fallo de integridad de toda la respuesta.
       for (const record of records) {
         if (isV1Report(record)) continue;
-        const report = parseStoredV2Report(record);
-        if (report.hostname !== hostname) invalidStoredData();
-        entries.push(toHistoryEntry(report));
+        const recordHostname = storedHostname(record);
+        if (recordHostname !== null && recordHostname !== hostname) invalidStoredData();
+        try {
+          entries.push(toHistoryEntry(parseStoredV2Report(record)));
+        } catch (error) {
+          this.logger.warn(`public_audit_v2_stored_report_unreadable ${JSON.stringify(describeFailure(error, record))}`);
+        }
       }
 
       if (new Set(entries.map(({ reportId }) => reportId)).size !== entries.length ||
@@ -79,22 +90,68 @@ export class PublicAuditV2ReadService {
         invalidStoredData();
       }
       return entries;
-    } catch {
+    } catch (error) {
+      this.logger.error(`public_audit_v2_history_read_failed ${JSON.stringify(describeFailure(error))}`);
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
     }
   }
 }
 
 function parseStoredV2Report(input: unknown): PublicAuditPublishedReportV2 {
+  if (isRecord(input) && input.contractVersion === PUBLIC_AUDIT_UNREADABLE_ROW) {
+    throw new StoredReportError("row", typeof input.check === "string" ? input.check : undefined);
+  }
   if (!isRecord(input) || !hasExactKeys(input, ["contractVersion", "run", "captureFacts", "report"]) ||
-      input.contractVersion !== "public-audit-stored-aggregate-v2") invalidStoredData();
+      input.contractVersion !== "public-audit-stored-aggregate-v2") throw new StoredReportError("aggregate");
 
-  const captureFacts = parsePublicAuditCaptureDeterministicFactsV2(input.captureFacts);
-  const run = parsePublicAuditRunV2(input.run, { facts: captureFacts });
-  return parsePublicAuditStoredReportV2(input.report, {
+  const captureFacts = atStage("capture_facts", () => parsePublicAuditCaptureDeterministicFactsV2(input.captureFacts));
+  const run = atStage("run", () => parsePublicAuditRunV2(input.run, { facts: captureFacts }));
+  return atStage("report", () => parsePublicAuditStoredReportV2(input.report, {
     run,
     causalRuleRefs: getCausalRuleRefs(),
-  });
+  }));
+}
+
+class StoredReportError extends Error {
+  constructor(readonly stage: string, readonly step?: string, readonly fields?: unknown, readonly field?: unknown) {
+    super("public_audit_v2_stored_report_invalid");
+  }
+}
+
+function atStage<T>(stage: string, parse: () => T): T {
+  try {
+    return parse();
+  } catch (error) {
+    const detail = error as { validationStep?: string; validationFields?: unknown; validationField?: unknown };
+    throw new StoredReportError(stage, detail.validationStep, detail.validationFields, detail.validationField);
+  }
+}
+
+/** Solo identificadores públicos, versiones, nombres de campo y códigos propios: nunca valores ni mensajes ajenos. */
+function describeFailure(error: unknown, record?: unknown): Record<string, unknown> {
+  const stored = isRecord(record) && isRecord(record.report) ? record.report : isRecord(record) ? record : {};
+  const token = (value: unknown) => typeof value === "string" && /^[A-Za-z0-9_.-]{1,80}$/u.test(value) ? value : undefined;
+  const detail = error instanceof StoredRowError
+    ? { stage: "row", step: error.check }
+    : error instanceof StoredReportError
+    ? { stage: error.stage, step: error.step, fields: error.fields, field: error.field }
+    : {
+      code: token((error as { code?: unknown } | null)?.code),
+      reason: error instanceof Error && /^public_audit_[a-z0-9_]{1,80}$/u.test(error.message) ? error.message : undefined,
+    };
+  return {
+    reportId: token(stored.reportId),
+    ...detail,
+    rubricVersion: token(stored.rubricVersion),
+    deterministicRulesVersion: token(stored.deterministicRulesVersion),
+    completedAt: typeof stored.completedAt === "string" && /^[0-9T:.Z-]{20,30}$/u.test(stored.completedAt) ? stored.completedAt : undefined,
+  };
+}
+
+function storedHostname(record: unknown): string | null {
+  if (!isRecord(record)) return null;
+  const hostname = isRecord(record.report) ? record.report.hostname : record.hostname;
+  return typeof hostname === "string" ? hostname : null;
 }
 
 /**

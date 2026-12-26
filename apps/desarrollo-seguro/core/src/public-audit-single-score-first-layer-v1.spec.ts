@@ -32,6 +32,15 @@ const na = { status: "not_applicable", deduction: 0 };
 const ne = (observation?: string) => ({ status: "not_evaluated", deduction: 0, ...(observation === undefined ? {} : { observation }) });
 
 describe("L4: casos", () => {
+  it.each([
+    ["en las opciones", { options: ["accept", "reject"] as ["accept", "reject"] }],
+    ["entre los botones", { buttons: [{ option: "reject" as const, label: "Rechazar" }] }],
+  ])("el aviso lista «Rechazar» %s: no resta aunque la capa diga que no lo hay", (_name, extra) => {
+    expect(verdict(facts(notice("none", extra)))).toEqual(ne("first_layer_unclear"));
+    expect(verdict(facts(notice("necessary_only", extra), {
+      substituteLoads: ["tracking_continued", "tracking_continued"], substituteExclusionScope: "all_non_necessary",
+    }))).toEqual(ne("first_layer_unclear"));
+  });
   it("aceptar sin rechazo en la primera capa: fallado −25", () => {
     expect(verdict(facts(notice("none")))).toEqual(failed);
   });

@@ -38,7 +38,8 @@ function noticeSentences(report: Report): string[] {
   if (notice.visible === "yes") {
     const when = whenSentence(notice.appearedAfterMs ?? 0, notice.visibleWithoutScrolling);
     const options = notice.options.map((option) => CONSENT_NOTICE_OPTION_LABELS[option]);
-    sentences.push(options.length === 0
+    const informativeOnly = options.length === 0 && "consentStage" in report && report.consentStage?.status === "not_applicable";
+    sentences.push(informativeOnly ? CONSENT_NOTICE_COPY.informativeOnly(when) : options.length === 0
       ? CONSENT_NOTICE_COPY.visibleWithoutOptions(when)
       : CONSENT_NOTICE_COPY.visibleWithOptions(joinList(options), when));
   } else if (notice.visible === "no") {
