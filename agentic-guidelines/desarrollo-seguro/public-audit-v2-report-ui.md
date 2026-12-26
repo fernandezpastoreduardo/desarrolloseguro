@@ -245,6 +245,8 @@ Desde el 2026-12-24 la lista tiene los cuatro pasos de [`public-audit-v2-progres
 
 ### 6.2 Vista del informe (orden de bloques)
 
+**Alcance junto a la nota.** El veredicto muestra, justo bajo el título de la nota (también sin cifra), «Solo se ha analizado la página de inicio.» (texto provisional, SP-1). No depende de ningún dato del informe: ninguna versión publicada analiza otras páginas, así que los informes antiguos también lo muestran. No cambia notas ni datos. Cuando un análisis recorra más páginas, el aviso debe depender de un dato publicado.
+
 Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia; para acortar la vista, el detalle de cada bloque va en `TechnicalDetails` cerrado por defecto (D-UI-8). Lo que nunca se pliega: el veredicto y los hallazgos jurídicos acreditados con su descargo (norma 19), y el bloque común de «Normativa y procedimiento».
 
 | Orden | Bloque | Datos | Visual |
