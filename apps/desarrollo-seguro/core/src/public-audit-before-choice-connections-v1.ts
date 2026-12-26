@@ -34,6 +34,10 @@ export type PublicAuditBeforeChoiceConnectionRowV1 = {
   readonly otherMeasurementProviders?: readonly string[];
   /** Ningún valor identificador cambia entre las dos cargas limpias: no se puede afirmar que identifique al visitante. */
   readonly unvarying?: true;
+  /** Comprobado: ni cookies del proveedor en el navegador ni cabecera `Cookie` en la petición. Ausente: no se afirma. */
+  readonly cookieless?: true;
+  /** Comprobado: el identificador de visitante enviado no estaba en las cookies ni en el almacenamiento leídos. */
+  readonly notPersisted?: true;
   /** Solo entre la observación y el informe: se quita antes de publicar y va al registro cifrado. */
   readonly trace?: PublicAuditConnectionTraceV1;
 };
@@ -101,7 +105,10 @@ export function isPublicAuditBeforeChoiceConnectionRowV1(value: unknown): value 
   const traced = Object.hasOwn(row, "trace");
   const others = Object.hasOwn(row, "otherMeasurementProviders");
   const unvarying = Object.hasOwn(row, "unvarying");
-  return Object.keys(row).length === ROW_KEYS.length + (measured ? 1 : 0) + (served ? 1 : 0) + (provided ? 1 : 0) + (traced ? 1 : 0) +
+  const cookieless = Object.hasOwn(row, "cookieless");
+  const unpersisted = Object.hasOwn(row, "notPersisted");
+  return (!cookieless || row.cookieless === true) && (!unpersisted || row.notPersisted === true) &&
+    Object.keys(row).length === ROW_KEYS.length + (cookieless ? 1 : 0) + (unpersisted ? 1 : 0) + (measured ? 1 : 0) + (served ? 1 : 0) + (provided ? 1 : 0) + (traced ? 1 : 0) +
       (others ? 1 : 0) + (unvarying ? 1 : 0) && ROW_KEYS.every((key) => Object.hasOwn(row, key)) &&
     (!served || row.service === "recaptcha") &&
     (!provided || isProviderId(row.measurementProvider)) &&

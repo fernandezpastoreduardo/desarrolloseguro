@@ -16,6 +16,15 @@ export const failedAttempt = (recipient: string, content: string): string =>
 export const sent = (recipient: string, withData: boolean): string =>
   `Antes de cualquier elección, se observó el envío a un tercero de un identificador${withData ? " y datos de navegación o del dispositivo" : ""} con una finalidad no estrictamente necesaria para mostrar la página o prestar el servicio solicitado. Destinatario: ${recipient}.`;
 
+/** Provisional (P6-1): lo observado que ayuda a entender la resta. Nunca afirma lo que no se comprobó. */
+export const sendingTraits = (recipient: string, sent: boolean, cookieless: boolean, notPersisted: boolean): string => {
+  const traits = [
+    ...(cookieless ? ["sin cookies del proveedor"] : []),
+    ...(notPersisted ? ["con un identificador no persistente (distinto en cada carga y no encontrado guardado en el navegador)"] : []),
+  ].join(" y ");
+  return `${recipient}: en las dos cargas analizadas, el envío se ${sent ? "hizo" : "intentó"} ${traits}.`;
+};
+
 export const OWN_MEASUREMENT_SENT = "Antes de cualquier elección, la página envió al propio sitio un identificador de medición.";
 
 export const ownMeasurementAttempt = (blocked: boolean): string =>

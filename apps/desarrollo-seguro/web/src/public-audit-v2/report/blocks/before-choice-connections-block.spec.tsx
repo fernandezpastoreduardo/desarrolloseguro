@@ -92,3 +92,27 @@ describe("reCAPTCHA y los botones sin formulario", () => {
     expect(texts.join(" ")).not.toMatch(/(?<!inter)acción/u);
   });
 });
+
+describe("sin cookies y con identificador no persistente", () => {
+  const ga = (extra: object) => ({ ...row("www.google-analytics.com", "google-analytics", "analytics", ["user"]), ...extra });
+  const texts = (first: object, second: object = first) => selectBeforeChoiceConnections(report([
+    { stored: [], rows: [ga(first)] }, { stored: [], rows: [ga(second)] },
+  ]))!.findings.slice(1);
+
+  it("lo explica solo si se observó en las dos cargas", () => {
+    expect(texts({ cookieless: true, notPersisted: true })).toEqual([
+      "Google Analytics: en las dos cargas analizadas, el envío se intentó sin cookies del proveedor y con un identificador no persistente (distinto en cada carga y no encontrado guardado en el navegador).",
+    ]);
+  });
+
+  it("afirma solo lo observado", () => {
+    expect(texts({ cookieless: true })).toEqual([
+      "Google Analytics: en las dos cargas analizadas, el envío se intentó sin cookies del proveedor.",
+    ]);
+    expect(texts({ notPersisted: true, outcome: "completed" })).toEqual([
+      "Google Analytics: en las dos cargas analizadas, el envío se hizo con un identificador no persistente (distinto en cada carga y no encontrado guardado en el navegador).",
+    ]);
+    expect(texts({})).toEqual([]);
+    expect(texts({ cookieless: true, notPersisted: true }, {})).toEqual([]);
+  });
+});

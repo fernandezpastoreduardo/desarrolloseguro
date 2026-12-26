@@ -107,6 +107,7 @@ Guarda categorías por carga, ni valores ni cuerpos.
 Ante la duda no se resta ni se afirma una ausencia.
 
 - **reCAPTCHA, texto.** Si en alguna carga hay un identificador (cookie persistente, almacenado o enviado), no se publica «No se observó que guardara ni enviara un identificador»; se dice que se observó y que no se pudo confirmar en las dos cargas que no hubiera nada que proteger.
+- **Sin cookies y no persistente** (decisión del usuario, 2026-12-26: la resta se mantiene y el informe lo explica). La fila lleva `cookieless` si no había cookies del proveedor ni cabecera `Cookie`, y `notPersisted` si el identificador de visitante enviado no estaba en las cookies ni en el almacenamiento leídos. Ausentes, no se afirma nada (proveedor no identificado, almacenamiento ilegible, informes anteriores). La web lo dice solo si consta en las dos cargas (texto provisional P6-1). No cambia ninguna nota.
 - **Identificador que no cambia.** Si ningún valor de una petición varía entre las dos cargas limpias, la fila lleva `unvarying` y no es hallazgo: es un hecho observado y P6 queda «no evaluado», no «no aplica». Los identificadores de aplicación (Google Sign-In, Maps) siguen sin contar.
 - **reCAPTCHA, ausencia de formulario.** «Nada que proteger» exige que ningún marco legible tenga formularios ni campos
   (visibles u ocultos, salvo `type=hidden` y el de reCAPTCHA) y que no haya marcos ilegibles.

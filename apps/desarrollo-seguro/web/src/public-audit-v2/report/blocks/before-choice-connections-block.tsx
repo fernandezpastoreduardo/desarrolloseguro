@@ -45,9 +45,27 @@ export function selectBeforeChoiceConnections(report: PublicAuditReport): Before
       else observed.add(identified ? copy.RECAPTCHA_NOT_CONFIRMED : copy.RECAPTCHA_WITHOUT_IDENTIFIER);
     }
   }
+  for (const text of sendingTraitTexts(loads)) findings.add(text);
   const unstored = selectSingleScore(report)?.controls.some(({ controlId, observation }) =>
     (controlId === "P6" || controlId === "P7") && observation === "evidence_not_stored") === true;
   return findings.size === 0 && observed.size === 0 ? null : { findings: [...findings], unstored, observed: [...observed] };
+}
+
+/** Por destinatario con hallazgo en las dos cargas: solo lo que consta en todas sus filas. */
+function sendingTraitTexts(loads: readonly { rows: readonly PublicAuditPublishedBeforeChoiceRowV1[] }[]): string[] {
+  if (loads.length !== 2) return [];
+  const perLoad = loads.map(({ rows }) => rows.filter((row) => row.party === "third" && row.providerId !== "microsoft-clarity" &&
+    classifyBeforeChoiceConnectionV1(row, row.purpose).kind === "finding_a"));
+  const recipientOf = (row: PublicAuditPublishedBeforeChoiceRowV1) => row.provider ?? row.hostname;
+  return [...new Set(perLoad[0]!.map(recipientOf))].flatMap((recipient) => {
+    const own = perLoad.map((rows) => rows.filter((row) => recipientOf(row) === recipient));
+    if (own.some((rows) => rows.length === 0)) return [];
+    const all = own.flat();
+    const cookieless = all.every((row) => row.cookieless === true);
+    const notPersisted = all.every((row) => row.notPersisted === true);
+    return cookieless || notPersisted
+      ? [copy.sendingTraits(recipient, all.some(({ outcome }) => outcome === "completed"), cookieless, notPersisted)] : [];
+  });
 }
 
 function findingText(row: PublicAuditPublishedBeforeChoiceRowV1): string {

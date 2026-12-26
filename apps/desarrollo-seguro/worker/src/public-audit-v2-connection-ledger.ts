@@ -2,6 +2,7 @@
  * Registra cada petición hecha o intentada antes de elegir, propia o de tercero, también las que la puerta bloquea. Las
  * URL y los cuerpos viven en memoria hasta `snapshot`, que solo devuelve categorías.
  */
+import type { PublicAuditV2BeforeChoiceAbsence } from "./public-audit-v2-before-choice-absence.js";
 import { isThirdPartyPrivacyHost } from "@desarrolloseguro/core";
 import type {
   PublicAuditBeforeChoiceConnectionRowV1,
@@ -70,6 +71,7 @@ export class BeforeChoiceConnectionLedger {
     measurementValues?: ReadonlyMap<string, "analytics" | "advertising">,
     measurementProviders?: ReadonlyMap<string, string>,
     hasMeasurementStorage = false,
+    absence?: PublicAuditV2BeforeChoiceAbsence,
   ): Promise<PublicAuditBeforeChoiceConnectionsV1> {
     const rows = new Map<string, PublicAuditBeforeChoiceConnectionRowV1>();
     let truncated = this.truncated;
@@ -78,17 +80,20 @@ export class BeforeChoiceConnectionLedger {
       if (hostname === null) continue;
       const headers = request.headers();
       const party = isThirdPartyPrivacyHost(this.siteHostname, hostname) ? "third" as const : "own" as const;
+      // Al propio sitio, la cabecera `Cookie` la pone el navegador: no es un envío nuevo de la página.
+      const sentCookie = party === "own" ? null : await tracked.cookie;
       const { trace, measurement, ...content } = readRequestContent({
         url: request.url(), method: request.method(), body: request.postDataBuffer(),
         contentType: headers["content-type"] ?? null, contentEncoding: headers["content-encoding"] ?? null,
-        // Al propio sitio, la cabecera `Cookie` la pone el navegador: no es un envío nuevo de la página.
-        cookieHeader: party === "own" ? null : await tracked.cookie, storedValues, hasMeasurementStorage,
+        cookieHeader: sentCookie, storedValues, hasMeasurementStorage, storageRead: absence?.storageRead === true,
         ...(measurementValues === undefined ? {} : { measurementValues }),
         ...(measurementProviders === undefined ? {} : { measurementProviders }),
       });
       const row = {
         hostname, party, method: request.method().toUpperCase(), resourceType: request.resourceType(),
         outcome: tracked.outcome, ...content,
+        ...(party === "third" && !sentCookie && absence !== undefined && !absence.mayHaveCookiesFor(hostname)
+          ? { cookieless: true as const } : {}),
         // «Anónima» exige además que no salga a un tercero.
         ...(measurement === undefined || measurement === "anonymous" && party === "third" ? {} : { measurement }),
         ...(RECAPTCHA_URL.test(request.url()) ? { service: "recaptcha" as const } : {}),

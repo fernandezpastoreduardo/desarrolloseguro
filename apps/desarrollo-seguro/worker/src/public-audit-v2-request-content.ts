@@ -22,6 +22,8 @@ export type RequestContentInput = {
   cookieHeader: string | null;
   /** Valores de cookies y claves guardadas en el navegador; solo en memoria. */
   storedValues: ReadonlySet<string>;
+  /** Las cookies y el almacenamiento se leyeron: solo entonces se puede decir que un valor no estaba guardado. */
+  storageRead?: boolean;
   /** Valores de cookies de medición reconocidas por nombre en el catálogo. */
   measurementValues?: ReadonlyMap<string, "analytics" | "advertising">;
   /** Proveedor de cada uno de esos valores. */
@@ -31,7 +33,7 @@ export type RequestContentInput = {
 };
 
 export type RequestContent = Pick<PublicAuditBeforeChoiceConnectionRowV1,
-  "identifiers" | "data" | "contentStatus" | "measurement" | "measurementProvider" | "otherMeasurementProviders"> & {
+  "identifiers" | "data" | "contentStatus" | "measurement" | "measurementProvider" | "otherMeasurementProviders" | "notPersisted"> & {
   /** Nombres de los campos que identifican y huellas de sus valores; nunca los valores. */
   trace: { fields: string[]; values: [PublicAuditConnectionIdentifierV1, string][] };
 };
@@ -76,9 +78,11 @@ export function readRequestContent(input: RequestContentInput): RequestContent {
   const values = new Map<string, [PublicAuditConnectionIdentifierV1, string]>();
   let measurement: RequestContent["measurement"];
   const measurementProviders = new Set<string>();
+  const visitorValues: string[] = [];
   const appId = namesAnApplication(url);
   const found = (kind: PublicAuditConnectionIdentifierV1, name: string, value: string): void => {
     identifiers.add(kind);
+    if (kind === "user" || kind === "device") visitorValues.push(value);
     if (name !== "" && names.size < MAX_NAMES) names.add(safeName(name));
     const hash = createHash("sha256").update(value).digest("hex").slice(0, 16);
     if (values.size < MAX_VALUES) values.set(`${kind} ${hash}`, [kind, hash]);
@@ -109,12 +113,15 @@ export function readRequestContent(input: RequestContentInput): RequestContent {
   const added = fields.length > 0 || cookies.length > 0;
   // Envío de Matomo sin identificador ni almacenamiento asociado: medición anónima, que no resta (dictamen 53, punto 9).
   const anonymous = identifiers.size === 0 && isMatomoEnvelope(fields) && input.hasMeasurementStorage !== true;
+  const notPersisted = input.storageRead === true && visitorValues.length > 0 &&
+    !visitorValues.some((value) => [...input.storedValues].some((stored) => stored.includes(value)));
   const [first, ...others] = measurementProviders;
   return {
     identifiers: PUBLIC_AUDIT_CONNECTION_IDENTIFIERS_V1.filter((kind) => identifiers.has(kind)),
     data: PUBLIC_AUDIT_CONNECTION_DATA_V1.filter((kind) => data.has(kind)),
     contentStatus: unread ? "not_decoded" : added ? "decoded" : "none",
     ...(measurement !== undefined ? { measurement } : anonymous ? { measurement: "anonymous" as const } : {}),
+    ...(notPersisted ? { notPersisted: true as const } : {}),
     ...(first === undefined ? {} : { measurementProvider: first }),
     ...(others.length === 0 ? {} : { otherMeasurementProviders: others.slice(0, 8) }),
     trace: { fields: [...names].sort(), values: [...values.values()] },

@@ -505,3 +505,9 @@ Constantes en `before-choice-connections-copy.ts`: `RECAPTCHA_NOT_CONFIRMED`; `O
 - **Por confirmar:** el hallazgo jurídico con solo intento conserva título («acceso a identificadores»), cita y bloque de consecuencias del completado.
 
 - **Por confirmar (intentos bloqueados tras rechazar):** `tracking_identifier_request_after_reject` («se observaron peticiones … que incluían parámetros…») y `tracking_request_attempt_after_reject` pueden apoyarse solo en intentos que el análisis bloqueó. El literal del dictamen 52 para el intento dice «Antes de cualquier interacción…»; no hay variante para después de rechazar y no se ha inventado.
+
+## Envío antes de elegir: sin cookies e identificador no persistente (V4, 2026-12-26; provisional)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| P6-1 | Bloque «Comunicaciones anteriores a tu elección», tras el intento o envío del mismo destinatario | «{proveedor}: en las dos cargas analizadas, el envío se {intentó\|hizo} sin cookies del proveedor y con un identificador no persistente (distinto en cada carga y no encontrado guardado en el navegador).» Cada parte aparece solo si se comprobó. | Provisional. La resta de P6 se mantiene (decisión del usuario). |
