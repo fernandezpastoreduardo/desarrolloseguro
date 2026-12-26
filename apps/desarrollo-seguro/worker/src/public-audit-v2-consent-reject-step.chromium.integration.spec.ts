@@ -145,7 +145,7 @@ fetch("http://keepalive.example.org/collect", { method: "POST", mode: "no-cors",
     ]);
     expect(proxiedHostnames).not.toContain(TRACKER_HOST);
     expect(proxiedHostnames).not.toContain("keepalive.example.org");
-    expect(observationIssues(result, { afterRejectRequested: false, cookielessRequested: false })).toEqual([]);
+    expect(observationIssues(result, { afterRejectRequested: false, consentStageRequested: true })).toEqual([]);
     expect(JSON.stringify(result)).not.toContain(SECRET_QUERY);
   });
 
