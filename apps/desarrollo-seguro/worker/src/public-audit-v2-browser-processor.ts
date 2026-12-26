@@ -11,7 +11,9 @@ import {
 import type { PublicAuditPublishedClarityBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
 import type { PublicAuditClarityEvidenceItem, PublicAuditClarityEvidenceSealer } from "./public-audit-clarity-evidence-seal.js";
 import { recordBeforeChoiceEvidence } from "./public-audit-v2-before-choice-evidence.js";
-import { beforeChoiceOfLoads, beforeChoiceTracesOfLoads } from "./public-audit-v2-before-choice-loads.js";
+import {
+  beforeChoiceOfLoads, beforeChoiceTracesOfLoads, unreadBeforeChoice,
+} from "./public-audit-v2-before-choice-loads.js";
 import { clarityBeforeChoiceOfLoads } from "./public-audit-v2-clarity-loads.js";
 import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
@@ -360,6 +362,7 @@ async function observeConsentStage(
     const responseShape = consentLoads.diagnostics.find((diagnostic) => diagnostic.responseShape !== undefined)?.responseShape;
     return {
       phaseCode: "failed",
+      beforeChoiceConnections: unreadBeforeChoice(),
       published: { consentStage: { status: "indeterminate", motive: "observation_failed" }, nonExemptCookiesBeforeChoice: null },
       diagnosis: {
         codes,
