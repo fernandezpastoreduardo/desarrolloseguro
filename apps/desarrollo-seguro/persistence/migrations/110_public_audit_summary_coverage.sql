@@ -6,8 +6,8 @@
 --   1. Todo informe vencido genera resumen, también los policy v1 y los de código de resumen no estándar (antes se borraban sin resumen).
 --   2. summary_code pasa a admitir NULL: informe sin código; no se inventa un valor.
 --   3. La purga ya no borra resúmenes a los 12 meses ni al ser sustituidos: quedan en la tabla interna.
---   4. El registro interno se borra 5 años después de la ventana pública de 12 meses (total: 6 años desde
---      la publicación). Plazo PROVISIONAL, decisión confirmada; duda en textos-a-comprobar-por-el-abogado.md.
+--   4. El registro interno se borra como máximo 5 años después de dejar de estar expuesto (dictamen 53, punto 3): con la
+--      ventana pública de 12 meses completa, 6 años desde la publicación; antes si fue sustituido o excluido.
 --      Un resumen con hold activo sobre su informe no se borra. Constante única: ds_internal_summary_retention().
 -- Repetible: CREATE OR REPLACE y DROP NOT NULL son idempotentes. No reescribe 085 ni 107.
 -- Depende de 107. Lista en run-migrations.ts.
@@ -141,8 +141,21 @@ BEGIN
   total_deleted := total_deleted + deleted_rows;
 
   -- Registro interno: fuera 5 años después de la ventana pública de 12 meses. Con hold activo, no se borra.
+  -- Deja de estar expuesto a los 12 meses; si está sustituido, como tarde a los 90 días; si el dominio se excluyó, entonces.
   DELETE FROM public.ds_public_audit_report_summaries AS summaries
-  WHERE summaries.completed_at < now() - interval '12 months' - public.ds_internal_summary_retention()
+  WHERE (
+      summaries.completed_at < now() - interval '12 months' - public.ds_internal_summary_retention()
+      OR summaries.completed_at < now() - interval '90 days' - public.ds_internal_summary_retention()
+        AND (
+          EXISTS (SELECT 1 FROM public.ds_public_audit_reports AS newer
+            WHERE newer.hostname = summaries.hostname AND newer.completed_at > summaries.completed_at)
+          OR EXISTS (SELECT 1 FROM public.ds_public_audit_report_summaries AS newer
+            WHERE newer.hostname = summaries.hostname AND newer.completed_at > summaries.completed_at)
+        )
+      OR EXISTS (SELECT 1 FROM public.ds_domains AS domains
+        WHERE domains.hostname = summaries.hostname
+          AND domains.opted_out_at < now() - public.ds_internal_summary_retention())
+    )
     AND NOT EXISTS (
       SELECT 1 FROM public.ds_public_audit_evidence_retention AS retention
       WHERE retention.report_id = summaries.report_id AND retention.hold_status = 'active'

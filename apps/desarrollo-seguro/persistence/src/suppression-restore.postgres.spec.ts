@@ -178,6 +178,59 @@ describePostgres.sequential("suppressions reapplied after a restore PostgreSQL (
   });
 });
 
+// Dictamen 53, punto 3: como máximo cinco años desde que el informe deja de estar expuesto.
+describePostgres.sequential("internal summary retention PostgreSQL", () => {
+  let admin: Pool;
+
+  beforeAll(() => {
+    admin = new Pool({ connectionString: runtimeUrl(), max: 1 });
+  });
+
+  afterAll(async () => {
+    await admin.end();
+  });
+
+  it("counts five years from the end of exposure: 12 months, supersession at 90 days or opt-out", async () => {
+    const client = await admin.connect();
+    try {
+      await client.query("BEGIN");
+      const summary = async (hostname: string, age: string, optedOut: string | null = null): Promise<string> => {
+        const id = randomUUID();
+        await client.query(
+          `INSERT INTO public.ds_domains(hostname, enrollment, profile_version, opted_out_at)
+           VALUES ($1, 'on_demand', 'public-audit-v1', now() - $2::interval) ON CONFLICT (hostname) DO NOTHING`,
+          [hostname, optedOut],
+        );
+        await client.query(
+          `INSERT INTO public.ds_public_audit_report_summaries
+             (report_id, hostname, profile_version, status, completed_at, summary_code, score_value, methodology,
+              score_note, report_sha256)
+           VALUES ($1, $2, 'public-audit-v1', 'complete', now() - $3::interval, 'audit_complete', NULL, 'current', NULL, $4)`,
+          [id, hostname, age, "a".repeat(64)],
+        );
+        return id;
+      };
+      const suffix = `${randomUUID().replaceAll("-", "")}.example.org`;
+      const exposedTwelveMonths = await summary(`a-${suffix}`, "5 years 100 days");
+      const superseded = await summary(`b-${suffix}`, "5 years 100 days");
+      const newer = await summary(`b-${suffix}`, "200 days");
+      const optedOut = await summary(`c-${suffix}`, "5 years 100 days", "5 years 1 day");
+      const expired = await summary(`d-${suffix}`, "6 years 1 day");
+
+      await client.query("SELECT public.ds_purge_expired_reports(now() - interval '91 days')");
+
+      const left = await client.query<{ id: string }>(
+        `SELECT report_id AS id FROM public.ds_public_audit_report_summaries WHERE report_id = ANY($1::uuid[])`,
+        [[exposedTwelveMonths, superseded, newer, optedOut, expired]],
+      );
+      expect(left.rows.map((row) => row.id).sort()).toEqual([exposedTwelveMonths, newer].sort());
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+});
+
 type SummaryNote = { score: number | null; methodology: string; note: string | null; rubric: string };
 const V4 = "public-audit-rubric-v4";
 const HTTP_FINDING = {

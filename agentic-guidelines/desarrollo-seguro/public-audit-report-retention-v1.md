@@ -70,8 +70,9 @@ formato antes de desplegarse o documentar el suyo.
 ## Purgas (105)
 
 - **90 días** (`ds_purge_expired_reports`, 110): guarda el resumen de todo informe vencido, copia al expediente separado
-  los informes con hold activo, borra los informes vencidos de la tabla de informes, borra el registro interno de más de
-  12 meses + 5 años sin hold activo y borra expedientes cuyo hold ya no está activo.
+  los informes con hold activo, borra los informes vencidos de la tabla de informes, borra el registro interno sin hold
+  activo 5 años después de dejar de estar expuesto (dictamen 53, punto 3: a los 12 meses; 90 días si está sustituido;
+  la exclusión del dominio si es anterior) y borra expedientes cuyo hold ya no está activo.
 - **12 meses:** el resumen sale de la API pública (`ds_read_public_audit_report_summary`) pero queda en la tabla interna
   hasta 5 años después (ver «Decisión del coordinador»). La «referencia mínima de archivo» de LH1 6.b (identificador,
   fecha, resultado, versión de reglas y huella) es esa tabla interna.

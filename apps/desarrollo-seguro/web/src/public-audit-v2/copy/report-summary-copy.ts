@@ -23,7 +23,7 @@ export const REPORT_SUMMARY_EXPLANATION: Readonly<Record<(typeof PUBLIC_AUDIT_PU
   audit_incomplete: "Algunas observaciones esenciales no pudieron completarse.",
   audit_failed: "La auditoría se detuvo antes de producir un resultado completo.",
   accredited_findings: "El informe recogió hechos acreditados durante el análisis.",
-  confirmed_legal_violation: "El informe acreditó una conducta vinculada a preceptos legales.",
+  confirmed_legal_violation: "El informe describió un hecho relacionado con criterios legales. La evidencia y el detalle metodológico ya no están disponibles en esta vista.",
 };
 
 /** Estado llano del informe resumido. */

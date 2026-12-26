@@ -86,6 +86,13 @@ describe("public audit report summary view", () => {
     await expect(client.loadReportSummary(REPORT_ID, "example.org")).rejects.toMatchObject({ code: "invalid_response" });
   });
 
+  it("explains a legal fact with the dictamen 53 literal", async () => {
+    render(<PublicAuditV2Page api={api(vi.fn(async () => ({ ...SUMMARY, summaryCode: "confirmed_legal_violation" as const })))} />);
+    await screen.findByRole("heading", { level: 1, name: "Resumen del informe de example.org" }, ASYNC_WAIT);
+
+    expect(screen.getByRole("main")).toHaveTextContent("El informe describió un hecho relacionado con criterios legales. La evidencia y el detalle metodológico ya no están disponibles en esta vista.");
+  });
+
   it("answers not found when there is no summary either", async () => {
     render(<PublicAuditV2Page api={api(vi.fn(async (): Promise<never> => { throw new PublicAuditV2ReadApiError("http_error", 404); }))} />);
     expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("No se encontró el informe solicitado.");

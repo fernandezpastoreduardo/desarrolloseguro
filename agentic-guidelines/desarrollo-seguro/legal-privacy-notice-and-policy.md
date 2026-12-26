@@ -132,3 +132,9 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
   electrónico, especialmente artículos 10 y 22.2.
 - Guía de cookies de la AEPD, para describir de forma precisa las cookies
   propias técnicas y no confundirlas con cookies de terceros o de seguimiento.
+
+## Dictamen 53 (2026-12-25): literales vigentes
+
+En «Almacenamiento y conservación», la frase del dictamen 35.1 («…o hasta que sean sustituidos…», y la de evidencia y
+resumen) se sustituye por: «Los informes públicos se conservan durante un máximo de 12 meses desde su publicación.»
+seguida de los literales 11, 1 y 3 de [`legal-dictamen-53.md`](legal-dictamen-53.md).

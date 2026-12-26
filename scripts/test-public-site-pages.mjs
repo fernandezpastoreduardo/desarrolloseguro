@@ -52,7 +52,7 @@ assert.doesNotMatch(termsText, /provisional|borrador|pendiente de revisión|10 m
 const controllerName = privacyPolicy.match(/El responsable del tratamiento es ([^,<]+),/u)?.[1];
 assert.ok(controllerName, "the privacy policy names the controller");
 for (const literal of [
-  "DesarrolloSeguro.org puede generar un informe técnico y jurídico accesible mediante un enlace privado durante el plazo indicado en la política de privacidad. El informe describe observaciones realizadas en una fecha concreta y no constituye una certificación general, una garantía de seguridad ni una resolución administrativa.",
+  "DesarrolloSeguro.org puede generar un informe técnico y jurídico accesible mediante un enlace no indexado durante el plazo indicado en la política de privacidad. El informe describe observaciones realizadas en una fecha concreta y no constituye una certificación general, una garantía de seguridad ni una resolución administrativa.",
   "Para observar la web de forma comparable a una visita ordinaria, el análisis utiliza un navegador corriente. No resuelve captchas, no elude bloqueos ni cambia de identidad o dirección. Si el sitio impide la observación, se indica en el informe.",
   `El responsable de DesarrolloSeguro.org es ${controllerName}.`,
   "orientativo", "abusar", "sobrecargar", "eludir", "Rectificación",
@@ -434,7 +434,14 @@ assert.match(privacyPolicy, /contacto@desarrolloseguro\.org/u);
 assert.match(privacyPolicy, /ds-first-entry-notice-dismissed/u);
 assert.match(privacyPolicy, /60 minutos/u);
 assert.match(privacyPolicy, /90 días/u);
-assert.match(privacyPolicy, /máximo de 12 meses desde su publicación o hasta que sean sustituidos por una versión posterior/u);
+assert.match(privacyPolicy, /máximo de 12 meses desde su publicación\./u);
+// Dictamen 53, puntos 1, 3 y 11: literales exactos.
+for (const literal of [
+  "El informe deja de ser el vigente cuando se publica una versión posterior, pero puede conservarse como histórico durante el plazo indicado en esta política. La evidencia técnica detallada se elimina a los 90 días. Después solo se conserva el resumen, la fecha, el resultado y la huella digital, salvo reclamación, investigación o deber legal.",
+  "Tras dejar de estar expuesto, conservamos durante un máximo de cinco años un resumen interno del informe, con su identificador, fecha, resultado, versión metodológica y huella digital. No incluye la evidencia técnica detallada.",
+  "El informe puede consultarse mediante un enlace no indexado durante el plazo indicado. Las personas que dispongan del enlace podrán acceder a él.",
+]) assert.ok(privacyPolicy.includes(literal), `privacy policy keeps the dictamen 53 literal: ${literal.slice(0, 40)}`);
+assert.doesNotMatch(privacyPolicy, /hasta que sean sustituidos/u, "a superseded report is not promised to be deleted");
 assert.match(privacyPolicy, /no permite reconstruir la evidencia eliminada/u);
 assert.match(privacyPolicy, /no hay rotación ni plazo de borrado automático/u);
 assert.match(privacyPolicy, /artículo 6\.1\.f del RGPD/u);
