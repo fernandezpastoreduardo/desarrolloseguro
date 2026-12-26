@@ -687,6 +687,25 @@ const statusResponse = (hostname, state = "fresh", certificationState = "active"
   hostname,
   lastReport: { certification: { state: certificationState, certifiedReportId: reportId } },
 });
+// La página de verificación admite los mismos dominios que el widget y la API, y ninguno más.
+const ownResult = await verifyReportBadge(
+  { token: "A".repeat(43), hostname: "desarrolloseguro.org", reportId },
+  async (url) => ({
+    ok: true,
+    json: async () => url.endsWith("/status")
+      ? statusResponse("desarrolloseguro.org")
+      : { verified: true, hostname: "desarrolloseguro.org", canonicalHostname: "desarrolloseguro.org", reportId: currentReportId },
+  }),
+);
+assert.deepEqual(ownResult, { verified: true, hostname: "desarrolloseguro.org", reportId: currentReportId });
+for (const hostname of ["example.com", "www.desarrolloseguro.org", "desarrolloseguro.org.attacker.example"]) {
+  const refused = await verifyReportBadge(
+    { token: "A".repeat(43), hostname, reportId },
+    async () => { throw new Error("fetch_must_not_run"); },
+  );
+  assert.equal(refused.code, "hostname_not_authorized", `the verification page refuses ${hostname}`);
+}
+
 const validResult = await verifyReportBadge(
   { token: "A".repeat(43), hostname: "grumphya.com", reportId: "6bff5c3e-ff99-4f68-bfe9-fb5f5dfb2823" },
   async (url, options) => {

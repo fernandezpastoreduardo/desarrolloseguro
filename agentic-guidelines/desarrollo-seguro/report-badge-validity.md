@@ -58,3 +58,5 @@ Contra PostgreSQL 19:
 6. La petición 61 en un minuto desde un mismo origen recibe 429.
 
 La migración es `114_report_badge_without_expiry`.
+7. Restaurar una copia anterior a una revocación no la deshace (registro externo; `ops-backup-cifrado.md`, regla 7).
+8. La página de verificación admite los mismos dominios que el widget y el API, y ninguno más.

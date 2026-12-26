@@ -60,7 +60,7 @@ La respuesta contiene `hostname`, `canonicalHostname`, `reportId`, `token` y `ve
 
 ## Verificación desde la página pública y el sitio
 
-`verifyUrl` abre `/desarrollo-seguro/verificar.html`. El token va en el fragmento `#` de la URL, que no se envía al servidor al abrir la página. El verificador lo lee y elimina el fragmento del historial del navegador antes de hacer peticiones. Consulta primero `GET /api/desarrollo-seguro/v1/domains/<hostname>/status` y obtiene `lastReport.certification.certifiedReportId`; después consulta `POST /api/desarrollo-seguro/v1/badges/verify` con `cache: "no-store"`. El token solo va en el cuerpo de la petición de verificación. Si la API confirma el sello, la página muestra el estado de autenticidad y solicita el informe público para presentar dominio, veredicto, certificación beta, puntuación, categorías, fecha, alcance y caducidad. El enlace abre `/app/?report=<reportId>`, el formato que consume el buscador. Si la autenticidad falla, no se muestran el resumen ni el enlace al informe, y la ficha usa las denominaciones y el texto del dictamen n.º 15: «Verificación no disponible» ante un fallo de comunicación, «Verificación pendiente» si no hay informe certificado vigente y «Estado del sello no verificable» en el resto. La página usa `noindex`, `nofollow` y `no-referrer`.
+`verifyUrl` abre `/desarrollo-seguro/verificar.html`. El token va en el fragmento `#` de la URL, que no se envía al servidor al abrir la página. El verificador lo lee y elimina el fragmento del historial del navegador antes de hacer peticiones. Consulta primero `GET /api/desarrollo-seguro/v1/domains/<hostname>/status` y obtiene `lastReport.certification.certifiedReportId`; después consulta `POST /api/desarrollo-seguro/v1/badges/verify` con `cache: "no-store"`. El token solo va en el cuerpo de la petición de verificación. Si la API confirma el sello, la página muestra el estado de autenticidad y solicita el informe público para presentar dominio, veredicto, certificación beta, puntuación, categorías, fecha, alcance y caducidad. El enlace abre `/app/?report=<reportId>`, el formato que consume el buscador. La página admite sellos de `grumphya.com`, `www.grumphya.com` y `desarrolloseguro.org`, los mismos dominios que el widget y el API. Si la autenticidad falla, no se muestran el resumen ni el enlace al informe, y la ficha usa las denominaciones y el texto del dictamen n.º 15: «Verificación no disponible» ante un fallo de comunicación, «Verificación pendiente» si no hay informe certificado vigente y «Estado del sello no verificable» en el resto. La página usa `noindex`, `nofollow` y `no-referrer`.
 
 La comprobación es un `POST` con el token en el cuerpo JSON, por lo que no aparece en la URL ni en los access logs. La API comprueba que el `reportId` recibido sea el `certifiedReportId` vigente, que la certificación esté activa, que el informe certificado no haya caducado, que el sello no se haya revocado, que la identidad del alias tenga evidencia reciente y que el origen sea el sitio autorizado. Una respuesta fallida incluye un código seguro (`hostname_not_authorized`, `report_not_current`, `badge_expired`, `badge_revoked`, `redirect_not_valid` o `network_failure`); el widget conserva ese código como diagnóstico DOM y mantiene el enlace oculto. El código `badge_expired` indica un token desconocido o mal formado. Los diagnósticos no incluyen tokens.
 
@@ -105,12 +105,19 @@ La migración `114_report_badge_without_expiry` la aplica el despliegue. Ningún
 
 1. Antes de desplegar, revoca los sellos ya emitidos que no quieras que vuelvan a verse. Los sellos no revocados que habían superado sus 30 días vuelven a ser válidos en cuanto la certificación esté activa y fresca. Si no tienes el token o el `reportId`, no puedes revocarlos antes: revoca el dominio entero nada más desplegar (ver [Revocación](#revocación)) y emite un sello nuevo.
 2. Después de desplegar, carga cada sitio con sello y comprueba que la insignia aparece.
-3. Si no aparece porque el sello se borró en una purga anterior (la verificación responde `badge_expired`), emite uno nuevo y sustituye el `data-token` del sitio: el de `desarrolloseguro.org` en sus páginas públicas y el de `grumphya.com` en el embed de ese sitio. Un sello borrado no se recupera.
+3. Si no aparece porque el sello se borró en una purga anterior (la verificación responde `badge_expired`), emite uno nuevo y sustituye el `data-token` del sitio: el de `desarrolloseguro.org` en sus páginas públicas y el de `grumphya.com` en el embed de ese sitio (ese no sin decisión expresa: ver el [aviso](#revocación)). Un sello borrado no se recupera.
 4. Conserva el `reportId` de la respuesta de emisión junto al token: la revocación pide ambos, aunque ese informe ya se haya purgado.
 
 Si se vuelve a la versión anterior de la API, los sellos emitidos con esta versión dejan de mostrarse (no tienen `expires_at`); hay que emitirlos de nuevo.
 
 ## Revocación
+
+**Aviso para `grumphya.com`:** revocar ese dominio, o cambiar el `data-token` publicado en su web, apaga el sello de Grumphya
+y no vuelve a verse hasta editar la web de Grumphya, que no se toca. No lo hagas sin una decisión expresa del responsable.
+Esto incluye los pasos de arriba y de abajo que hablan de revocar el dominio o sustituir el `data-token` de ese sitio.
+
+Restaurar una copia de la base no deshace las revocaciones: ver «Sellos revocados» en
+[las copias cifradas](copias-cifradas-de-la-base-de-datos.md).
 
 ### Todo un dominio (token perdido o filtrado)
 

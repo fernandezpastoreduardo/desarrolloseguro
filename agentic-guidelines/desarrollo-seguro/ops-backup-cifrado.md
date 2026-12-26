@@ -49,9 +49,24 @@ servidor por su cuenta.
 5. **Conservación:** 30 días por la fecha del nombre; una verificada sustituida por otra más reciente se retira; la última
    verificada no se borra nunca, aunque supere el plazo. El plazo es provisional (ver `textos-a-comprobar-por-el-abogado.md`).
 6. **Aviso:** fallo del servicio → `ds-backup-alert.sh`. Solo códigos (`reason=`), nunca claves ni datos. No hay correo.
+7. **Revocaciones de sellos tras restaurar:** un sello no caduca, así que una copia anterior a su revocación lo devolvería como
+   válido. `suppression-registry.sh` (`init`, `add`, `sync-badges`, `list`) mantiene `DS_OPS_SUPPRESSION_REGISTRY`
+   (`/etc/ds-backup/suppressions.tsv`, 0600, fuera de la base y de las copias; lo crea `install-backup.sh`). Una línea por
+   entrada: `instante_UTC<TAB>tipo<TAB>id`, con tipos cerrados y forma validada (`lib-suppressions.sh`): `badge_revoked`
+   (sha256 del token) y `domain_badges_revoked` (hostname). Sin datos personales. No se purga.
+   - `sync-badges` anota las revocaciones que constan en `ds_report_badges` (las hechas por la API); la ejecutan la copia
+     diaria antes de copiar y la restauración antes de aplicar, si la base activa responde.
+   - La restauración exige el registro legible y reaplica todas las entradas en una transacción sobre la base nueva, marcando
+     `revoked_at` con el instante de la entrada; por dominio solo alcanza los sellos emitidos hasta ese instante. Con
+     registro ausente o inválido se rechaza (rc=2); si falla la aplicación, borra la base nueva (rc=3).
+   - **Límites:** si la base activa se pierde, una revocación posterior a la última copia diaria no está en el registro; se
+     revoca de nuevo por dominio o se anota a mano. El registro está en el mismo servidor: guardarlo fuera es tarea del
+     operador. Este registro solo cubre sellos, no otras supresiones de datos.
 
 ## Criterios de aceptación
 
+- `scripts/ops/suppression-registry.spec.mjs` y `suppression-restore.postgres.spec.ts`: una revocación posterior a la copia
+  sigue revocada tras restaurar; sin registro o si no se puede aplicar, la restauración no se da por buena.
 - `bash scripts/ops/backup-lab.sh` termina con `fallos=0`: copia verificada, sin claro en disco ni volúmenes huérfanos,
   restauración en otra base con datos idénticos fila a fila, clave errónea (`decrypt_failed`), clave abierta rechazada,
   copia corrupta (`sha256_mismatch` / `decrypt_failed`), disco casi lleno (`low_disk_space`), aviso, estado y purga que
