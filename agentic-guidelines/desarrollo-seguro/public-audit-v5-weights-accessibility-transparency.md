@@ -13,16 +13,24 @@ Todo lo que sigue es **criterio propio de la herramienta, no jurídico**. Ningú
    - **50:** sin política de privacidad; casillas premarcadas; rechazar exige más pasos o no está en la primera capa; «Rechazar» camuflado; interés legítimo publicitario activado de serie; scripts o rastreo ocultos no declarados en el aviso ni en la política; cookies de seguimiento declaradas como necesarias.
    - **70:** responsable sin identificar; política o lista de terceros rota; más de 250 socios declarados.
 5. «Paga o acepta» no topa; solo resta.
+6. Transparencia «Sin nota» ⇒ global «Provisional», explicando qué falta.
+7. Mínimo para publicar nota: 50 % **sobre las seis dimensiones**.
+8. Accesibilidad **no puntúa** hasta validar las seis comprobaciones con casos positivos y negativos y tasa de falsos positivos (unidad previa, V0).
+9. Una sola cifra de Transparencia, la completa, con una frase que diga que en la global no se resta dos veces.
+10. Se sigue ampliando lo que Transparencia mide (§4.2).
 
 ## 2. Nota global
 
 `N = Σ peso·nota / Σ peso` sobre las dimensiones evaluadas; redondeo `⌊N + 1/2⌋`; después, el tope más bajo. Una dimensión «no aplica» sale del numerador, del denominador y de la cobertura.
 
-- **Cobertura publicada:** por peso, con las seis dimensiones.
-- **Mínimo para publicar nota (propuesta, P2):** 50 % del peso **de las cuatro dimensiones de base** (Privacidad, Legal, Seguridad, Rendimiento) aplicables. Así Accesibilidad y Transparencia no hacen publicable una nota que la base no permite. Con el mínimo sobre las seis, «solo Privacidad + Rendimiento + Accesibilidad + Transparencia» (52) publicaría nota sin Legal ni Seguridad.
-- **Provisional:** como hoy (alguna dimensión con peso y aplicable sin evaluar, observación incompleta o pago pendiente). La marca «Provisional» propia de la ficha de Transparencia (casi permanente, porque `TR-D1` y `TR-D2` nunca se miden) **no** hace provisional la global si la ficha tiene cifra.
+- **Cobertura:** por peso, con las seis dimensiones.
+- **Mínimo para publicar nota:** cobertura ≥ 50 % sobre las seis. Consecuencia aceptada: Privacidad + Rendimiento + Accesibilidad + Transparencia (52) publica nota sin Legal ni Seguridad.
+- **Provisional:** alguna dimensión con peso y aplicable sin evaluar (también Transparencia «Sin nota»), observación incompleta o pago pendiente. La marca «Provisional» propia de la ficha de Transparencia no hace provisional la global si la ficha tiene cifra.
+- **Explicar qué falta** (texto provisional): «Nota provisional. Falta {parte}: {motivo}.» Para Transparencia: «Falta Transparencia: se pudieron comprobar N de M puntos, menos de la mitad. Sin comprobar: {lista en lenguaje llano de los títulos de las señales no medidas}.» Para otra dimensión se reutiliza el motivo que ya publica «Por qué una parte consta “No evaluada”».
 
 ## 3. Accesibilidad
+
+**No puntúa hasta que V0 (§7.1) la dé por validada.** Mientras tanto no entra en la suma ni en el divisor y no marca la nota como provisional (es una validación nuestra pendiente, no algo que falte del sitio); en la cobertura cuenta como no evaluada.
 
 Entrada: `accessibilityMeasurements` (contrato `core/src/public-audit-accessibility-measurement-v1.ts`). No cambian las cargas ni la confirmación (dos por perfil y tercera si discrepan).
 
@@ -66,9 +74,27 @@ Solo hay solape con Cumplimiento legal en el rechazo:
 | Tras elegir el sustituto sigue el seguimiento | `L4` `substitute_*_continued_tracking`, o `L2` | `TR-B6` cuando puntúe |
 
 - La exclusión solo vale si esa resta **entró de verdad en la global** (Legal evaluada). Si Legal no se puntúa, la señal cuenta en Transparencia.
-- La ficha conserva su nota del método aprobado. La global usa la nota recalculada sin las señales excluidas (se recalcula; no se suman puntos a la cifra, por los techos). La cobertura de la ficha no cambia. Si las dos cifras difieren, la ficha dice: «En la nota global cuenta N: este hecho ya resta en Cumplimiento legal.» (texto provisional).
+- **Se muestra una sola cifra, la completa** del método aprobado. La suma de la global usa la nota recalculada sin las señales excluidas (se recalcula; no se suman puntos, por los techos), sin mostrarla como segunda cifra. Si difieren, la ficha dice: «En la nota global este hecho no se resta dos veces: ya cuenta en Cumplimiento legal.» (provisional). La cobertura de la ficha no cambia.
 - `TR-A1`, `TR-B2`, `TR-B3`, `TR-B4` y `TR-C*` no restan en ninguna otra dimensión. «Paga o acepta» sigue sin restar en Legal; con `TR-B4`, `TR-B1` ya queda excluida por el método.
 - Dentro de la ficha se mantienen las exclusiones actuales (A1/A2, B4/B1, B1/B3).
+
+### 4.2 Medir más: unidades
+
+Causas tomadas de `transparencyCauses` en el diagnóstico de `int13-c16fd3cf`. Cada unidad lleva su spec, prueba en rojo y validación con positivos y negativos antes de puntuar. Ninguna pulsa «Aceptar» ni «Guardar».
+
+| U | Señales | Webs afectadas (causa hoy) | Qué hacer |
+|---|---|---|---|
+| M0 | `TR-B1`–`B5` | bigmat (`insufficient_evidence`, con `consentNotice` que sí ve «Rechazar») | **Primero diagnóstico:** publicar la causa exacta (carga incompleta, control ambiguo o lectura de controles fallida). El arreglo, después |
+| M1 | `TR-A2` | talentoypersonas, cubbe, bigmat (`insufficient_evidence`); heraldo (`document_check_failed`) | Enlace externo o no comprobable: abrirlo como segunda carga de documento, mismo control de peticiones; diagnóstico del fallo de heraldo |
+| M2 | `TR-A1` | cubbe (`clickable_control`) | Identificar el control sin pulsarlo (destino, `aria-controls`); si no se puede, sigue sin medir |
+| M3 | `TR-B3` | cubbe | Comparar cuando hay más de un aceptar o rechazar: solo los del mismo aviso |
+| M4 | `TR-A3`, `TR-A4` | talentoypersonas, cubbe, bigmat; heraldo (A4) | Acreditar la **ausencia**: abrir «Configurar» sin guardar y leer todas las capas, dos cargas |
+| M5 | `TR-B1`, `TR-B2` panel | heraldo (B1) | Con el mismo panel: contar clics hasta rechazar y casillas premarcadas interiores |
+| M6 | `TR-C2` | heraldo (lista ilegible) | Depende de la copia de la lista que carga el sitio; solo diagnóstico de por qué no es legible |
+| M7 | `TR-D1`, `TR-D2` | las siete (`not_observed_by_version`) | Definir qué cuenta como responsable identificado y finalidades explicadas; leer aviso y política |
+| M8 | (regla) | casarurallola: sin aviso, B y A3/A4 quedan «no medida» para siempre | Decidir si con ausencia de aviso confirmada pasan a «no aplica». Cambia el método aprobado: **pregunta** |
+
+Efecto estimado (no calculado): heraldo está a una señal de tener cifra (5/11); con M1 quedaría Transparencia 55 y la global en torno a 90, o 70 con el tope de socios. cubbe necesita dos señales más (4/11) y bigmat cinco (1/12).
 
 ## 5. Topes por Transparencia
 
@@ -114,32 +140,40 @@ Con lo que hay hoy se pueden aplicar **tres** casos (sin política, sin rechazo 
 
 En orden; cada una con sus pruebas en rojo primero. No se emite v5 hasta la U5.
 
+### 7.1 V0: validación de Accesibilidad (previa, en curso)
+
+- **Corpus permanente:** páginas sintéticas etiquetadas, positivas y negativas, para cada una de las seis comprobaciones, leídas con Chromium real por el mismo colector y evaluador que producción. La verdad de cada caso es la regla de la spec de accesibilidad y, donde difiera de HTML/ACCNAME/WCAG, se anota.
+- **Webs reales:** las 7 autorizadas, solo cargar y observar en contenedor propio; revisión manual de todos los hallazgos y de una muestra de «superados».
+- **Medida:** falsos positivos y falsos negativos por comprobación, en corpus y en real, sin mezclarlos. Las tasas reales son de esta muestra, no de la web en general.
+- **Criterio para puntuar (propuesta):** ningún falso positivo en el corpus ni en los hallazgos reales revisados; los falsos negativos conocidos, listados y aceptados.
+
 | U | Alcance | Criterio de aceptación |
 |---|---|---|
 | U1 | core, puro: nota de Accesibilidad (§3) | Casos 100, 85, 60; 45 puntos medidos ⇒ sin nota; misma comprobación en dos perfiles resta una vez |
 | U2 | core, puro: nota contada de Transparencia (§4.1) | `TR-B1`+`L4` con Legal puntuada cuenta una vez; con Legal sin puntuar, cuenta en Transparencia |
 | U3 | core, puro: topes (§5) con los tres casos medibles | Nunca topa con `not_measured`; pago no topa; gana el más bajo |
 | U4 | core: política v5, pesos, `A1`/`T1`, motivos y lector | v3 y v4 se leen idénticos (pruebas doradas); N01–N18 recalculados |
-| U5 | worker: el ensamblador emite v5 | Tabla de las 7 webs con contenedores |
-| U6 | web: fichas, topes, método y textos a la lista del abogado | 390 y 1440 px; sin términos prohibidos |
+| U5 | worker: el ensamblador emite v5 (con A solo si V0 la validó) | Tabla de las 7 webs con contenedores |
+| U6 | web: fichas, «qué falta», topes, método y textos a la lista del abogado | 390 y 1440 px; sin términos prohibidos |
 | U7 | worker: segunda lectura de casillas, socios y política rota | Discordancia ⇒ sin tope; fallo nuestro ⇒ sin tope |
 | U8 | Conectar el cruce de la política (cookies declaradas necesarias) | Spec propia antes |
 | U9 | Interés legítimo publicitario | Spec propia antes |
 | U10 | Responsable, lista de terceros rota, clics hasta rechazar, rastreo no declarado | Una spec y una unidad por caso |
+| M0–M8 | Medir más Transparencia (§4.2) | Por unidad |
 
 ## 8. Las 7 webs: antes y después (cálculo sin cargar webs)
 
-Fuente: `*.report.json` de `STACK7/int13-c16fd3cf` (26/12, base `c16fd3cf`). Transparencia calculada con la función real de `core`; Accesibilidad y global, con las reglas de esta spec. Dimensiones en orden Privacidad / Legal / Seguridad / Rendimiento / Accesibilidad / Transparencia. «ne» = no evaluada; «na» = no aplica; «prov.» = provisional.
+Fuente: `*.report.json` de `STACK7/int13-c16fd3cf` (26/12, base `c16fd3cf`). Transparencia calculada con la función real de `core`; Accesibilidad y global, con las reglas de esta spec. Dimensiones en orden Privacidad / Legal / Seguridad / Rendimiento / Accesibilidad / Transparencia. «ne» = no evaluada; «na» = no aplica; «prov.» = provisional. Con el mínimo sobre las seis ninguna queda por debajo del 50 %.
 
-| Web | Antes | Dimensiones (después) | Cobertura | Sin tope | Tope | **Después** |
-|---|---|---|---:|---:|---|---|
-| desarrolloseguro.org | 100 | 100/100/100/100/100/na | 100 | 100 | — | **100** |
-| grumphya.com | 100 | 100/100/100/100/100/na | 100 | 100 | — | **100** |
-| casarurallola.com | 39 | 100/50/81/100/100/ne | 94 | 80 | 39 (existente; además 50 sin política) | **39 prov.** |
-| talentoypersonas.com | 50 | 100/0/81/63/85/100 | 100 | 61 | 50 (rechazo no respetado) | **50** |
-| cubbe.es | 94 | 100/100/84/70/60/ne | 94 | 92 | — | **92 prov.** |
-| bigmat.es | 90 prov. | 100/ne/74/84/60/ne | 62 | 87 | — | **87 prov.** |
-| heraldo.es | 92 prov. | ne/100/87/72/100/ne | 62 | 93 | 70 **estimado**, solo tras U7 | **93 prov.** (con U7: **70**, estimado) |
+| Web | Antes | Dimensiones | Tope | **Sin Accesibilidad** (hasta V0) · cobertura | **Con Accesibilidad validada** · cobertura |
+|---|---|---|---|---|---|
+| desarrolloseguro.org | 100 | 100/100/100/100/100/na | — | **100** · 94 | **100** · 100 |
+| grumphya.com | 100 | 100/100/100/100/100/na | — | **100** · 94 | **100** · 100 |
+| casarurallola.com | 39 | 100/50/81/100/100/ne | 39 (además 50 sin política) | **39 prov.** (sin tope 78) · 88 | **39 prov.** (sin tope 80) · 94 |
+| talentoypersonas.com | 50 | 100/0/81/63/85/100 | 50 (rechazo no respetado) | **50** (sin tope 60) · 94 | **50** (sin tope 61) · 100 |
+| cubbe.es | 94 | 100/100/84/70/60/ne | — | **94 prov.** · 88 | **92 prov.** · 94 |
+| bigmat.es | 90 prov. | 100/ne/74/84/60/ne | — | **90 prov.** · 56 | **87 prov.** · 62 |
+| heraldo.es | 92 prov. | ne/100/87/72/100/ne | 70 **estimado**, solo tras U7 | **92 prov.** · 56 | **93 prov.** · 62 (con U7: **70**, estimado) |
 
 Restas de Accesibilidad: talentoypersonas, zoom (15); cubbe, enlaces (25) y zoom (15); bigmat, campos (25) y zoom (15). En talentoypersonas el móvil no evaluó imágenes, campos ni enlaces (sí el escritorio).
 
@@ -147,12 +181,12 @@ Transparencia «ne»: medidas/aplicables casarurallola 1/11, cubbe 4/11, bigmat 
 
 **No calculable con estos datos** (los valores «después» son un máximo: si alguno se diera, habría tope): interés legítimo, rastreo no declarado, cookies declaradas necesarias, responsable, política o lista rota; y la segunda lectura de casillas (talentoypersonas y heraldo: no detectadas en la única lectura). El 70 de heraldo supone que la segunda carga confirma más de 250 socios.
 
-## 9. Dudas para la central (se toma la opción conservadora mientras no responda)
+## 9. Dudas abiertas (se toma la opción conservadora)
 
-- **P1.** Cuatro de las siete quedan provisionales, las cuatro también por Transparencia «Sin nota» (dos, solo por ella). Una nota provisional sale de rankings y comparativas (dictamen 40 P6). Propuesta: mantener la regla actual. Alternativa: que Transparencia «Sin nota» no marque provisional.
-- **P2.** Mínimo de cobertura solo sobre las cuatro dimensiones de base (§2).
-- **P3.** Cobertura de Accesibilidad de 50 puntos (§3). Con «100 menos restas», lo no medido no resta, y el dictamen #9 pide que «no evaluable» no sea favorable: se compensa con «provisional». Alternativa: exigir las seis medidas.
-- **P4.** El dictamen #9 pone condiciones si la accesibilidad puntúa: criterios y pesos públicos, validación con casos positivos y negativos y tasa de falsos positivos. Las dos últimas no están hechas. Se anota para el abogado; la decisión de puntuar es del usuario.
-- **P5.** Doble cifra de Transparencia cuando hay exclusión (§4.1). Alternativa: una sola cifra, ya sin el hecho repetido.
-- **P6.** ¿Puntúa Transparencia con una resta acreditada aunque haya menos de la mitad medida (caso heraldo: 90 en vez de 93)? Propuesta: no; es el método aprobado.
-- **P7.** «Rechazar exige más pasos» se cubre hoy solo como «no está en la primera capa». Un rechazo tras «Configurar» y uno inexistente topan igual.
+- **Q1.** Criterio de aprobación de V0 (§7.1): cero falsos positivos. No estaba fijado.
+- **Q2.** Accesibilidad sin validar cuenta en la cobertura como no evaluada pero no marca provisional (§3).
+- **Q3.** Cobertura de Accesibilidad de 50 puntos (§3). Lo no medido no resta y el dictamen #9 pide que «no evaluable» no sea favorable: se compensa con «provisional». Alternativa: exigir las seis medidas.
+- **Q4.** El dictamen #9 pide además criterios y pesos públicos si la accesibilidad puntúa: U6 publica el método.
+- **Q5.** ¿Puntúa Transparencia con una resta acreditada aunque haya menos de la mitad medida? Propuesta: no (método aprobado).
+- **Q6.** «Rechazar exige más pasos» se cubre hoy solo como «no está en la primera capa».
+- **Q7.** M8: ¿sin aviso confirmado, B y A3/A4 pasan a «no aplica»?
