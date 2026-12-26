@@ -186,6 +186,7 @@ assert.match(worker, /DS_PROCESSOR_AUDITOR_SOCKET/u);
 assert.match(worker, /development-security-backend/u);
 assert.doesNotMatch(worker, /docker\.sock|development-security-egress|ports:/u);
 assert.match(api, /DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED:-true\}/u);
+assert.match(api, /DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED:-false\}/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_WORKER_ENABLED:-true\}/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED:-true\}/u);
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED:-true\}/u);

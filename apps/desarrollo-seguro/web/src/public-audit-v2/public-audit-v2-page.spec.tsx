@@ -172,7 +172,7 @@ describe("public audit V2 entry", () => {
       loadJob: vi.fn().mockResolvedValue({
         jobId: JOB, hostname: "example.org", state: "running", queuedAt: "2026-12-15T10:00:00.000Z",
         startedAt: "2026-12-15T10:00:05.000Z", finishedAt: null, progress: { stage: "capture", code: "started" },
-        errorCode: null, failureCategory: null, reportId: null,
+        errorCode: null, failureCategory: null, failureStage: null, reportId: null,
       }),
     };
     render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
@@ -200,13 +200,16 @@ describe("public audit V2 entry", () => {
 function createReadApi(options: {
   reportPending?: boolean;
   report?: { reportId: string; hostname: string };
-} = {}): PublicAuditV2ReadApi & { loadReport: ReturnType<typeof vi.fn> } {
+} = {}): PublicAuditV2ReadApi & { loadReport: ReturnType<typeof vi.fn>; loadReportSummary: ReturnType<typeof vi.fn> } {
   const loadReport = vi.fn(async () => {
     if (options.reportPending) return new Promise<never>(() => {});
     if (!options.report) throw new Error("unexpected_report_read");
     return options.report as never;
   });
-  return { loadReport };
+  const loadReportSummary = vi.fn(async (): Promise<never> => {
+    throw new PublicAuditV2ReadApiError("http_error", 404);
+  });
+  return { loadReport, loadReportSummary };
 }
 
 function liveRegion(): HTMLElement {

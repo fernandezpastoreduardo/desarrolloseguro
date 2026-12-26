@@ -70,6 +70,7 @@ export * from "./public-audit-transport-http-homepage-v2.js";
 export * from "./public-audit-hsts-policy-v2.js";
 export * from "./public-audit-transport-hsts-policy-v2.js";
 export * from "./public-audit-provisional-http-note-v1.js";
+export * from "./public-audit-report-summary-v1.js";
 export * from "./public-audit-browser-before-choice-facts-v2.js";
 export * from "./public-audit-tracker-recognition-v2.js";
 export * from "./public-audit-no-notice-unexempt-cookies-v1.js";

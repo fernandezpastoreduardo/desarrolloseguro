@@ -1,0 +1,71 @@
+@use "styles/rectification-mark" as mark;
+@use "styles/report-tokens" as tk;
+
+@include mark.rectification-mark;
+
+// Vista de resumen: reutiliza la tarjeta `.ds-audit-v2__content`; solo añade su disposición interna.
+.ds-summary {
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: tk.$space-m;
+
+    h1 {
+      margin: tk.$space-2xs 0 tk.$space-s;
+      font-size: tk.$type-section-title;
+      line-height: 1.2;
+    }
+  }
+
+  &__eyebrow {
+    margin: 0;
+    color: var(--ds-accent);
+    font: 600 #{tk.$type-small} / 1.4 tk.$font-mono;
+    text-transform: uppercase;
+  }
+
+  &__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: tk.$space-s;
+    margin: tk.$space-l 0;
+
+    > div {
+      padding: tk.$space-s;
+      border: 1px solid var(--ds-border);
+      border-radius: tk.$radius-control;
+      background: var(--ds-bg);
+    }
+
+    dt {
+      font-size: tk.$type-small;
+    }
+
+    dd {
+      margin: tk.$space-2xs 0 0;
+
+      p {
+        margin: tk.$space-2xs 0 0;
+        font-size: tk.$type-note;
+      }
+    }
+  }
+
+  h2 {
+    margin: tk.$space-l 0 tk.$space-2xs;
+    font-size: tk.$type-h3;
+  }
+
+  code {
+    font-family: tk.$font-mono;
+    font-size: tk.$type-note;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: tk.$breakpoint-mobile) {
+    &__header .ds-pictogram {
+      display: none;
+    }
+  }
+}

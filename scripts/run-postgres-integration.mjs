@@ -126,6 +126,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "public audit report link retention journey PostgreSQL",
+    args: vitest(
+      "@desarrolloseguro/api",
+      "vitest.postgres.config.ts",
+      "src/public-audit-read-v2/public-audit-v2-retention-journey.postgres.spec.ts",
+    ),
+  },
+  {
     name: "public audit V2 queue consumer PostgreSQL integration",
     args: vitest(
       "@desarrolloseguro/worker",
@@ -179,6 +187,30 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "@desarrolloseguro/worker",
       "vitest.postgres.config.ts",
       "src/public-audit-visual-evidence.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public audit V2 failure stage PostgreSQL (migración 108)",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-failure-stage.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public audit report rectification PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-report-rectification.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "suppressions reapplied after restore PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/suppression-restore.postgres.spec.ts",
     ),
   },
 ];

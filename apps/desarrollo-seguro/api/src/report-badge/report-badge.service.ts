@@ -12,8 +12,9 @@ const AUTHORIZED_ORIGINS = new Set([
   "https://grumphya.com",
   "https://desarrolloseguro.org",
 ]);
+// Nombres que comparten identidad: revocar uno revoca todos.
+const HOSTNAME_ALIASES = [["grumphya.com", "www.grumphya.com"]];
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
-const BADGE_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const PUBLIC_API_ORIGIN = "https://desarrolloseguro.org";
 const ISSUER_TOKEN_REQUIRED = "report_badge_issuer_token_required";
 const REPORT_BADGE_NOT_FOUND = "report_badge_not_found";
@@ -22,7 +23,6 @@ export type BadgeRecord = {
   hostname: string;
   reportId: string;
   tokenHash: string;
-  expiresAt: Date;
 };
 
 export type ReportBadgeStore = {
@@ -30,6 +30,7 @@ export type ReportBadgeStore = {
   issue(record: BadgeRecord): Promise<boolean>;
   verify(input: { hostname: string; requestedHostname: string; reportId: string; tokenHash: string; at: Date }): Promise<"verified" | "report_not_current" | "badge_expired" | "badge_revoked" | "redirect_not_valid">;
   revoke(input: { hostname: string; reportId: string; tokenHash: string; at: Date }): Promise<boolean>;
+  revokeByHostnames(input: { hostnames: string[]; at: Date }): Promise<number>;
 };
 
 export type ReportBadgeConfig = { issuerToken: string | undefined };
@@ -42,20 +43,18 @@ export class ReportBadgeService {
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
-  async issue(credential: unknown, hostname: unknown, reportId: unknown): Promise<{ hostname: string; canonicalHostname: string; reportId: string; token: string; verifyUrl: string; expiresAt: string }> {
+  async issue(credential: unknown, hostname: unknown, reportId: unknown): Promise<{ hostname: string; canonicalHostname: string; reportId: string; token: string; verifyUrl: string }> {
     this.authorizeIssuer(credential);
     const requested = validateIdentity(hostname, reportId);
     const identity = { ...requested, hostname: await this.resolveHostname(requested.hostname) };
     const token = randomBytes(32).toString("base64url");
-    const expiresAt = new Date(this.clock().getTime() + BADGE_LIFETIME_MS);
-    const created = await this.store.issue({ ...identity, tokenHash: hashToken(token), expiresAt });
+    const created = await this.store.issue({ ...identity, tokenHash: hashToken(token) });
     if (!created) throw new NotFoundException(REPORT_BADGE_NOT_FOUND);
     return {
       ...identity,
       canonicalHostname: identity.hostname,
       token,
       verifyUrl: `${PUBLIC_API_ORIGIN}/desarrollo-seguro/verificar.html#${new URLSearchParams({ token, hostname: identity.hostname, reportId: identity.reportId }).toString()}`,
-      expiresAt: expiresAt.toISOString(),
     };
   }
 
@@ -85,6 +84,15 @@ export class ReportBadgeService {
     const revoked = await this.store.revoke({ ...identity, tokenHash: hashToken(token), at: this.clock() });
     if (!revoked) throw new NotFoundException(REPORT_BADGE_NOT_FOUND);
     return { revoked: true };
+  }
+
+  async revokeByHostname(credential: unknown, hostname: unknown): Promise<{ revoked: number }> {
+    this.authorizeIssuer(credential);
+    if (typeof hostname !== "string" || !AUTHORIZED_HOSTNAMES.has(hostname)) {
+      throw new BadRequestException(REPORT_BADGE_NOT_FOUND);
+    }
+    const hostnames = HOSTNAME_ALIASES.find((aliases) => aliases.includes(hostname)) ?? [hostname];
+    return { revoked: await this.store.revokeByHostnames({ hostnames, at: this.clock() }) };
   }
 
   private authorizeIssuer(credential: unknown): void {

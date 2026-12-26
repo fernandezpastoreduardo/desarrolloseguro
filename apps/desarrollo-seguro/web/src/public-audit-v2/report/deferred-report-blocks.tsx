@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import type { PublicAuditReport } from "./report-block.js";
 import { ReportLayout } from "./report-layout.js";
+import type { PublicAuditV2Rectification } from "../public-audit-v2-rectification.js";
 
 type BlocksModule = { renderReportBlocks(report: PublicAuditReport): ReactElement[] };
 const loadBlocksModule = (): Promise<BlocksModule> => import("./report-block-registry.js");
@@ -34,7 +35,7 @@ function afterNextPaint(task: () => void): () => void {
  * pintado y se revelan de uno en uno, en tareas separadas, para no bloquear el hilo principal. Los bloques se añaden
  * al final, así que nada de lo ya pintado se mueve.
  */
-export function DeferredReportBlocks({ report, load = loadBlocksModule }: { report: PublicAuditReport; load?: () => Promise<BlocksModule> }) {
+export function DeferredReportBlocks({ report, rectifications, load = loadBlocksModule }: { report: PublicAuditReport; rectifications?: readonly PublicAuditV2Rectification[]; load?: () => Promise<BlocksModule> }) {
   const [state, setState] = useState(PENDING);
   const { elements, shown, failed } = state;
   const busy = !failed && (elements === null || shown < elements.length);
@@ -61,7 +62,7 @@ export function DeferredReportBlocks({ report, load = loadBlocksModule }: { repo
   }, [elements, shown]);
 
   return (
-    <ReportLayout report={report} busy={busy}>
+    <ReportLayout report={report} busy={busy} rectifications={rectifications}>
       {elements?.slice(0, shown)}
       {failed && (
         <div className="ds-audit-report__pending" role="alert">

@@ -1,15 +1,18 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { parsePublicAuditReportSummaryV1, type PublicAuditReportSummaryV1 } from "@desarrolloseguro/core/public-audit-report-summary-v1";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
 import { REPORT_API_PATH, takeEarlyReportResponse } from "../spa-boot/early-report-request.js";
 import { loadPublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
 import { hostnameInputErrorCode } from "./public-audit-v2-hostname-input.js";
+import { parsePublicAuditV2Rectifications, type PublicAuditV2Rectification } from "./public-audit-v2-rectification.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const MAX_REPORT_BYTES = 16 * 1024 * 1024;
 const MAX_HISTORY_BYTES = 64 * 1024;
 const HISTORY_LIMIT = 12;
+const MAX_SUMMARY_BYTES = 8 * 1024;
 const HISTORY_REQUIRED_KEYS = ["reportId", "hostname", "status", "completedAt", "score", "methodology"] as const;
 const HISTORY_OPTIONAL_KEYS = ["provisionalHttpNote"] as const;
 
@@ -23,6 +26,15 @@ export type PublicAuditV2HistoryEntry = {
   /** T1: nota provisional por HTTP sin cifrar; la nota del informe se muestra marcada como «Provisional». */
   provisionalHttpNote: boolean;
 };
+
+// Informe sustituido por una versión posterior (dictamen 53, punto 1).
+export const HISTORIC_REPORT_LABEL = "Informe histórico";
+
+type LoadedMarks = { rectifications?: PublicAuditV2Rectification[]; historic?: true };
+
+export type PublicAuditV2LoadedReport = PublicAuditPublishedReportV2 & LoadedMarks;
+
+export type PublicAuditV2LoadedSummary = PublicAuditReportSummaryV1 & LoadedMarks;
 
 export type PublicAuditV2ReadApi = ReturnType<typeof createPublicAuditV2ReadApi>;
 
@@ -81,7 +93,26 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
       }
     },
 
-    async loadReport(reportIdInput: string, expectedHostnameInput?: string): Promise<PublicAuditPublishedReportV2> {
+    /** Informe de más de 90 días: solo queda el resumen. */
+    async loadReportSummary(reportIdInput: string, expectedHostnameInput?: string): Promise<PublicAuditV2LoadedSummary> {
+      const reportId = normalizeReportId(reportIdInput);
+      const expectedHostname = expectedHostnameInput === undefined
+        ? undefined
+        : normalizeHostname(expectedHostnameInput);
+      const input = await getJson(`${API_ROOT}/reports/${encodeURIComponent(reportId)}/summary`, MAX_SUMMARY_BYTES);
+      try {
+        const { published, marks, historic } = splitMarks(input);
+        const summary = parsePublicAuditReportSummaryV1(published);
+        if (summary.reportId !== reportId ||
+            expectedHostname !== undefined && summary.hostname !== expectedHostname) invalidResponse();
+        if (marks === undefined) return { ...summary, ...historic };
+        return { ...summary, ...historic, rectifications: parsePublicAuditV2Rectifications(marks, null) };
+      } catch {
+        throw new PublicAuditV2ReadApiError("invalid_response");
+      }
+    },
+
+    async loadReport(reportIdInput: string, expectedHostnameInput?: string): Promise<PublicAuditV2LoadedReport> {
       const reportId = normalizeReportId(reportIdInput);
       const expectedHostname = expectedHostnameInput === undefined
         ? undefined
@@ -93,11 +124,14 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
         loadPublicAuditReportChunk(),
       ]);
       try {
-        const report = parsePublicAuditPublicReportV2(input);
+        const { published, marks, historic } = splitMarks(input);
+        const report = parsePublicAuditPublicReportV2(published);
         if (report.reportId !== reportId ||
             report.profileVersion !== "public-audit-v1" ||
             expectedHostname !== undefined && report.hostname !== expectedHostname) invalidResponse();
-        return report;
+        if (marks === undefined) return { ...report, ...historic };
+        const findingCodes = new Set(report.findings.map(({ findingCode }) => findingCode));
+        return { ...report, ...historic, rectifications: parsePublicAuditV2Rectifications(marks, findingCodes) };
       } catch {
         throw new PublicAuditV2ReadApiError("invalid_response");
       }
@@ -106,6 +140,18 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
 }
 
 export const publicAuditV2ReadApi = createPublicAuditV2ReadApi();
+
+/** Las marcas viajan junto al informe; el contrato público estricto valida el informe sin ellas. */
+function splitMarks(input: unknown): { published: unknown; marks?: unknown; historic: { historic?: true } } {
+  if (!isRecord(input)) return { published: input, historic: {} };
+  const { rectifications, historic, ...published } = input;
+  if (Object.hasOwn(input, "historic") && historic !== true) invalidResponse();
+  return {
+    published,
+    ...(Object.hasOwn(input, "rectifications") ? { marks: rectifications } : {}),
+    historic: historic === true ? { historic: true } : {},
+  };
+}
 
 function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEntry[] {
   if (!Array.isArray(input) || input.length > HISTORY_LIMIT) invalidResponse();

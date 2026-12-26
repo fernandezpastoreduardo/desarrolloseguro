@@ -8,7 +8,7 @@ const REPORT = "22222222-2222-4222-8222-222222222222";
 const target = { jobId: JOB, hostname: "example.org" };
 const snapshot = (patch: Partial<PublicAuditV2Job> = {}): PublicAuditV2Job => ({
   jobId: JOB, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z",
-  startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
+  startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, failureStage: null, reportId: null, ...patch,
 });
 /** Avanza en pasos de 1 s: React solo programa la siguiente consulta al cerrar cada `act`. */
 const tick = async (ms: number) => {
