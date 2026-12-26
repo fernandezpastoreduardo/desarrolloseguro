@@ -6,6 +6,7 @@ const CONTROL_DIMENSION: Readonly<Record<string, Dimension>> = {
   P1: "privacy", P2: "privacy", P3: "privacy", P4: "privacy", L1: "legal", L2: "legal", L3: "legal", L4: "legal", R1: "performance",
 };
 const PAID = "consent_conditioned_to_paid_alternative";
+const AFTER_REJECT_PRIVACY: ReadonlySet<string> = new Set(["P2", "P3", "P4"]);
 
 /**
  * Una frase por parte «No evaluada», con las comprobaciones que faltaron según los controles de la nota publicada.
@@ -15,6 +16,9 @@ export function selectDimensionMissingReasons(score: PublicAuditPublishedSingleS
   if (score === undefined) return [];
   const out: string[] = [];
   for (const dimension of Object.keys(COPY.names) as Dimension[]) {
+    if (dimension === "privacy" && score.dimensions.privacy.status === "scored" && paidRejectionUntested(score)) {
+      out.push(`${COPY.names.privacy}: ${COPY.paidRejectUntested}`);
+    }
     if (score.dimensions[dimension].status !== "not_evaluated") continue;
     const missing = score.controls.filter((c) => c.status === "not_evaluated" && CONTROL_DIMENSION[c.controlId] === dimension);
     if (missing.length === 0) continue;
@@ -25,6 +29,12 @@ export function selectDimensionMissingReasons(score: PublicAuditPublishedSingleS
     out.push(COPY.sentence(COPY.names[dimension], parts.join("; ")));
   }
   return out;
+}
+
+/** Privacidad puntuada sin haber podido probar el rechazo porque exigía pagar. */
+function paidRejectionUntested(score: PublicAuditPublishedSingleScoreV1): boolean {
+  return score.controls.some(({ observation }) => observation === PAID) &&
+    score.controls.some(({ controlId, status }) => status === "not_evaluated" && AFTER_REJECT_PRIVACY.has(controlId));
 }
 
 /** Comprobaciones de la nota que no se pudieron hacer. Las de peso cero (accesibilidad y transparencia) no cuentan. */

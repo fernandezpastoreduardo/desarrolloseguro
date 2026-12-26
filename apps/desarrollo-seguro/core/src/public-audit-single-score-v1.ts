@@ -191,7 +191,12 @@ function assessDimension(
   input: PublicAuditSingleScoreInputV1,
 ): PublicAuditSingleScoreDimensionV1 {
   const controls = input.controls.filter(({ controlId }) => PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1[controlId] === key);
-  const applicable = controls.filter(({ status }) => status !== "not_applicable");
+  const relevant = controls.filter(({ status }) => status !== "not_applicable");
+  // «Pagar o aceptar»: Privacidad se puntúa con lo observado antes de elegir; el rechazo sin probar no la anula.
+  const beforeChoiceOnly = key === "privacy" && rejectionRequiresPaymentV5(input.controls);
+  const applicable = beforeChoiceOnly
+    ? relevant.filter((control) => !(AFTER_REJECT_PRIVACY.has(control.controlId) && control.status === "not_evaluated"))
+    : relevant;
   if (applicable.length === 0) return { status: "not_applicable" };
   // Peso cero sin criterio de puntuación en esta versión: nunca llevan cifra.
   if (PUBLIC_AUDIT_SINGLE_SCORE_WEIGHTS_V1[key] === 0) return { status: "not_evaluated" };
@@ -200,10 +205,18 @@ function assessDimension(
   const accreditedFailure = applicable.some(({ status }) => status === "failed");
   const scored = key === "legal"
     ? input.consentResolved && enoughControls && evaluated.length >= MIN_LEGAL_CONTROLS
-    : enoughControls || accreditedFailure;
+    : enoughControls || accreditedFailure || (beforeChoiceOnly && evaluated.length > 0);
   if (!scored) return { status: "not_evaluated" };
   const deductions = evaluated.reduce((sum, control) => sum + control.deduction, 0);
   return { status: "scored", score: Math.max(0, 100 - deductions) };
+}
+
+const AFTER_REJECT_PRIVACY: ReadonlySet<PublicAuditSingleScoreControlIdV1> = new Set(["P2", "P3", "P4"]);
+
+/** Solo la rúbrica vigente: los informes V3 ya publicados se reproducen como se calcularon. */
+function rejectionRequiresPaymentV5(controls: readonly PublicAuditSingleScoreControlV1[]): boolean {
+  return publicAuditSingleScoreRubricVersionOf(controls) === PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION &&
+    controls.some(({ observation }) => observation === "consent_conditioned_to_paid_alternative");
 }
 
 /** El tope más bajo; a igualdad, el de referencia alfabética menor. */

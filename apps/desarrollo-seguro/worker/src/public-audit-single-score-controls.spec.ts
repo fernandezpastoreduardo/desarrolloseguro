@@ -230,3 +230,15 @@ describe("L1 nunca se supera porque una carga sin verificar no viera cookies de 
     expect(l1("no_tracking_cookies", null)).toBe("passed");
   });
 });
+
+describe("heraldo.es: aviso «pagar o aceptar»", () => {
+  it("Privacidad alcanza la cobertura mínima con lo observado antes de elegir y la nota es provisional", () => {
+    const result = scoreOf(build([], {
+      afterRejectObserved: false, concordantRejections: 0,
+      consentNotice: { visible: "yes", options: ["accept", "configure", "pay"], loadsAgree: true, trackingOrder: "no_tracking_cookies" },
+    }));
+    expect(result.dimensions.privacy).toEqual({ status: "scored", score: 100 });
+    expect(result.provisional).toBe(true);
+    expect(result.reasonCode).toBeNull();
+  });
+});

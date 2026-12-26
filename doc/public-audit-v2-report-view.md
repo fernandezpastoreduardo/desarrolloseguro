@@ -116,4 +116,4 @@ cuando el fallo impide concluir y el literal de la causa no la incluye ya, y «D
 
 ## Lo que se ve arriba
 
-Bajo la nota, «Lo más importante» resume hasta tres hechos acreditados. Aparte, como información de transparencia que no cambia la nota, indica si para rechazar en el primer paso hay que pagar y cuántos socios declara el aviso cuando son más de 250. El contador «Comprobaciones sin medir» incluye las comprobaciones de la nota que no se pudieron hacer, y en «Notas por partes» se explica cuáles.
+Bajo la nota, «Lo más importante» resume hasta tres hechos acreditados. Aparte, como información de transparencia que no cambia la nota, indica si para rechazar en el primer paso hay que pagar y cuántos socios declara el aviso cuando son más de 250. El contador «Comprobaciones sin medir» incluye las comprobaciones de la nota que no se pudieron hacer, y en «Notas por partes» se explica cuáles. Si para rechazar en el primer paso hay que pagar, «Privacidad» se puntúa con lo observado antes de elegir, la nota queda provisional y bajo las notas por partes se dice que el comportamiento posterior al rechazo no se pudo comprobar.

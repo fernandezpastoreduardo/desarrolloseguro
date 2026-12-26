@@ -31,3 +31,20 @@ describe("countNotEvaluatedControls", () => {
     expect(text).toContain("cómo rechazar en el primer paso");
   });
 });
+
+describe("«pagar o aceptar» con nota de Privacidad", () => {
+  const controls = [
+    { controlId: "P2", status: "not_evaluated" },
+    { controlId: "L2", status: "not_evaluated", observation: "consent_conditioned_to_paid_alternative" },
+  ];
+
+  it("dice que el rechazo no se pudo probar, con el literal del dictamen 53 (punto 12)", () => {
+    expect(selectDimensionMissingReasons(score(controls, "scored"))).toEqual([
+      "Privacidad: En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.",
+    ]);
+  });
+
+  it("no lo dice si el rechazo de Privacidad no quedó sin probar", () => {
+    expect(selectDimensionMissingReasons(score([controls[1]!], "scored"))).toEqual([]);
+  });
+});

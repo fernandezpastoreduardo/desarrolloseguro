@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assessPublicAuditSingleScoreV1,
+  PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1,
   PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V4,
   type PublicAuditSingleScoreCapV1,
   type PublicAuditSingleScoreControlIdV1,
@@ -170,5 +171,49 @@ describe("nota única «Metodología V3»", () => {
     expect(() => assessPublicAuditSingleScoreV1({ ...base,
       controls: controls().map((c) => (c.controlId === "P1" ? { ...c, deduction: 5 } : c)) })).toThrow();
     expect(() => assess({}, { caps: [{ reason: "otro" as never, findingRef: "a" }] })).toThrow();
+  });
+});
+
+describe("«pagar o aceptar»: Privacidad se puntúa con lo observado antes de elegir", () => {
+  type Status = PublicAuditSingleScoreControlV1["status"];
+  /** Los controles de heraldo.es: P1 medido, rechazo sin probar y L2 pendiente del pago. */
+  function paid(overrides: Partial<Record<Id, Status>> = {}, deductions: Partial<Record<Id, number>> = {}) {
+    const statuses: Partial<Record<Id, Status>> = {
+      P2: "not_evaluated", P3: "not_evaluated", P4: "not_evaluated", P5: "not_applicable",
+      P6: "not_evaluated", P7: "not_evaluated", L2: "not_evaluated", L4: "not_applicable",
+      A1: "not_evaluated", T1: "not_evaluated", ...overrides,
+    };
+    return assessPublicAuditSingleScoreV1({
+      essentialObservation: "complete", consentResolved: true, caps: [],
+      controls: PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.map((controlId) => ({
+        controlId, status: statuses[controlId] ?? "passed", deduction: deductions[controlId] ?? 0,
+        ...(controlId === "L2" ? { observation: "consent_conditioned_to_paid_alternative" as const } : {}),
+      })),
+    });
+  }
+
+  it("da nota de Privacidad, cubre el peso y deja la global provisional", () => {
+    const result = paid();
+    expect(result.dimensions.privacy).toEqual({ status: "scored", score: 100 });
+    expect(result).toMatchObject({ coverage: 100, provisional: true, resolvedChecks: 4, totalChecks: 4 });
+  });
+
+  it("resta lo acreditado antes de elegir", () => {
+    const result = paid({ P6: "failed", P7: "failed" }, { P6: 50, P7: 50 });
+    expect(result.dimensions.privacy).toEqual({ status: "scored", score: 0 });
+  });
+
+  it("sin nada evaluado antes de elegir no hay nota de Privacidad", () => {
+    expect(paid({ P1: "not_evaluated" }).dimensions.privacy).toEqual({ status: "not_evaluated" });
+  });
+
+  it("no cambia la lectura de los informes V3 ya publicados", () => {
+    const result = assessPublicAuditSingleScoreV1({
+      essentialObservation: "complete", consentResolved: true, caps: [],
+      controls: controls({ P2: "not_evaluated", P3: "not_evaluated", P4: "not_evaluated", L2: "not_evaluated" })
+        .map((control) => control.controlId === "L2"
+          ? { ...control, observation: "consent_conditioned_to_paid_alternative" as const } : control),
+    });
+    expect(result.dimensions.privacy).toEqual({ status: "not_evaluated" });
   });
 });

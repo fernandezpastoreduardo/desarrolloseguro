@@ -477,3 +477,9 @@ de reCAPTCHA es el de la corrección del usuario. Todos viven en
 ## Comunicaciones anteriores a la elección, segunda revisión (2026-12-26, provisionales)
 
 Constantes en `before-choice-connections-copy.ts`: `RECAPTCHA_NOT_CONFIRMED`; `OBSERVED.purpose_undetermined_identified` (y sin datos: el literal del tercero sin las palabras «no identificado por nuestro catálogo»); `OBSERVED.unvarying_identifier`.
+
+## «Pagar o aceptar»: Privacidad con nota (V4, 2026-12-26; uso provisional de un literal aprobado)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| PAGO-1 | Bajo «Notas por partes», cuando Privacidad tiene nota y P2 a P4 no se probaron porque rechazar exigía pagar | «Privacidad: En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.» | Literal del dictamen 53, punto 12; su colocación junto a una nota es provisional. La cifra solo recoge lo observado antes de elegir. |
