@@ -54,3 +54,12 @@
 - **Web.** El lector de trabajos de la web (`public-audit-v2-admission-api.ts`) sigue exigiendo informe en un trabajo
   `complete` o `incomplete`: al volver a la página de un trabajo cuyo informe se purgó, rechaza la respuesta. El texto
   a mostrar es una decisión de producto. Tampoco está resuelto en `mac/int5b`.
+
+## Aviso del ciclo del planificador
+
+El aviso `retention_cycle_completed` lleva `affectedCount` acotado a 1000. Un ciclo que afecta a más filas termina bien y
+el planificador sigue: `affectedCount: 1000` significa «1000 o más». Antes, el aviso rechazaba la cifra y el proceso
+salía con `retention_scheduler_failed` después de haber purgado.
+
+Criterio de aceptación (PostgreSQL 19 efímero): con 1001 informes vencidos, un ciclo los borra, emite
+`retention_cycle_completed` con `affectedCount: 1000` y no emite `retention_scheduler_failed`.
