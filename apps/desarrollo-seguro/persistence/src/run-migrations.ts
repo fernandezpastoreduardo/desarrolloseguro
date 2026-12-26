@@ -214,6 +214,7 @@ const MIGRATIONS = [
   { version: "106_public_audit_report_retention", file: "106_public_audit_report_retention.sql" },
   { version: "111_public_audit_clarity_evidence", file: "111_public_audit_clarity_evidence.sql" },
   { version: "112_public_audit_before_choice_evidence", file: "112_public_audit_before_choice_evidence.sql" },
+  { version: "113_report_badge_without_expiry", file: "113_report_badge_without_expiry.sql" },
   { version: "115_public_audit_inactivity_keeps_reports", file: "115_public_audit_inactivity_keeps_reports.sql" },
 ] as const;
 

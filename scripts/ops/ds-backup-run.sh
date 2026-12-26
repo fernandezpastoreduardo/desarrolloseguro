@@ -13,6 +13,8 @@ ids=$(docker ps -q --filter "label=com.docker.compose.project=$DS_OPS_COMPOSE_PR
 [ "$(printf '%s\n' "$ids" | grep -c .)" -eq 1 ] || ops_die "backup_run=failed reason=database_container_not_unique" 3
 export DS_OPS_DB_CID=$ids
 
+# Antes de copiar, las revocaciones de sellos hechas por la API entran en el registro (vive fuera de la base).
+"$HERE/suppression-registry.sh" sync-badges || echo "backup_run=warning reason=badge_revocations_not_synced" >&2
 "$HERE/db-backup-verify.sh" backup
 rc=$?
 "$HERE/db-backup-purge.sh" || echo "backup_run=warning reason=purge_failed" >&2

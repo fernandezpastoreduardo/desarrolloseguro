@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import type { Pool, PoolClient, QueryResult } from "pg";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -74,5 +75,14 @@ describe("runDevelopmentSecurityMigrations", () => {
 
     expect(query).toHaveBeenCalledWith("ROLLBACK");
     expect(release).toHaveBeenCalledOnce();
+  });
+});
+
+describe("seal migration number", () => {
+  it("registers the seal without expiry as 113, the name INT5C uses", async () => {
+    const source = await readFile(new URL("./run-migrations.ts", import.meta.url), "utf8");
+
+    expect(source).toContain('version: "113_report_badge_without_expiry", file: "113_report_badge_without_expiry.sql"');
+    expect(source).not.toContain("114_report_badge_without_expiry");
   });
 });

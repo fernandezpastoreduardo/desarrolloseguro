@@ -7,15 +7,20 @@
 # Variables: DS_OPS_DB_CID, DS_OPS_DB_USER, DS_OPS_DB_NAME (la base en uso, que no se puede usar de destino),
 #            DS_OPS_BACKUP_KEY_FILE; DS_OPS_DB_OWNER (rol dueño de la base y de sus objetos; en producción ds_migrator: sin él, la
 #            migración siguiente no podría alterar lo restaurado); DS_OPS_RESTORE_ALLOW_UNVERIFIED=1 para restaurar una copia sin manifiesto verified.
+# Revocaciones de sellos: tras comparar con el manifiesto, se reaplican en la base nueva las del registro
+#            (DS_OPS_SUPPRESSION_REGISTRY, fuera de la base y de las copias; ver suppression-registry.sh) y solo entonces se da
+#            la restauración por buena. Sin registro legible, con una entrada no reconocida o si falla la aplicación, el código
+#            es distinto de 0 y no queda base nueva utilizable.
 # Salida: pares clave=valor. Nunca claves ni contenido de datos.
-# Códigos: 0 restaurada y comparada · 2 uso, configuración, clave, copia alterada o destino ya existente
+# Códigos: 0 restaurada, comparada y con las revocaciones reaplicadas · 2 uso, configuración, clave, copia alterada o destino ya existente
 #          · 3 descifrado, restauración o comparación fallidos (la base nueva queda borrada, salvo comparación distinta)
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib-ops.sh"
+. "$HERE/lib-suppressions.sh"
 set -o pipefail
 
 [ "$#" -eq 2 ] || ops_die "uso: db-backup-restore.sh <copia.dump.enc> <base_nueva>" 2
-ops_require_env DS_OPS_DB_CID DS_OPS_DB_USER DS_OPS_DB_NAME DS_OPS_BACKUP_KEY_FILE
+ops_require_env DS_OPS_DB_CID DS_OPS_DB_USER DS_OPS_DB_NAME DS_OPS_BACKUP_KEY_FILE DS_OPS_SUPPRESSION_REGISTRY
 FILE=$1; TARGET=$2
 [ -f "$FILE" ] || ops_die "backup_restore=refused reason=file_missing" 2
 [[ "$TARGET" =~ ^[a-z][a-z0-9_]{2,62}$ ]] || ops_die "backup_restore=refused reason=target_name_invalid" 2
@@ -25,6 +30,18 @@ K=$DS_OPS_BACKUP_KEY_FILE
 [ -s "$K" ] || ops_die "backup_restore=refused reason=key_missing_or_empty" 2
 mode=$(stat -c %a "$K") || ops_die "backup_restore=refused reason=key_unreadable" 2
 case "$mode" in 400|600) ;; *) ops_die "backup_restore=refused reason=key_mode_$mode" 2 ;; esac
+
+ops_suppressions_check_file "$DS_OPS_SUPPRESSION_REGISTRY" || ops_die "backup_restore=refused reason=suppression_registry_unavailable" 2
+# Si la base activa aún responde, sus revocaciones de sellos posteriores a la última copia entran en el registro.
+"$HERE/suppression-registry.sh" sync-badges >/dev/null 2>&1 || echo "backup_restore=warning reason=live_badge_revocations_unavailable"
+SUPP_SQL=""; SUPP_N=0
+while IFS=$'\t' read -r _at stype sid || [ -n "${_at:-}" ]; do
+  [ -n "$_at$stype$sid" ] || continue
+  ops_suppression_valid "$stype" "$sid" && entry_sql=$(ops_suppression_sql "$stype" "$sid" "$_at") \
+    || ops_die "backup_restore=refused reason=suppression_entry_invalid" 2
+  SUPP_SQL+=$entry_sql$'\n'
+  SUPP_N=$((SUPP_N + 1))
+done < "$DS_OPS_SUPPRESSION_REGISTRY"
 
 MAN="${FILE%.dump.enc}.manifest"
 if [ -f "$MAN" ]; then
@@ -72,4 +89,9 @@ if [ -n "$want_counts" ] && [ "$want_counts" != "$chash" ]; then
   echo "backup_restore=failed reason=counts_mismatch db=$TARGET tables=$tables (la base nueva se conserva para inspeccionarla)"
   exit 3
 fi
-echo "backup_restore=ok db=$TARGET tables=$tables counts_sha256=$chash compared_with_manifest=$([ -n "$want_counts" ] && echo yes || echo no)"
+# Reaplica las revocaciones registradas, todas o ninguna (una transacción), antes de dar la base por lista.
+if [ "$SUPP_N" -gt 0 ]; then
+  printf '%s' "$SUPP_SQL" | docker exec -i "$DS_OPS_DB_CID" psql -X -q -v ON_ERROR_STOP=1 --single-transaction -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$TARGET" >/dev/null 2>&1 \
+    || { drop_target; echo "backup_restore=failed reason=suppressions_not_applied"; exit 3; }
+fi
+echo "backup_restore=ok db=$TARGET tables=$tables counts_sha256=$chash compared_with_manifest=$([ -n "$want_counts" ] && echo yes || echo no) suppressions_applied=$SUPP_N"

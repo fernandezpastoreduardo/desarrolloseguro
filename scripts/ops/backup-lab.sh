@@ -62,7 +62,7 @@ SQL "select count(*) from public.sitios" >/dev/null || { echo "FAIL seed"; exit 
 
 PV=$(docker run -d --rm --name "$HOST" --label "$LABEL" -v /var/run/docker.sock:/var/run/docker.sock -v "$ROOT/scripts/ops:/ops:ro" \
   --tmpfs /small:rw,size=8m,mode=700 --entrypoint sleep "$IMG" 3600) || { echo "FAIL start_host"; exit 1; }
-ENVV="export DS_OPS_COMPOSE_PROJECT=lab DS_OPS_DB_NAME=desarrollo_seguro DS_OPS_DB_USER=ds_bootstrap DS_OPS_DB_IMAGE=$PG_IMAGE DS_OPS_BACKUP_DIR=/backups DS_OPS_BACKUP_KEY_FILE=/keys/backup.key DS_OPS_RESTORE_TIMEOUT_S=120"
+ENVV="export DS_OPS_COMPOSE_PROJECT=lab DS_OPS_DB_NAME=desarrollo_seguro DS_OPS_DB_USER=ds_bootstrap DS_OPS_DB_IMAGE=$PG_IMAGE DS_OPS_BACKUP_DIR=/backups DS_OPS_BACKUP_KEY_FILE=/keys/backup.key DS_OPS_RESTORE_TIMEOUT_S=120 DS_OPS_SUPPRESSION_REGISTRY=/keys/suppressions.tsv"
 inh "$ENVV" ; ENVV="$ENVV; export DS_OPS_DB_CID=$SRC"
 H() { inh "$ENVV; $1"; }
 
@@ -83,6 +83,7 @@ dangling_after=$(docker volume ls -qf dangling=true | sort)
 [ -z "$(docker ps -aq --filter label=ds-ops=restore-test)" ]; check "no queda contenedor de restauración" $?
 H 'bash /ops/db-backup-status.sh' | grep -q '^backup_status=ok'; check "estado: copia reciente ok" $?
 
+H 'bash /ops/suppression-registry.sh init' >/dev/null; check "registro de revocaciones creado" $?
 # 2. Restaurar desde cero en otra base y comparar datos fila a fila.
 F=$(H 'ls /backups/db-*.dump.enc | head -n 1' | tr -d '\r')
 H "bash /ops/db-backup-restore.sh $F desarrollo_seguro_restaurada" >"$TMP/restore.out" 2>&1; rc=$?

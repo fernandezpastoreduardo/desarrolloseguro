@@ -12,7 +12,6 @@ const now = new Date("2026-11-30T12:00:00.000Z");
 const future = new Date("2026-12-01T12:00:00.000Z");
 const currentBadge = {
   badge_hostname: "grumphya.com",
-  expires_at: future,
   revoked_at: null,
   current_report_id: "report-1",
   current_report_expires_at: future,
@@ -23,11 +22,11 @@ const currentBadge = {
 describe("PostgresReportBadgeStore", () => {
   it("issues only for the currently certified, unexpired domain report", async () => {
     const { store, query } = makeStore([{ rows: [{}], rowCount: 1 }]);
-    const record = { hostname: "grumphya.com", reportId: "report-1", tokenHash: "hash", expiresAt: future };
+    const record = { hostname: "grumphya.com", reportId: "report-1", tokenHash: "hash" };
 
     await expect(store.issueReportBadge(record)).resolves.toBe(true);
     const [sql, parameters] = query.mock.calls[0] as [string, unknown[]];
-    expect(parameters).toEqual(["hash", "report-1", "grumphya.com", future]);
+    expect(parameters).toEqual(["hash", "report-1", "grumphya.com"]);
     expect(sql).toContain("certification.state = 'active'");
     expect(sql).toContain("certification.certified_report_id = reports.id");
     expect(sql).toContain("reports.expires_at > now()");
@@ -36,7 +35,7 @@ describe("PostgresReportBadgeStore", () => {
 
   it("reports that issuance was rejected when no eligible row was inserted", async () => {
     const { store } = makeStore([{ rows: [], rowCount: 0 }]);
-    await expect(store.issueReportBadge({ hostname: "example.net", reportId: "report-1", tokenHash: "hash", expiresAt: future }))
+    await expect(store.issueReportBadge({ hostname: "example.net", reportId: "report-1", tokenHash: "hash" }))
       .resolves.toBe(false);
   });
 
@@ -63,11 +62,10 @@ describe("PostgresReportBadgeStore", () => {
     expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("WHERE badges.token_hash = $1 LIMIT 1"), ["hash"]);
   });
 
-  it("preserves the missing, revoked, expired and non-current verification outcomes", async () => {
+  it("preserves the unknown, revoked and non-current verification outcomes", async () => {
     const cases: Array<{ row: Record<string, unknown> | null; expected: string }> = [
       { row: null, expected: "badge_expired" },
       { row: { ...currentBadge, revoked_at: now }, expected: "badge_revoked" },
-      { row: { ...currentBadge, expires_at: now }, expected: "badge_expired" },
       { row: { ...currentBadge, current_report_id: "old-report" }, expected: "report_not_current" },
       { row: { ...currentBadge, certification_state: "suspended" }, expected: "report_not_current" },
       { row: { ...currentBadge, current_report_expires_at: now }, expected: "report_not_current" },
@@ -88,6 +86,16 @@ describe("PostgresReportBadgeStore", () => {
     const valid = makeStore([{ rows: [validBadge] }, { rows: [{ canonical_hostname: "grumphya.com" }] }]);
     await expect(valid.store.verifyReportBadge(input)).resolves.toBe("verified");
     expect(valid.query).toHaveBeenCalledTimes(2);
+  });
+
+  it("revokes every active badge of the given hostnames and returns how many", async () => {
+    const { store, query } = makeStore([{ rows: [{}, {}], rowCount: 2 }]);
+    const hostnames = ["grumphya.com", "www.grumphya.com"];
+
+    await expect(store.revokeReportBadgesByHostnames({ hostnames, at: now })).resolves.toBe(2);
+    const [sql, parameters] = query.mock.calls[0] as [string, unknown[]];
+    expect(parameters).toEqual([hostnames, now]);
+    expect(sql).toContain("revoked_at IS NULL");
   });
 
   it("revokes only a matching active badge and binds all update parameters", async () => {

@@ -189,6 +189,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/public-audit-clarity-evidence.postgres.spec.ts",
     ),
   },
+  {
+    name: "badge revocations reapplied after restore PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/suppression-restore.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(
