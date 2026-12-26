@@ -88,6 +88,16 @@ describe("PostgresReportBadgeStore", () => {
     expect(valid.query).toHaveBeenCalledTimes(2);
   });
 
+  it("revokes every active badge of the given hostnames and returns how many", async () => {
+    const { store, query } = makeStore([{ rows: [{}, {}], rowCount: 2 }]);
+    const hostnames = ["grumphya.com", "www.grumphya.com"];
+
+    await expect(store.revokeReportBadgesByHostnames({ hostnames, at: now })).resolves.toBe(2);
+    const [sql, parameters] = query.mock.calls[0] as [string, unknown[]];
+    expect(parameters).toEqual([hostnames, now]);
+    expect(sql).toContain("revoked_at IS NULL");
+  });
+
   it("revokes only a matching active badge and binds all update parameters", async () => {
     const { store, query } = makeStore([{ rows: [{}], rowCount: 1 }]);
     await expect(store.revokeReportBadge({ hostname: "grumphya.com", reportId: "report-1", tokenHash: "hash", at: now }))

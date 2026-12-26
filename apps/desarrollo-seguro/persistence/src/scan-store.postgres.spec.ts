@@ -713,6 +713,23 @@ describePostgres.sequential("PostgresScanStore", () => {
       ).resolves.toBe(true);
       await expect(verify(currentReportId)).resolves.toBe("badge_revoked");
     });
+
+    it("revokes every badge of the given hostnames without knowing tokens or report ids", async () => {
+      const insert = async (badgeHostname: string, hash: string) => pool.query(
+        "INSERT INTO ds_report_badges(token_hash, hostname, report_id) VALUES ($1, $2, gen_random_uuid())",
+        [hash, badgeHostname],
+      );
+      await insert("grumphya.com", "1".repeat(64));
+      await insert("www.grumphya.com", "2".repeat(64));
+      await insert("desarrolloseguro.org", "3".repeat(64));
+      const hostnames = ["grumphya.com", "www.grumphya.com"];
+
+      await expect(store.revokeReportBadgesByHostnames({ hostnames, at: new Date() })).resolves.toBe(2);
+      await expect(store.revokeReportBadgesByHostnames({ hostnames, at: new Date() })).resolves.toBe(0);
+      await expect(
+        pool.query("SELECT hostname FROM ds_report_badges WHERE revoked_at IS NULL"),
+      ).resolves.toMatchObject({ rows: [{ hostname: "desarrolloseguro.org" }] });
+    });
   });
 
   it("round-trips the complete 14-criterion internal audit summary for Grumphya", async () => {

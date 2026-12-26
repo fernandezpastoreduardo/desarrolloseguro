@@ -78,6 +78,21 @@ Texto de la ficha cuando no es posible confirmar el distintivo (título: «Estad
 >
 > Esta circunstancia no acredita por sí misma la existencia de incumplimientos ni permite determinar si el distintivo ha sido suspendido o retirado.
 
+La página `verificar.html` aplica esta ficha así. No recibe el motivo de una
+revocación ni distingue suspensión de informe no fresco, por lo que no afirma
+más de lo que sabe. El mensaje es siempre el texto anterior y el título depende
+del código de la verificación:
+
+| Código | Título |
+|---|---|
+| `network_failure` | «Verificación no disponible» |
+| `report_not_current` | «Verificación pendiente» |
+| `badge_expired`, `badge_revoked`, `redirect_not_valid`, `hostname_not_authorized` y cualquier otro | «Estado del sello no verificable» |
+
+Las denominaciones «Token de verificación expirado», «Sello retirado» y
+«Sello retirado por imposibilidad de verificación» no se usan: los tokens no
+caducan y la revocación no registra motivo.
+
 ### Panel privado del titular
 
 > El distintivo no se está mostrando en el sitio web porque no ha sido posible validar su token o confirmar su estado activo. Consulte el estado de la certificación y la configuración del mecanismo de integración.

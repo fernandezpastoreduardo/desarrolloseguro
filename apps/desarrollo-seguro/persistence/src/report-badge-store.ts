@@ -106,6 +106,17 @@ export class PostgresReportBadgeStore {
     return "verified";
   }
 
+  async revokeReportBadgesByHostnames(input: { hostnames: string[]; at: Date }): Promise<number> {
+    const result = await this.pool.query(
+      `UPDATE public.ds_report_badges
+       SET revoked_at = $2
+       WHERE hostname = ANY($1::text[]) AND revoked_at IS NULL
+       RETURNING token_hash`,
+      [input.hostnames, input.at],
+    );
+    return result.rowCount ?? 0;
+  }
+
   async revokeReportBadge(input: {
     hostname: string;
     reportId: string;

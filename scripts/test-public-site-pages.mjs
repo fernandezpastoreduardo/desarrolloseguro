@@ -632,6 +632,54 @@ assert.match(
 );
 assert.doesNotMatch(verifierScript, /\/app\/#report=/u);
 
+// Dictamen #15, 6.b a 6.d: lo que dice la ficha cuando no puede confirmar el distintivo.
+const unverifiableParagraphs = "En este momento no ha sido posible confirmar la validez del distintivo de DesarrolloSeguro asociado a este sitio web. Esta circunstancia no acredita por sí misma la existencia de incumplimientos ni permite determinar si el distintivo ha sido suspendido o retirado.";
+const renderVerifier = async (name, verifyResponse) => {
+  const elements = new Map();
+  const element = (id) => {
+    if (!elements.has(id)) elements.set(id, { textContent: "", hidden: false, dataset: {}, replaceChildren() {}, append() {} });
+    return elements.get(id);
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.window = {
+    location: { hash: `#token=${"A".repeat(43)}&hostname=grumphya.com&reportId=${reportId}`, pathname: "/desarrollo-seguro/verificar.html", search: "" },
+    history: { replaceState() {} },
+  };
+  globalThis.document = { getElementById: element };
+  globalThis.fetch = async (url) => ({
+    ok: true,
+    json: async () => url.endsWith("/status")
+      ? { state: "fresh", lastReport: { certification: { state: "active", certifiedReportId: reportId } } }
+      : verifyResponse(),
+  });
+  try {
+    await import(`../desarrollo-seguro/verificar.js?case=${name}`);
+    for (let turn = 0; turn < 50 && !element("verification-result").textContent; turn += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    return { title: element("verification-result").textContent, message: element("verification-message").textContent };
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+};
+for (const [code, title] of [
+  ["badge_expired", "Estado del sello no verificable"],
+  ["badge_revoked", "Estado del sello no verificable"],
+  ["redirect_not_valid", "Estado del sello no verificable"],
+  ["hostname_not_authorized", "Estado del sello no verificable"],
+  ["report_not_current", "Verificación pendiente"],
+  ["network_failure", "Verificación no disponible"],
+]) {
+  assert.deepEqual(
+    await renderVerifier(code, () => ({ verified: false, code })),
+    { title, message: unverifiableParagraphs },
+    `the verification page applies dictamen 15 to ${code}`,
+  );
+}
+assert.doesNotMatch(verifierScript, /caducad/iu, "a failed token validation is never called an expired seal");
+
 let observedRequests = [];
 const currentReportId = "9193860a-3e3b-4ce1-a871-1624ea98301b";
 const statusResponse = (hostname, state = "fresh", certificationState = "active", reportId = currentReportId) => ({

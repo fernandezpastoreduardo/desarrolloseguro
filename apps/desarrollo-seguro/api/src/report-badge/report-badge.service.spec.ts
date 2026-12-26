@@ -7,7 +7,7 @@ describe("ReportBadgeService", () => {
   const report = { id: "8d140e17-68d6-489a-b451-7e87408187ae", hostname: "grumphya.com", completedAt: now };
 
   it("issues a random bearer token only for an authorized real report", async () => {
-    const store = { resolveCanonicalHostname: vi.fn().mockResolvedValue(null), issue: vi.fn().mockResolvedValue(true), verify: vi.fn(), revoke: vi.fn() };
+    const store = { resolveCanonicalHostname: vi.fn().mockResolvedValue(null), issue: vi.fn().mockResolvedValue(true), verify: vi.fn(), revoke: vi.fn(), revokeByHostnames: vi.fn() };
     const issuerToken = "a-secret-issuer-token-that-is-long-enough-32";
     const service = new ReportBadgeService(store, { issuerToken }, () => now);
     const result = await service.issue(issuerToken, "grumphya.com", report.id);
@@ -22,7 +22,7 @@ describe("ReportBadgeService", () => {
   });
 
   it("issues and verifies a badge for the Desarrollo Seguro hostname", async () => {
-    const store = { resolveCanonicalHostname: vi.fn().mockResolvedValue(null), issue: vi.fn().mockResolvedValue(true), verify: vi.fn().mockResolvedValue("verified"), revoke: vi.fn() };
+    const store = { resolveCanonicalHostname: vi.fn().mockResolvedValue(null), issue: vi.fn().mockResolvedValue(true), verify: vi.fn().mockResolvedValue("verified"), revoke: vi.fn(), revokeByHostnames: vi.fn() };
     const issuerToken = "a-secret-issuer-token-that-is-long-enough-32";
     const service = new ReportBadgeService(store, { issuerToken }, () => now);
     const issued = await service.issue(issuerToken, "desarrolloseguro.org", report.id);
@@ -33,7 +33,7 @@ describe("ReportBadgeService", () => {
   });
 
   it("rejects an invalid issuer credential and non-allowlisted domains", async () => {
-    const store = { resolveCanonicalHostname: vi.fn().mockResolvedValue(null), issue: vi.fn().mockResolvedValue(true), verify: vi.fn(), revoke: vi.fn() };
+    const store = { resolveCanonicalHostname: vi.fn().mockResolvedValue(null), issue: vi.fn().mockResolvedValue(true), verify: vi.fn(), revoke: vi.fn(), revokeByHostnames: vi.fn() };
     const issuerToken = "a-secret-issuer-token-that-is-long-enough-32";
     const service = new ReportBadgeService(store, { issuerToken }, () => now);
     await expect(service.issue("wrong", "grumphya.com", report.id)).rejects.toThrow();
@@ -42,7 +42,7 @@ describe("ReportBadgeService", () => {
   });
 
   it("verifies token, report, hostname, expiry and revocation through the store", async () => {
-    const store = { resolveCanonicalHostname: vi.fn().mockResolvedValue(null), issue: vi.fn(), verify: vi.fn().mockResolvedValue("verified"), revoke: vi.fn().mockResolvedValue(true) };
+    const store = { resolveCanonicalHostname: vi.fn().mockResolvedValue(null), issue: vi.fn(), verify: vi.fn().mockResolvedValue("verified"), revoke: vi.fn().mockResolvedValue(true), revokeByHostnames: vi.fn() };
     const service = new ReportBadgeService(store, { issuerToken: "a-secret-issuer-token-that-is-long-enough-32" }, () => now);
     const token = "A".repeat(43);
     const expectedHash = createHash("sha256").update(token).digest("hex");
@@ -63,7 +63,7 @@ describe("ReportBadgeService", () => {
       resolveCanonicalHostname: vi.fn().mockResolvedValue("grumphya.com"),
       issue: vi.fn().mockResolvedValue(true),
       verify: vi.fn().mockResolvedValue("verified"),
-      revoke: vi.fn().mockResolvedValue(true),
+      revoke: vi.fn().mockResolvedValue(true), revokeByHostnames: vi.fn(),
     };
     const issuerToken = "a-secret-issuer-token-that-is-long-enough-32";
     const service = new ReportBadgeService(store, { issuerToken }, () => now);
@@ -81,7 +81,7 @@ describe("ReportBadgeService", () => {
   it("returns an observable safe diagnostic when verification storage fails", async () => {
     const store = {
       resolveCanonicalHostname: vi.fn().mockRejectedValue(new Error("private database detail")),
-      issue: vi.fn(), verify: vi.fn(), revoke: vi.fn(),
+      issue: vi.fn(), verify: vi.fn(), revoke: vi.fn(), revokeByHostnames: vi.fn(),
     };
     const service = new ReportBadgeService(store, { issuerToken: "a-secret-issuer-token-that-is-long-enough-32" }, () => now);
     await expect(service.verify("A".repeat(43), "grumphya.com", report.id, "https://grumphya.com", "same-site"))
@@ -93,7 +93,7 @@ describe("ReportBadgeService", () => {
     async (code) => {
       const store = {
         resolveCanonicalHostname: vi.fn().mockResolvedValue(null),
-        issue: vi.fn(), verify: vi.fn().mockResolvedValue(code), revoke: vi.fn(),
+        issue: vi.fn(), verify: vi.fn().mockResolvedValue(code), revoke: vi.fn(), revokeByHostnames: vi.fn(),
       };
       const service = new ReportBadgeService(store, { issuerToken: "a-secret-issuer-token-that-is-long-enough-32" }, () => now);
       const token = "A".repeat(43);

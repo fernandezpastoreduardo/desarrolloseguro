@@ -52,6 +52,16 @@ export function readRevokeBody(value: unknown): ReportBadgeTokenBody {
   return { token: body.token, hostname: body.hostname, reportId: body.reportId };
 }
 
+export function readDomainRevokeBody(value: unknown): { hostname: string } {
+  const hostname = typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>).hostname
+    : undefined;
+  if (typeof hostname !== "string") {
+    throw new BadRequestException("invalid_report_badge_revocation");
+  }
+  return { hostname };
+}
+
 export function readBearerToken(value: string | undefined): string | undefined {
   if (!value?.startsWith("Bearer ")) return undefined;
   return value.slice("Bearer ".length);

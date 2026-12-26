@@ -12,6 +12,8 @@ const AUTHORIZED_ORIGINS = new Set([
   "https://grumphya.com",
   "https://desarrolloseguro.org",
 ]);
+// Nombres que comparten identidad: revocar uno revoca todos.
+const HOSTNAME_ALIASES = [["grumphya.com", "www.grumphya.com"]];
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 const PUBLIC_API_ORIGIN = "https://desarrolloseguro.org";
 const ISSUER_TOKEN_REQUIRED = "report_badge_issuer_token_required";
@@ -28,6 +30,7 @@ export type ReportBadgeStore = {
   issue(record: BadgeRecord): Promise<boolean>;
   verify(input: { hostname: string; requestedHostname: string; reportId: string; tokenHash: string; at: Date }): Promise<"verified" | "report_not_current" | "badge_expired" | "badge_revoked" | "redirect_not_valid">;
   revoke(input: { hostname: string; reportId: string; tokenHash: string; at: Date }): Promise<boolean>;
+  revokeByHostnames(input: { hostnames: string[]; at: Date }): Promise<number>;
 };
 
 export type ReportBadgeConfig = { issuerToken: string | undefined };
@@ -81,6 +84,15 @@ export class ReportBadgeService {
     const revoked = await this.store.revoke({ ...identity, tokenHash: hashToken(token), at: this.clock() });
     if (!revoked) throw new NotFoundException(REPORT_BADGE_NOT_FOUND);
     return { revoked: true };
+  }
+
+  async revokeByHostname(credential: unknown, hostname: unknown): Promise<{ revoked: number }> {
+    this.authorizeIssuer(credential);
+    if (typeof hostname !== "string" || !AUTHORIZED_HOSTNAMES.has(hostname)) {
+      throw new BadRequestException(REPORT_BADGE_NOT_FOUND);
+    }
+    const hostnames = HOSTNAME_ALIASES.find((aliases) => aliases.includes(hostname)) ?? [hostname];
+    return { revoked: await this.store.revokeByHostnames({ hostnames, at: this.clock() }) };
   }
 
   private authorizeIssuer(credential: unknown): void {

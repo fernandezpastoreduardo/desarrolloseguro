@@ -60,7 +60,7 @@ La respuesta contiene `hostname`, `canonicalHostname`, `reportId`, `token` y `ve
 
 ## Verificación desde la página pública y el sitio
 
-`verifyUrl` abre `/desarrollo-seguro/verificar.html`. El token va en el fragmento `#` de la URL, que no se envía al servidor al abrir la página. El verificador lo lee y elimina el fragmento del historial del navegador antes de hacer peticiones. Consulta primero `GET /api/desarrollo-seguro/v1/domains/<hostname>/status` y obtiene `lastReport.certification.certifiedReportId`; después consulta `POST /api/desarrollo-seguro/v1/badges/verify` con `cache: "no-store"`. El token solo va en el cuerpo de la petición de verificación. Si la API confirma el sello, la página muestra el estado de autenticidad y solicita el informe público para presentar dominio, veredicto, certificación beta, puntuación, categorías, fecha, alcance y caducidad. El enlace abre `/app/?report=<reportId>`, el formato que consume el buscador. Si la autenticidad falla, no se muestran el resumen ni el enlace al informe. La página usa `noindex`, `nofollow` y `no-referrer`.
+`verifyUrl` abre `/desarrollo-seguro/verificar.html`. El token va en el fragmento `#` de la URL, que no se envía al servidor al abrir la página. El verificador lo lee y elimina el fragmento del historial del navegador antes de hacer peticiones. Consulta primero `GET /api/desarrollo-seguro/v1/domains/<hostname>/status` y obtiene `lastReport.certification.certifiedReportId`; después consulta `POST /api/desarrollo-seguro/v1/badges/verify` con `cache: "no-store"`. El token solo va en el cuerpo de la petición de verificación. Si la API confirma el sello, la página muestra el estado de autenticidad y solicita el informe público para presentar dominio, veredicto, certificación beta, puntuación, categorías, fecha, alcance y caducidad. El enlace abre `/app/?report=<reportId>`, el formato que consume el buscador. Si la autenticidad falla, no se muestran el resumen ni el enlace al informe, y la ficha usa las denominaciones y el texto del dictamen n.º 15: «Verificación no disponible» ante un fallo de comunicación, «Verificación pendiente» si no hay informe certificado vigente y «Estado del sello no verificable» en el resto. La página usa `noindex`, `nofollow` y `no-referrer`.
 
 La comprobación es un `POST` con el token en el cuerpo JSON, por lo que no aparece en la URL ni en los access logs. La API comprueba que el `reportId` recibido sea el `certifiedReportId` vigente, que la certificación esté activa, que el informe certificado no haya caducado, que el sello no se haya revocado, que la identidad del alias tenga evidencia reciente y que el origen sea el sitio autorizado. Una respuesta fallida incluye un código seguro (`hostname_not_authorized`, `report_not_current`, `badge_expired`, `badge_revoked`, `redirect_not_valid` o `network_failure`); el widget conserva ese código como diagnóstico DOM y mantiene el enlace oculto. El código `badge_expired` indica un token desconocido o mal formado. Los diagnósticos no incluyen tokens.
 
@@ -95,11 +95,15 @@ build, de modo que la CSP con hashes y SRI controla un solo script de entrada.
 
 El API permite CORS solo desde `https://grumphya.com` y `https://desarrolloseguro.org`. En la página de Desarrollo Seguro, el navegador realiza una petición same-origin; el servidor acepta esa solicitud con `Sec-Fetch-Site: same-origin` cuando el navegador omite `Origin`. Un origen distinto o una respuesta de red fallida no muestra el sello.
 
+## Límite de ritmo
+
+Las rutas `badges` comparten el límite de la API pública: 60 peticiones por minuto y origen, con un techo de 1200 por minuto para todo el proceso. Al superarlo responden 429 con `Retry-After` y el widget oculta el sello. Lo aplica el API; no hay que cambiar Caddy ni el VPS.
+
 ## Pasos manuales al desplegar la vigencia sin caducidad
 
 La migración `114_report_badge_without_expiry` la aplica el despliegue. Ningún paso de esta lista es automático:
 
-1. Antes de desplegar, revoca los sellos ya emitidos que no quieras que vuelvan a verse. Los sellos no revocados que habían superado sus 30 días vuelven a ser válidos en cuanto la certificación esté activa y fresca.
+1. Antes de desplegar, revoca los sellos ya emitidos que no quieras que vuelvan a verse. Los sellos no revocados que habían superado sus 30 días vuelven a ser válidos en cuanto la certificación esté activa y fresca. Si no tienes el token o el `reportId`, no puedes revocarlos antes: revoca el dominio entero nada más desplegar (ver [Revocación](#revocación)) y emite un sello nuevo.
 2. Después de desplegar, carga cada sitio con sello y comprueba que la insignia aparece.
 3. Si no aparece porque el sello se borró en una purga anterior (la verificación responde `badge_expired`), emite uno nuevo y sustituye el `data-token` del sitio: el de `desarrolloseguro.org` en sus páginas públicas y el de `grumphya.com` en el embed de ese sitio. Un sello borrado no se recupera.
 4. Conserva el `reportId` de la respuesta de emisión junto al token: la revocación pide ambos, aunque ese informe ya se haya purgado.
@@ -107,6 +111,18 @@ La migración `114_report_badge_without_expiry` la aplica el despliegue. Ningún
 Si se vuelve a la versión anterior de la API, los sellos emitidos con esta versión dejan de mostrarse (no tienen `expires_at`); hay que emitirlos de nuevo.
 
 ## Revocación
+
+### Todo un dominio (token perdido o filtrado)
+
+El sello no caduca, así que un token que ya no controlas se anula revocando el dominio. No hace falta el token ni el `reportId`. Ejecútalo como `root` desde el checkout de Desarrollo Seguro en el VPS:
+
+```sh
+node scripts/revoke-domain-report-badges.mjs grumphya.com
+```
+
+Revoca todos los sellos de `grumphya.com` y `www.grumphya.com` (o de `desarrolloseguro.org`) y responde con el número revocado. Después emite uno nuevo y sustituye el `data-token` del sitio; hasta entonces no se muestra ningún sello en ese dominio. Equivale a `POST /api/desarrollo-seguro/v1/badges/domain-revocation` con la credencial del emisor y `{"hostname":"grumphya.com"}`.
+
+### Un solo sello
 
 ```http
 POST /api/desarrollo-seguro/v1/badges/revocation

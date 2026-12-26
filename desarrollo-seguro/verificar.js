@@ -2,14 +2,13 @@ import { verifyReportBadge } from "./badge-api.mjs";
 
 const REPORT_API_PATH = "/api/desarrollo-seguro/v1/reports";
 const REPORT_REQUEST_TIMEOUT_MS = 10_000;
-const VERIFICATION_FAILURE_MESSAGES = {
-  hostname_not_authorized: "El dominio o el origen no está autorizado para este sello.",
-  report_not_current: "El sello ya no corresponde al informe certificado vigente.",
-  badge_expired: "El sello ha caducado o no es válido.",
-  badge_revoked: "El sello ha sido revocado.",
-  redirect_not_valid: "No se ha podido confirmar la identidad canónica del dominio.",
-  network_failure: "No se pudo completar la comprobación con el servidor. El sello no se considera válido.",
+// Dictamen #15, 6.c y 6.d: denominaciones y texto literal de la ficha.
+const UNVERIFIABLE_TITLE = "Estado del sello no verificable";
+const VERIFICATION_FAILURE_TITLES = {
+  network_failure: "Verificación no disponible",
+  report_not_current: "Verificación pendiente",
 };
+const UNVERIFIABLE_MESSAGE = "En este momento no ha sido posible confirmar la validez del distintivo de DesarrolloSeguro asociado a este sitio web. Esta circunstancia no acredita por sí misma la existencia de incumplimientos ni permite determinar si el distintivo ha sido suspendido o retirado.";
 
 async function renderVerification() {
   const params = new URLSearchParams(window.location.hash.slice(1));
@@ -33,9 +32,9 @@ async function renderVerification() {
   setText("verification-report-id", result.reportId);
   if (!result.verified) {
     panel.dataset.state = "invalid";
-    status.textContent = "Sello no verificado";
+    status.textContent = VERIFICATION_FAILURE_TITLES[result.code] ?? UNVERIFIABLE_TITLE;
     status.dataset.state = "invalid";
-    message.textContent = VERIFICATION_FAILURE_MESSAGES[result.code] ?? "No se pudo confirmar la autenticidad del sello.";
+    message.textContent = UNVERIFIABLE_MESSAGE;
     mark.textContent = "×";
     reportLink.hidden = true;
     summary.hidden = true;
