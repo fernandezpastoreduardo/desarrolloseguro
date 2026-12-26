@@ -53,6 +53,20 @@ describe("public audit report summary read", () => {
     await expect(service(async () => stored).getReportSummary(REPORT_ID)).rejects.toThrow(ServiceUnavailableException);
   });
 
+  it("adds the rectification marks, which survive the report, and fails closed if they cannot be read", async () => {
+    const marks = [{ reviewedAt: "2026-09-02T10:00:00.000Z", element: { kind: "score" as const }, siteChange: false }];
+    const reports = { readReportAggregate: vi.fn(), readHistory: vi.fn(), readReportSummary: vi.fn(async () => SUMMARY) };
+    const readRectifications = vi.fn(async () => marks);
+    const marked = new PublicAuditV2ReadService(reports, { readRectifications });
+
+    await expect(marked.getReportSummary(REPORT_ID)).resolves.toEqual({ ...SUMMARY, rectifications: marks });
+    expect(readRectifications).toHaveBeenCalledWith(REPORT_ID);
+    readRectifications.mockResolvedValueOnce([]);
+    await expect(marked.getReportSummary(REPORT_ID)).resolves.toEqual(SUMMARY);
+    readRectifications.mockRejectedValueOnce(new Error("database down"));
+    await expect(marked.getReportSummary(REPORT_ID)).rejects.toThrow(ServiceUnavailableException);
+  });
+
   it("rejects an invalid identifier without reading", async () => {
     const read = vi.fn();
     await expect(service(read).getReportSummary("x")).rejects.toThrow("invalid_public_audit_v2_report_id");

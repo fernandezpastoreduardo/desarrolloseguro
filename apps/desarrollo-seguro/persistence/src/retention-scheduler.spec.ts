@@ -301,6 +301,42 @@ describe("report retention scheduler", () => {
   });
 });
 
+describe("retention scheduler failure categories", () => {
+  it("names every failed stage instead of losing the cause", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "ds-retention-categories-test-"));
+    const urlPath = join(directory, "retention-url");
+    writeFileSync(urlPath, `${DATABASE_URL}\n`, { mode: 0o600 });
+    const controller = new AbortController();
+    const lines: string[] = [];
+    const pool = {
+      query: vi.fn().mockRejectedValue(new Error("database down")),
+      end: vi.fn().mockResolvedValue(undefined),
+    };
+    try {
+      const exitCode = await runRetentionSchedulerEntry({ DS_RETENTION_DATABASE_URL_FILE: urlPath }, {
+        signal: controller.signal,
+        stdout: vi.fn(),
+        stderr: (line) => {
+          lines.push((JSON.parse(line) as { category: string }).category);
+          if (lines.length >= 5) controller.abort();
+        },
+        createPool: vi.fn().mockReturnValue(pool),
+      });
+
+      expect(lines).toEqual([
+        "retention_reports_purge_failed",
+        "retention_inactive_purge_failed",
+        "retention_failure_category_purge_failed",
+        "retention_visual_evidence_purge_failed",
+        "retention_stale_domain_purge_failed",
+      ]);
+      expect(exitCode).toBe(0);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
+
 function generateCertificateAuthority(certificatePath: string): void {
   execFileSync(
     "/usr/bin/openssl",

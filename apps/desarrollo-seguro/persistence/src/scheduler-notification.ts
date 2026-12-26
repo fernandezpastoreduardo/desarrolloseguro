@@ -2,6 +2,8 @@ const SCHEDULER_NOTIFICATION_CATEGORIES = [
   "retention_reports_purge_failed",
   "retention_inactive_purge_failed",
   "retention_failure_category_purge_failed",
+  "retention_visual_evidence_purge_failed",
+  "retention_stale_domain_purge_failed",
   "certification_audit_cycle_failed",
   "retention_cycle_completed",
   "certification_audit_cycle_completed",

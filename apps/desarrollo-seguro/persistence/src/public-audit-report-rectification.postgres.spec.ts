@@ -290,6 +290,31 @@ describePostgres.sequential("public audit report rectification PostgreSQL", () =
     await expect(remove(1)).resolves.toMatchObject({ rowCount: 1 });
   });
 
+  it("keeps publishing the marks when only the summary of the report is left, and stops with it", async () => {
+    const client = await owner.connect();
+    try {
+      await client.query("BEGIN");
+      const before = (await client.query(READ, [reportId])).rows;
+      expect(before.length).toBeGreaterThan(0);
+      await client.query(
+        `INSERT INTO public.ds_public_audit_report_summaries
+           (report_id, hostname, profile_version, status, completed_at, summary_code, score_value, methodology,
+            score_note, report_sha256)
+         SELECT report_id, hostname, profile_version, status, completed_at, summary_code, score_value, methodology,
+           score_note, report_sha256
+         FROM public.ds_public_audit_report_summary_source WHERE report_id = $1`,
+        [reportId],
+      );
+      await client.query("DELETE FROM public.ds_public_audit_reports WHERE id = $1", [reportId]);
+      expect((await client.query(READ, [reportId])).rows).toEqual(before);
+      await client.query("DELETE FROM public.ds_public_audit_report_summaries WHERE report_id = $1", [reportId]);
+      expect((await client.query(READ, [reportId])).rows).toEqual([]);
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
   it("keeps the public copy complete when the reports are deleted", async () => {
     const copy = () => admin.query(
       `SELECT sequence, report_public_json, previous_version_text, posterior_version_text, new_report_public_json,

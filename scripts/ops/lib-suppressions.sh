@@ -28,7 +28,21 @@ ops_suppression_sql() { # <tipo> <id>
       run=${id%%:*}; ref=${id#*:}
       printf "with u as (update public.ds_public_audit_evidence_retention set withdrawn_at = greatest(now(), published_at) where run_id='%s' and evidence_ref='%s' and report_id is not null and withdrawn_at is null returning run_id, evidence_ref, report_id) insert into public.ds_public_audit_evidence_retention_events(run_id, evidence_ref, report_id, event_type) select run_id, evidence_ref, report_id, 'withdrawn' from u;\n" "$run" "$ref" ;;
     scan_run_deleted)
-      printf "delete from public.ds_scan_metrics where run_id='%s'; delete from public.ds_check_results where run_id='%s'; delete from public.ds_scan_runs where id='%s';\n" "$id" "$id" "$id" ;;
+      cat <<SQL
+do \$\$
+declare owner_role name;
+begin
+  select pg_catalog.pg_get_userbyid(relowner) into owner_role
+  from pg_catalog.pg_class where oid = 'public.ds_scan_runs'::pg_catalog.regclass;
+  execute pg_catalog.format('set local role %I', owner_role);
+  delete from public.ds_scan_metrics where run_id = '$id';
+  delete from public.ds_check_results where run_id = '$id';
+  delete from public.ds_scan_runs where id = '$id';
+  reset role;
+end
+\$\$;
+SQL
+      ;;
     public_report_deleted)
       # Informe y resumen (migración 107, sin clave ajena). Solo su dueño puede borrarlos (disparadores de inmutabilidad) y
       # una copia anterior a la 107 no tiene la tabla de resúmenes.
@@ -39,6 +53,15 @@ begin
   select pg_catalog.pg_get_userbyid(relowner) into owner_role
   from pg_catalog.pg_class where oid = 'public.ds_public_audit_reports'::pg_catalog.regclass;
   execute pg_catalog.format('set local role %I', owner_role);
+  -- Copia anterior a la 106/107: hace lo que ellas para que las claves de 086 y 095 no impidan el borrado. Los eventos de
+  -- custodia son inmutables y se conservan.
+  alter table if exists public.ds_public_audit_evidence_retention
+    drop constraint if exists ds_public_audit_evidence_retention_report_id_fkey;
+  alter table if exists public.ds_public_audit_evidence_retention_events
+    drop constraint if exists ds_public_audit_evidence_retention_events_report_id_fkey;
+  if pg_catalog.to_regclass('public.ds_public_audit_jobs') is not null then
+    update public.ds_public_audit_jobs set report_id = null where report_id = '$id';
+  end if;
   delete from public.ds_public_audit_reports where id = '$id';
   if pg_catalog.to_regclass('public.ds_public_audit_report_summaries') is not null then
     delete from public.ds_public_audit_report_summaries where report_id = '$id';

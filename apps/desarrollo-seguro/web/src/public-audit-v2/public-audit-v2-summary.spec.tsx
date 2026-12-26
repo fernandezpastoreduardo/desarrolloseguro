@@ -64,6 +64,28 @@ describe("public audit report summary view", () => {
     expect(screen.getByRole("main")).toHaveTextContent(text);
   });
 
+  it("shows the rectification mark next to the score of a rectified report", async () => {
+    const rectifications = [
+      { reviewedAt: "2026-09-02T10:00:00.000Z", element: { kind: "score" }, siteChange: false },
+      { reviewedAt: "2026-09-03T10:00:00.000Z", element: { kind: "finding", findingCode: "analytics_before_choice" }, siteChange: false },
+    ];
+    const client = createPublicAuditV2ReadApi(vi.fn(async () => Response.json({ ...SUMMARY, rectifications })));
+    const loaded = await client.loadReportSummary(REPORT_ID, "example.org");
+    render(<PublicAuditV2Page api={api(vi.fn(async () => loaded))} />);
+    await screen.findByRole("heading", { level: 1, name: "Resumen del informe de example.org" }, ASYNC_WAIT);
+
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent("Informe marcado como rectificado");
+    expect(note).toHaveTextContent("La rectificación afecta a la nota.");
+    expect(note).toHaveTextContent("La rectificación afecta al hallazgo “");
+    expect(screen.getByRole("main")).toHaveTextContent("Evaluación global: 80 de 100");
+  });
+
+  it("rejects a summary with a malformed mark", async () => {
+    const client = createPublicAuditV2ReadApi(vi.fn(async () => Response.json({ ...SUMMARY, rectifications: [{}] })));
+    await expect(client.loadReportSummary(REPORT_ID, "example.org")).rejects.toMatchObject({ code: "invalid_response" });
+  });
+
   it("answers not found when there is no summary either", async () => {
     render(<PublicAuditV2Page api={api(vi.fn(async (): Promise<never> => { throw new PublicAuditV2ReadApiError("http_error", 404); }))} />);
     expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("No se encontró el informe solicitado.");

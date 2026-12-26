@@ -33,9 +33,11 @@ con claves exactas: `contractVersion`, `reportId`, `hostname`, `status` (`comple
 `score` (entero 0-100 o `null`), `methodology` (`current`|`previous`), `scoreNote` (`null`|`provisional`|
 `provisional_http`) y `reportSha256`.
 
-- `score` es la cifra que mostraba el informe: `scoreV3.score` si hay `scoreV3`; si no, `score.value` solo con estado
-  `scored` y observación esencial completa. Con la nota provisional por HTTP sin cifrar (T1) es `null` y
-  `scoreNote = provisional_http`.
+- `score` es la cifra que mostraba el informe, con la precedencia de la web: nota única V4 (`score.value`, si
+  `rubricVersion` es `public-audit-rubric-v4`), `scoreV4.score`, `scoreV3.score` y, en informes anteriores, `score.value`
+  solo con estado `scored` y observación esencial completa. `scoreNote = provisional` si el bloque que da la cifra la marca
+  provisional. Con la nota provisional por HTTP sin cifrar (T1, nunca en V4) es `null` y `scoreNote = provisional_http`.
+- La tabla interna guarda además `rubric_version` (versión de reglas de la cifra); no sale en el contrato público.
 - No contiene URL, rutas, hallazgos, evidencias, capturas, cookies, cabeceras, IP ni textos generados.
 - Fuera de 90 días–12 meses, sustituido, excluido o inexistente: `404 public_audit_v2_report_not_found`.
 - La web pide primero el informe; con 404 pide el resumen; con 404 del resumen muestra «No se encontró».
@@ -78,7 +80,8 @@ formato antes de desplegarse o documentar el suyo.
   días y resumen hasta 12 meses» y con la política publicada. Sigue purgando fichas, runs y trabajos como antes.
 - El trabajo conserva su fila con `report_id` nulo (103). El registro de evidencias sobrevive sin FK al informe.
 - Diagnóstico por etapa (103): `retention_reports_purge_failed`, `retention_inactive_purge_failed`,
-  `retention_failure_category_purge_failed`.
+  `retention_failure_category_purge_failed`, `retention_visual_evidence_purge_failed`,
+  `retention_stale_domain_purge_failed`.
 
 ## Despliegue y compatibilidad
 

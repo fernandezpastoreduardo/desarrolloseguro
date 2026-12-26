@@ -29,6 +29,8 @@ export type PublicAuditV2HistoryEntry = {
 
 export type PublicAuditV2LoadedReport = PublicAuditPublishedReportV2 & { rectifications?: PublicAuditV2Rectification[] };
 
+export type PublicAuditV2LoadedSummary = PublicAuditReportSummaryV1 & { rectifications?: PublicAuditV2Rectification[] };
+
 export type PublicAuditV2ReadApi = ReturnType<typeof createPublicAuditV2ReadApi>;
 
 export class PublicAuditV2ReadApiError extends Error {
@@ -87,17 +89,19 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
     },
 
     /** Informe de más de 90 días: solo queda el resumen. */
-    async loadReportSummary(reportIdInput: string, expectedHostnameInput?: string): Promise<PublicAuditReportSummaryV1> {
+    async loadReportSummary(reportIdInput: string, expectedHostnameInput?: string): Promise<PublicAuditV2LoadedSummary> {
       const reportId = normalizeReportId(reportIdInput);
       const expectedHostname = expectedHostnameInput === undefined
         ? undefined
         : normalizeHostname(expectedHostnameInput);
       const input = await getJson(`${API_ROOT}/reports/${encodeURIComponent(reportId)}/summary`, MAX_SUMMARY_BYTES);
       try {
-        const summary = parsePublicAuditReportSummaryV1(input);
+        const { published, marks } = splitRectifications(input);
+        const summary = parsePublicAuditReportSummaryV1(published);
         if (summary.reportId !== reportId ||
             expectedHostname !== undefined && summary.hostname !== expectedHostname) invalidResponse();
-        return summary;
+        if (marks === undefined) return summary;
+        return { ...summary, rectifications: parsePublicAuditV2Rectifications(marks, null) };
       } catch {
         throw new PublicAuditV2ReadApiError("invalid_response");
       }

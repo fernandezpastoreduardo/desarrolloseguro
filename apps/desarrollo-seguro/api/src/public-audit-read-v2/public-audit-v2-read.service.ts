@@ -47,6 +47,8 @@ export type PublicAuditV2HistoryEntry = {
 /** El informe publicado, con su historial de marcas aparte cuando el aviso está encendido y el informe anotado. */
 export type PublicAuditV2ReportResponse = PublicAuditPublishedReportV2 & { rectifications?: PublicAuditV2Rectification[] };
 
+export type PublicAuditV2SummaryResponse = PublicAuditReportSummaryV1 & { rectifications?: PublicAuditV2Rectification[] };
+
 @Injectable()
 export class PublicAuditV2ReadService {
   constructor(
@@ -66,9 +68,7 @@ export class PublicAuditV2ReadService {
       if (isV1Report(stored)) throw new NotFoundException(REPORT_NOT_FOUND);
       const report = parseStoredV2Report(stored);
       if (report.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
-      const served = toServedReportV2(report);
-      const marks = this.rectifications === null ? [] : await this.rectifications.readRectifications(reportId);
-      return marks.length === 0 ? served : { ...served, rectifications: marks };
+      return await this.withMarks(reportId, toServedReportV2(report));
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
@@ -76,18 +76,24 @@ export class PublicAuditV2ReadService {
   }
 
   /** Resumen de un informe de más de 90 días; la base decide qué es público (edad, sustitución, exclusión). */
-  async getReportSummary(reportIdInput: unknown): Promise<PublicAuditReportSummaryV1> {
+  async getReportSummary(reportIdInput: unknown): Promise<PublicAuditV2SummaryResponse> {
     const reportId = normalizeReportId(reportIdInput);
     try {
       const stored = await this.reports.readReportSummary(reportId);
       if (stored === null) throw new NotFoundException(REPORT_NOT_FOUND);
       const summary = parsePublicAuditReportSummaryV1(stored);
       if (summary.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
-      return summary;
+      return await this.withMarks(reportId, summary);
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
     }
+  }
+
+  /** Un fallo al leer las marcas impide servir: nunca se calla una marca que puede existir. */
+  private async withMarks<T extends object>(reportId: string, served: T): Promise<T & { rectifications?: PublicAuditV2Rectification[] }> {
+    const marks = this.rectifications === null ? [] : await this.rectifications.readRectifications(reportId);
+    return marks.length === 0 ? served : { ...served, rectifications: marks };
   }
 
   async getHistory(hostnameInput: unknown): Promise<PublicAuditV2HistoryEntry[]> {

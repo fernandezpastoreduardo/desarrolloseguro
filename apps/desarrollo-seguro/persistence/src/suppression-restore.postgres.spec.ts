@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Pool, type PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isSafePostgresTestTarget, POSTGRES_TEST_OPT_IN } from "./postgres-test-safety.js";
+import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 
 const ADMIN_DATABASE_URL = process.env.DS_TEST_DATABASE_URL;
 const describePostgres = isSafePostgresTestTarget(ADMIN_DATABASE_URL, process.env[POSTGRES_TEST_OPT_IN])
@@ -121,6 +122,50 @@ describePostgres.sequential("suppressions reapplied after a restore PostgreSQL (
     });
   });
 
+  it("removes a suppressed scan run with its checks and metrics despite the immutability triggers", async () => {
+    await rolledBack(async (client) => {
+      const hostname = `suppression-scan-${randomUUID().replaceAll("-", "")}.example.org`;
+      const jobId = randomUUID();
+      const runId = randomUUID();
+      // Filas sembradas sin los guardas de contenido; el borrado se hace con todos los disparadores activos.
+      await client.query("SET LOCAL session_replication_role = replica");
+      await client.query(
+        "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'domain-v1')",
+        [hostname],
+      );
+      await client.query(
+        `INSERT INTO public.ds_scan_jobs(id, hostname, profile_version, trigger, state)
+         VALUES ($1, $2, 'domain-v1', 'requested', 'completed')`,
+        [jobId, hostname],
+      );
+      await client.query(
+        `INSERT INTO public.ds_scan_runs(id, job_id, hostname, profile_version, scanner_version, vantage, trigger,
+           started_at, completed_at, expires_at, verdict, scope_json)
+         VALUES ($1, $2, $3, 'domain-v1', 'test', 'same_vps', 'requested', now(), now(), now() + interval '60 minutes',
+           'pass', '{}')`,
+        [runId, jobId, hostname],
+      );
+      await client.query(
+        `INSERT INTO public.ds_check_results(run_id, control_id, status, required, severity, observed_at, target_path,
+           method, summary, limitation)
+         VALUES ($1, 'control', 'pass', true, 'low', now(), '/', 'GET', 'resumen', 'limite')`,
+        [runId],
+      );
+      await client.query(
+        "INSERT INTO public.ds_scan_metrics(run_id, requests_count, bytes_count, duration_ms, pages_count) VALUES ($1, 1, 1, 1, 1)",
+        [runId],
+      );
+      await client.query("SET LOCAL session_replication_role = origin");
+
+      await client.query(suppressionSql("scan_run_deleted", runId));
+      await client.query(suppressionSql("scan_run_deleted", runId));
+
+      expect(await count(client, "public.ds_scan_runs", "id", runId)).toBe(0);
+      expect(await count(client, "public.ds_check_results", "run_id", runId)).toBe(0);
+      expect(await count(client, "public.ds_scan_metrics", "run_id", runId)).toBe(0);
+    });
+  });
+
   it("applies to a copy older than migration 107, which has no summaries table", async () => {
     await rolledBack(async (client) => {
       const id = await seedReport(client, 10);
@@ -131,4 +176,172 @@ describePostgres.sequential("suppressions reapplied after a restore PostgreSQL (
       expect(await count(client, "public.ds_public_audit_reports", "id", id)).toBe(0);
     });
   });
+});
+
+type SummaryNote = { score: number | null; methodology: string; note: string | null; rubric: string };
+const V4 = "public-audit-rubric-v4";
+const HTTP_FINDING = {
+  findings: [{ findingCode: "https_redirect_missing", status: "accredited", severity: "grave" }],
+  evidence: [{ type: "transport_http_homepage", statusCode: 200 }],
+};
+const INCOMPLETE = { coverage: { essentialObservationStatus: "incomplete" } };
+
+describePostgres.sequential("report summary keeps the published score PostgreSQL", () => {
+  let admin: Pool;
+
+  beforeAll(() => {
+    admin = new Pool({ connectionString: runtimeUrl(), max: 1 });
+  });
+
+  afterAll(async () => {
+    await admin.end();
+  });
+
+  it.each<[string, Record<string, unknown>, SummaryNote]>([
+    ["the single V4 score, provisional with an incomplete observation and no HTTP notice",
+      { ...INCOMPLETE, ...HTTP_FINDING, rubricVersion: V4, score: { state: "scored", value: 61, provisional: true } },
+      { score: 61, methodology: "current", note: "provisional", rubric: V4 }],
+    ["a final single V4 score",
+      { rubricVersion: V4, score: { state: "scored", value: 90, provisional: false } },
+      { score: 90, methodology: "current", note: null, rubric: V4 }],
+    ["a single V4 score without figure",
+      { rubricVersion: V4, score: { state: "not_evaluable", value: null, provisional: false } },
+      { score: null, methodology: "current", note: null, rubric: V4 }],
+    ["a scoreV4 block over the older figures",
+      { rubricVersion: "public-audit-rubric-v3", score: { state: "scored", value: 10 }, scoreV3: { score: 20 },
+        scoreV4: { rubricVersion: V4, score: 55, provisional: true } },
+      { score: 55, methodology: "current", note: "provisional", rubric: V4 }],
+    ["a scoreV3 block",
+      { rubricVersion: "public-audit-rubric-v2", score: { state: "scored", value: 10 }, scoreV3: { score: 70, provisional: false } },
+      { score: 70, methodology: "current", note: null, rubric: "public-audit-rubric-v2" }],
+    ["an older report under the HTTP notice",
+      { ...INCOMPLETE, ...HTTP_FINDING, rubricVersion: "public-audit-rubric-v2", score: { state: "scored", value: 40 } },
+      { score: null, methodology: "previous", note: "provisional_http", rubric: "public-audit-rubric-v2" }],
+  ])("summarises %s", async (_case, report, expected) => {
+    const client = await admin.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SET LOCAL session_replication_role = replica");
+      const id = randomUUID();
+      const hostname = `summary-${id.replaceAll("-", "")}.example.org`;
+      await client.query(
+        "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')",
+        [hostname],
+      );
+      await client.query(
+        `INSERT INTO public.ds_public_audit_reports(id, hostname, status, completed_at, report_json, run_json, capture_facts_json)
+         VALUES ($1::uuid, $2, 'complete', now() - interval '100 days',
+           jsonb_build_object(
+             'runId', md5($1::uuid::text)::uuid::text, 'policyVersion', 'public-audit-published-report-v2',
+             'summaryCode', 'audit_complete', 'reportId', $1::uuid::text, 'hostname', $2::text,
+             'profileVersion', 'public-audit-v1', 'status', 'complete',
+             'completedAt', to_jsonb(now() - interval '100 days')) || $3::jsonb,
+           jsonb_build_object('policyVersion', 'public-audit-run-v2', 'runId', md5($1::uuid::text)::uuid::text, 'hostname', $2::text),
+           jsonb_build_object('contractVersion', 2, 'runId', md5($1::uuid::text)::uuid::text, 'requestedHostname', $2::text))`,
+        [id, hostname, JSON.stringify({ coverage: { essentialObservationStatus: "complete" }, ...report })],
+      );
+      await client.query("SET LOCAL session_replication_role = origin");
+      await client.query("SELECT public.ds_purge_expired_reports(now() - interval '91 days')");
+
+      const summary = await client.query(
+        `SELECT score_value AS score, methodology, score_note AS note, to_jsonb(summaries)->>'rubric_version' AS rubric
+         FROM public.ds_public_audit_report_summaries AS summaries WHERE report_id = $1`,
+        [id],
+      );
+      expect(summary.rows).toEqual([expected]);
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+});
+
+const OLD_DATABASE = "development_security_test_suppression_old";
+const AFTER_105 = [
+  "106_public_audit_report_retention",
+  "107_public_audit_report_retention_hold",
+  "108_public_audit_failure_stage",
+  "109_public_audit_report_rectification",
+  "110_public_audit_summary_coverage",
+];
+
+// Una copia hecha antes de la 106: las claves ajenas de 086 y 095 hacia el informe no tienen ON DELETE.
+describePostgres.sequential("suppressions on a copy older than migration 106", () => {
+  let admin: Pool;
+  let old: Pool;
+  let migrator: Pool;
+
+  beforeAll(async () => {
+    admin = new Pool({ connectionString: runtimeUrl(), max: 1 });
+    await admin.query(`DROP DATABASE IF EXISTS ${OLD_DATABASE}`);
+    await admin.query(`CREATE DATABASE ${OLD_DATABASE} OWNER ds_migrator`);
+    const url = new URL(runtimeUrl());
+    url.pathname = `/${OLD_DATABASE}`;
+    old = new Pool({ connectionString: url.toString(), max: 1 });
+    migrator = new Pool({ connectionString: url.toString(), max: 1, options: "-c role=ds_migrator" });
+    await migrator.query(
+      "CREATE TABLE ds_schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
+    );
+    await migrator.query("INSERT INTO ds_schema_migrations(version) SELECT unnest($1::text[])", [AFTER_105]);
+    await runDevelopmentSecurityMigrations(migrator);
+  }, 120_000);
+
+  afterAll(async () => {
+    await Promise.all([old?.end(), migrator?.end()]);
+    await admin.query(`DROP DATABASE IF EXISTS ${OLD_DATABASE}`);
+    await admin.end();
+  });
+
+  it("removes the report named by a job and by custody events, keeps the events and can still be upgraded", async () => {
+    const id = randomUUID();
+    const hostname = "suppression-old.example.org";
+    const runId = randomUUID();
+    await old.query(
+      "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')",
+      [hostname],
+    );
+    await old.query(
+      `INSERT INTO public.ds_public_audit_reports(id, hostname, status, completed_at, report_json, run_json, capture_facts_json)
+       VALUES ($1::uuid, $2, 'complete', now() - interval '10 days',
+         jsonb_build_object('runId', md5($1::uuid::text)::uuid::text, 'policyVersion', 'public-audit-published-report-v2',
+           'reportId', $1::uuid::text, 'hostname', $2::text, 'profileVersion', 'public-audit-v1', 'status', 'complete',
+           'completedAt', to_jsonb(now() - interval '10 days'), 'score', jsonb_build_object('value', null)),
+         jsonb_build_object('policyVersion', 'public-audit-run-v2', 'runId', md5($1::uuid::text)::uuid::text, 'hostname', $2::text),
+         jsonb_build_object('contractVersion', 2, 'runId', md5($1::uuid::text)::uuid::text, 'requestedHostname', $2::text))`,
+      [id, hostname],
+    );
+    await old.query(
+      `INSERT INTO public.ds_public_audit_jobs(hostname, target_url, state, finished_at, run_id, report_id)
+       VALUES ($1, $2, 'complete', now(), $3, $4)`,
+      [hostname, `https://${hostname}/privacy`, runId, id],
+    );
+    await old.query(
+      `INSERT INTO public.ds_public_audit_evidence_retention(run_id, evidence_ref, report_id, clase, published_at)
+       VALUES ($1, $1, $2, 'candidato_publicado', now() - interval '10 days')`,
+      [runId, id],
+    );
+    await old.query(
+      `INSERT INTO public.ds_public_audit_evidence_retention_events(run_id, evidence_ref, report_id, event_type)
+       VALUES ($1, $1, $2, 'published')`,
+      [runId, id],
+    );
+
+    await old.query(
+      `BEGIN; ${suppressionSql("evidence_withdrawn", `${runId}:${runId}`)}
+       ${suppressionSql("public_report_deleted", id)} COMMIT;`,
+    );
+
+    const state = async () => (await old.query(
+      `SELECT (SELECT count(*)::integer FROM public.ds_public_audit_reports) AS reports,
+         (SELECT count(*)::integer FROM public.ds_public_audit_jobs WHERE report_id IS NULL) AS unlinked_jobs,
+         (SELECT string_agg(event_type, ',' ORDER BY id) FROM public.ds_public_audit_evidence_retention_events
+           WHERE report_id = $1) AS events`,
+      [id],
+    )).rows[0];
+    expect(await state()).toEqual({ reports: 0, unlinked_jobs: 1, events: "published,withdrawn" });
+
+    await migrator.query("DELETE FROM ds_schema_migrations WHERE version = ANY($1)", [AFTER_105]);
+    await runDevelopmentSecurityMigrations(migrator);
+    expect(await state()).toEqual({ reports: 0, unlinked_jobs: 1, events: "published,withdrawn" });
+  }, 120_000);
 });

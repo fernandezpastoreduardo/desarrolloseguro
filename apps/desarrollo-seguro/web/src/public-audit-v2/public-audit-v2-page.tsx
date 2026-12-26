@@ -4,9 +4,9 @@ import {
   PublicAuditV2ReadApiError,
   publicAuditV2ReadApi,
   type PublicAuditV2LoadedReport,
+  type PublicAuditV2LoadedSummary,
   type PublicAuditV2ReadApi as PublicAuditV2ReadClient,
 } from "./public-audit-v2-api.js";
-import type { PublicAuditReportSummaryV1 } from "@desarrolloseguro/core/public-audit-report-summary-v1";
 import { loadPublicAuditReportChunk, type PublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { PublicAuditV2Frame } from "./public-audit-v2-frame.js";
 import {
@@ -30,7 +30,7 @@ type PageState =
   | { kind: "report-loading" }
   | { kind: "report-ready"; report: PublicAuditV2LoadedReport; ReportView: PublicAuditReportChunk["PublicAuditReportView"] }
   | { kind: "report-error"; message: string; transient: boolean }
-  | { kind: "summary-ready"; summary: PublicAuditReportSummaryV1; SummaryView: PublicAuditSummaryChunk["PublicAuditV2SummaryView"] };
+  | { kind: "summary-ready"; summary: PublicAuditV2LoadedSummary; SummaryView: PublicAuditSummaryChunk["PublicAuditV2SummaryView"] };
 
 export const REUSED_REPORT_NOTICE = "Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta.";
 

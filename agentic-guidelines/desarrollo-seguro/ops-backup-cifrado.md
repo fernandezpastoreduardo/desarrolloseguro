@@ -80,6 +80,11 @@ servidor por su cuenta.
      ello. Quien suprima un informe en la base activa borra ambas cosas. No se tocan el expediente de conservación
      (`ds_public_audit_report_hold_files`) ni el historial de rectificaciones: no se publican sin el informe y tienen su propio
      régimen de conservación.
+   - *Ejecuciones (`scan_run_deleted`):* se borran con el rol dueño de las tablas; los disparadores de inmutabilidad no admiten otro.
+   - *Copia anterior a la 106:* las claves ajenas de `jobs.report_id` (086) y del registro y los eventos de custodia (095) no
+     tienen `ON DELETE` e impedirían el borrado, perdiendo la copia restaurada. La supresión deja el trabajo sin referencia (lo
+     que hace la 106) y retira las dos claves de custodia (lo que hace la 107): los eventos son inmutables y se conservan tal
+     cual. El migrador aplica después la 106 y la 107 sin cambios.
    - *Conservación de cada entrada:* hasta que caduque la última copia que pueda contener el dato = fecha de la entrada +
      `OPS_BACKUP_RETENTION_DAYS` (30) + el límite máximo documentado de la última copia verificada
      (`OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS`=90, `lib-ops.sh`: no hay variable que configurar en el servidor). `suppression-registry.sh prune`

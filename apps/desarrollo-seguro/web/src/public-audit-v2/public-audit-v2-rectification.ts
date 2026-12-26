@@ -8,10 +8,10 @@ export type PublicAuditV2Rectification = {
   siteChange: boolean;
 };
 
-/** Un elemento solo puede señalar un hallazgo presente en el informe (`findingCodes`). */
+/** Un elemento solo puede señalar un hallazgo presente en el informe (`findingCodes`; `null` en el resumen, sin hallazgos). */
 export function parsePublicAuditV2Rectifications(
   input: unknown,
-  findingCodes: ReadonlySet<string>,
+  findingCodes: ReadonlySet<string> | null,
 ): PublicAuditV2Rectification[] {
   if (!Array.isArray(input) || input.length === 0) invalid();
   return input.map((mark) => {
@@ -31,13 +31,13 @@ function parseDate(input: unknown): string {
   return input;
 }
 
-function parseElement(input: unknown, findingCodes: ReadonlySet<string>): PublicAuditV2Rectification["element"] {
+function parseElement(input: unknown, findingCodes: ReadonlySet<string> | null): PublicAuditV2Rectification["element"] {
   if (input === null) return null;
   if (hasExactKeys(input, ["kind"]) && input.kind === "score") return { kind: "score" };
   if (!hasExactKeys(input, ["kind", "findingCode"])) invalid();
   const { kind, findingCode } = input;
   if (kind !== "finding" && kind !== "finding_classification") invalid();
-  if (typeof findingCode !== "string" || !findingCodes.has(findingCode)) invalid();
+  if (typeof findingCode !== "string" || findingCodes !== null && !findingCodes.has(findingCode)) invalid();
   return { kind, findingCode };
 }
 

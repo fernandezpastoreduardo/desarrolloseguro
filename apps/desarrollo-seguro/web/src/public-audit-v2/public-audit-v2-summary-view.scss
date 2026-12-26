@@ -1,4 +1,7 @@
+@use "styles/rectification-mark" as mark;
 @use "styles/report-tokens" as tk;
+
+@include mark.rectification-mark;
 
 // Vista de resumen: reutiliza la tarjeta `.ds-audit-v2__content`; solo añade su disposición interna.
 .ds-summary {

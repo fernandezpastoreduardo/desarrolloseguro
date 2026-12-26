@@ -125,7 +125,7 @@ Tabla `public.ds_public_audit_report_rectifications`, de solo adición. Una fila
 - **Cinco años desde cada rectificación** (`annotated_at`): un trigger impide cambiar filas, vaciar la tabla y borrar una fila antes de su plazo, también al propietario. El informe original conserva su fecha de publicación.
 - La versión nueva, si se indica, debe ser otro informe V2 del mismo dominio publicado después.
 - `ds_annotate_public_audit_report_rectification_v1(previous_report_id, new_report_id, reviewed_at, reason, element_kind, finding_code, approver, previous_version_text, posterior_version_text, new_report_public_text)`: única vía de escritura, `SECURITY DEFINER`. Exige los diez argumentos (admiten `NULL` la versión nueva y su texto, el tipo de elemento y el código). Repetir la misma rectificación no la duplica; repetirla con otros textos es un error.
-- `ds_read_public_audit_report_rectifications_v1(report_id)`: fecha, elemento y `site_change`; respeta `opted_out_at`. Purgado el informe, ya no se publica nada: el historial queda como registro interno.
+- `ds_read_public_audit_report_rectifications_v1(report_id)`: fecha, elemento y `site_change`; respeta `opted_out_at`. Purgado el informe, las marcas se siguen leyendo mientras exista su resumen (migración 110), para que la vista de resumen no muestre una nota rectificada sin su marca; suprimidos ambos, no se publica nada.
 
 ### Versiones de cada texto público
 
@@ -160,6 +160,7 @@ Se archiva la copia **pública** completa. No se copian `run_json`, `capture_fac
 - Bandera `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, **apagada por defecto**; solo admite `true` o `false`.
 - Apagada: la API no consulta las marcas y la respuesta del informe es idéntica a la anterior.
 - Encendida: `GET public-audit-v2/reports/:reportId` añade `rectifications: [{ reviewedAt, element }]` solo en los informes marcados. Si las marcas no se pueden leer, la petición responde 503: nunca se sirve el informe callando una marca que puede existir.
+- `GET public-audit-v2/reports/:reportId/summary` (informe de más de 90 días) añade el mismo campo con la misma bandera y el mismo 503; la vista de resumen muestra el mismo aviso antes del resultado. El resumen no tiene hallazgos, así que ahí no se exige que el hallazgo señalado esté en él.
 - El navegador valida ese campo por separado (un hallazgo señalado debe estar en el informe), valida el informe con el contrato público sin él y muestra un aviso antes del veredicto: el rótulo una vez y un párrafo por marca.
 
 ### Criterios de aceptación
