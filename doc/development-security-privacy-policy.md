@@ -58,6 +58,9 @@ cookie desde la configuración del navegador hace que el diálogo vuelva a
 aparecer. El almacenamiento local ya no es el mecanismo vigente para esta
 preferencia.
 
+La tecla Escape cierra el diálogo sin aceptar nada: no se guarda ninguna cookie
+ni dato, y el aviso vuelve a aparecer al recargar o cambiar de página.
+
 Las páginas estáticas abren en modo claro sin crear una cookie ni seguir la
 preferencia del sistema operativo. Cuando la persona elige un tema, se escribe
 la cookie propia `ds-theme` con el valor `light` o `dark`, durante un año
