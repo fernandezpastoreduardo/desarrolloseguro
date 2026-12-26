@@ -23,6 +23,14 @@ export function KeyPointsBlock({ model }: { model: KeyPointsModel }) {
           {model.omitted > 0 && <p className="ds-key-points__more">{KEY_POINTS_COPY.moreSentence(model.omitted)}</p>}
         </>
       )}
+      {model.notes.length > 0 && (
+        <div className="ds-key-points__notes">
+          <h4>{KEY_POINTS_COPY.notesHeading}</h4>
+          <ul>
+            {model.notes.map((note) => <li key={note.id}><strong>{note.title}.</strong> {note.text}</li>)}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

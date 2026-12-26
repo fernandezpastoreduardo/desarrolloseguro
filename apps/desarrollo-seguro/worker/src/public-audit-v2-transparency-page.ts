@@ -5,6 +5,7 @@
  */
 import type { Page, Response } from "playwright";
 import { readPublicAuditV2FirstLayerToggles } from "./public-audit-v2-transparency-toggles.js";
+import { readPublicAuditV2TransparencyLinks } from "./public-audit-v2-transparency-links.js";
 import type { PublicAuditV2TransparencyPageFacts } from "./public-audit-v2-transparency-reading.js";
 
 const VENDOR_LIST_PATH = /vendor-?list[^/]*\.json$/iu;
@@ -47,58 +48,41 @@ function parseList(body: Buffer | null): { vendorListVersion: number } | null {
   }
 }
 
+/** Lecturas de la página que pueden fallar por separado. Cada fallo se registra: nunca se traga sin más. */
+export type PublicAuditV2TransparencyInput =
+  "privacy_links" | "reject_wording" | "tc_string" | "toggles" | "tcf_presence" | "partners_wording";
+export type PublicAuditV2TransparencyUnread = { input: PublicAuditV2TransparencyInput; failure: "timeout" | "error" };
+
 type PageReading = Pick<PublicAuditV2TransparencyPageFacts,
   "privacyLink" | "rejectWordingVisible" | "tcString" | "firstLayerToggles" | "tcfPresent" | "partnersMentioned"> & {
     /** Enlace del mismo sitio que se puede comprobar. No sale del ejecutor. */
     privacyUrl: string | null;
+    unread: PublicAuditV2TransparencyUnread[];
   };
 
 export async function readPublicAuditV2TransparencyPage(page: Page): Promise<PageReading> {
-  const [privacy, rejectWordingVisible, tcString, firstLayerToggles, tcfPresent, partnersMentioned] = await Promise.all([
-    withTimeout(readPrivacyLink(page).catch(() => null), null),
-    withTimeout(hasVisibleText(page, REJECT_WORDING).catch(() => null), null),
-    withTimeout(readTcString(page).catch(() => null), null),
-    withTimeout(readPublicAuditV2FirstLayerToggles(page).catch(() => null), null),
-    withTimeout(readTcfPresence(page).catch(() => null), null),
-    withTimeout(hasVisibleText(page, PARTNERS_WORDING).catch(() => null), null),
+  const unread: PublicAuditV2TransparencyUnread[] = [];
+  const attempt = <T>(input: PublicAuditV2TransparencyInput, work: Promise<T>): Promise<T | null> =>
+    withTimeout<T | null>(work.catch(() => { unread.push({ input, failure: "error" }); return null; }), null,
+      () => unread.push({ input, failure: "timeout" }));
+  const [links, rejectWordingVisible, tcString, firstLayerToggles, tcfPresent, partnersMentioned] = await Promise.all([
+    attempt("privacy_links", readPublicAuditV2TransparencyLinks(page)),
+    attempt("reject_wording", hasVisibleText(page, REJECT_WORDING)),
+    attempt("tc_string", readTcString(page)),
+    attempt("toggles", readPublicAuditV2FirstLayerToggles(page)),
+    attempt("tcf_presence", readTcfPresence(page)),
+    attempt("partners_wording", hasVisibleText(page, PARTNERS_WORDING)),
   ]);
   return {
-    privacyLink: privacy?.privacyLink ?? null,
-    privacyUrl: privacy?.privacyUrl ?? null,
+    privacyLink: links?.privacyLink ?? null,
+    privacyUrl: links?.privacyUrl ?? null,
     rejectWordingVisible,
     tcString,
     firstLayerToggles,
     tcfPresent,
     partnersMentioned,
+    unread,
   };
-}
-
-const LEGAL_DOCUMENT_LINK = /aviso legal|legal notice|informaci[óo]n legal|t[ée]rminos|condiciones (de uso|legales)|terms|mentions l[ée]gales|impressum|rgpd|gdpr/iu;
-
-async function readPrivacyLink(page: Page): Promise<Pick<PageReading, "privacyLink" | "privacyUrl">> {
-  const links = 'a[href*="priva" i], a:has-text("privacidad"), a:has-text("privacy"), a:has-text("protección de datos")';
-  let mentioned = false;
-  for (const frame of page.frames()) {
-    const found = frame.locator(links);
-    if (await found.count() > 0) {
-      const href = await found.first().evaluate((element) => (element as HTMLAnchorElement).href);
-      return { privacyLink: "link", privacyUrl: sameOriginDocument(href, page.url()) };
-    }
-    mentioned ||= await frame.getByText(/privacidad|privacy/iu).count() > 0;
-  }
-  // La política puede estar dentro de un texto legal que no abrimos: entonces no se afirma que falte.
-  for (const frame of page.frames()) {
-    mentioned ||= await frame.locator("a").filter({ hasText: LEGAL_DOCUMENT_LINK }).count() > 0;
-  }
-  return { privacyLink: mentioned ? "mention_without_link" : "absent", privacyUrl: null };
-}
-
-/** Solo un documento del mismo origen: se pide desde la propia página y no añade peticiones a terceros. */
-function sameOriginDocument(href: string, pageUrl: string): string | null {
-  if (!URL.canParse(href)) return null;
-  const [link, site] = [new URL(href), new URL(pageUrl)];
-  const samePage = link.pathname === site.pathname && link.search === site.search;
-  return link.origin === site.origin && !samePage && /^https?:$/u.test(link.protocol) ? link.href : null;
 }
 
 const PARTNERS_WORDING = /\d[\d.,]*\s+(socios|partners|proveedores|vendors|colaboradores)|(nuestros|our)\s+(socios|partners|proveedores|vendors|colaboradores)/iu;
@@ -131,9 +115,9 @@ function readTcString(page: Page): Promise<string | null> {
   }));
 }
 
-async function withTimeout<T>(work: Promise<T>, fallback: T): Promise<T> {
+async function withTimeout<T>(work: Promise<T>, fallback: T, onTimeout?: () => void): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<T>((resolve) => { timer = setTimeout(() => resolve(fallback), READ_TIMEOUT_MS); });
+  const expired = new Promise<T>((resolve) => { timer = setTimeout(() => { onTimeout?.(); resolve(fallback); }, READ_TIMEOUT_MS); });
   try {
     return await Promise.race([work, expired]);
   } finally {

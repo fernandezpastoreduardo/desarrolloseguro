@@ -91,6 +91,12 @@ Con `prefers-reduced-motion: reduce`:
   del navegador. El menú móvil y el aviso de primera visita siguen por encima.
 - `body` reserva `padding-bottom: 96px` para que el final del contenido nunca
   quede tapado por la hierba.
+- Excepción en el informe público V2 (`.ds-audit-v2-report-page` presente, y
+  mientras carga, con `.ds-audit-v2--loading`, para que no salte al llegar): la
+  capa no es fija. Va en el flujo (`position: relative`) como remate al final de
+  la página y `body` no reserva espacio, para que no tape el texto del informe al
+  desplazarse, a ningún ancho. Las demás vistas no cambian. La regla vive en la
+  hoja de la vista V2, no en la compartida con las páginas estáticas.
 
 ## Color y tokens
 
@@ -143,7 +149,8 @@ hay una capa de hierba por página.
 
 1. Las 15 páginas estáticas cargan `/desarrollo-seguro/meadow.js` con `defer` y
    muestran una sola capa `.meadow`.
-2. `/app/` y `/app/v2/` muestran una sola capa `.meadow`.
+2. `/app/` y `/app/v2/` muestran una sola capa `.meadow`. En el informe público
+   V2 la capa queda al final del documento y no se superpone al contenido.
 3. La generación de hierba es determinista: la misma semilla produce el mismo
    resultado y las semillas 7 y 31 producen capas distintas.
 4. El erizo gira en los bordes, hace pausas dentro de los intervalos indicados y

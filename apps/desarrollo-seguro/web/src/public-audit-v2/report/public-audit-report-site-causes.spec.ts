@@ -15,3 +15,14 @@ describe("causas claras de la respuesta del sitio", () => {
     expect(getLimitationLabel(code as never)).toMatch(/\.$/u);
   });
 });
+
+describe("causas del sitio: literales del dictamen 52", () => {
+  it.each([
+    ["site_access_denied", "La respuesta observada denegó el acceso a la portada (401 o 403)."],
+    ["site_certificate_expired", "El certificado presentado durante la observación estaba caducado."],
+    ["site_homepage_not_html", "La respuesta observada no era una página web HTML; por ejemplo, era un PDF descargable."],
+    ["site_response_timeout", "La portada no respondió dentro del tiempo previsto para esta observación."],
+  ] as const)("%s", (code, literal) => {
+    expect(getLimitationLabel(code)).toBe(literal);
+  });
+});

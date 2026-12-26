@@ -8,7 +8,7 @@ const CASES: ReadonlyArray<readonly [string, string]> = [
   ["a b.com", "La dirección no puede llevar espacios."],
   ["http://", "Escribe un dominio."],
   ["user@cubbe.es", "No escribas correos ni usuarios"],
-  ["192.168.1.1", "Una dirección IP no vale"],
+  ["192.168.1.1", "Introduce el nombre de la web, no una dirección IP."],
 ];
 
 for (const [typed, message] of CASES) {

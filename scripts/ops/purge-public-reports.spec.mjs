@@ -74,5 +74,5 @@ test('la copia previa caduca a los 30 días y la purga de copias no la confunde 
     'db-20000102T000000Z.dump.enc', 'db-20000102T000000Z.manifest',
     `pre-purge-${now}.dump.enc`, `pre-purge-${now}.manifest`,
   ]);
-  assert.match(r.stdout, /kept_latest_verified=20000102T000000Z expired_prepurge=1$/mu);
+  assert.match(r.stdout, /kept_latest_verified=20000102T000000Z window_removed=0 expired_prepurge=1$/mu);
 });

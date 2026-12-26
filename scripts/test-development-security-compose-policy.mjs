@@ -38,6 +38,7 @@ const [compose, nginx, postgresHba, dockerfile, caddyFragment, workflow, auditLa
   readFile(".github/workflows/ci.yml", "utf8"),
   readFile("scripts/run-development-security-public-audit-lab-01.sh", "utf8"),
 ]);
+const auditLab4 = await readFile("scripts/run-development-security-public-audit-lab-04.sh", "utf8");
 const sandboxVerifier = await readFile(
   "scripts/verify-executor-sandbox.sh",
   "utf8",
@@ -55,6 +56,38 @@ function serviceBlock(serviceName) {
 }
 
 const database = serviceBlock("development-security-database");
+
+// Registros en journald (agentic-guidelines/desarrollo-seguro/ops-compose-log-limits.md): su límite de edad es el del
+// journal del host. La BD queda fuera del compose base: la pasa la ventana manual, porque cambiar su bloque la haría
+// recreable fuera de ella. La variable solo existe para laboratorios sin journald; el despliegue la fija.
+const DATABASE_SERVICE = "development-security-database";
+const serviceNames = [
+  ...compose.slice(compose.search(/^services:$/mu),compose.indexOf("\nnetworks:\n"))
+    .matchAll(/^  ([a-z][a-z0-9-]*):$/gmu),
+].map((match) => match[1]);
+assert.ok(serviceNames.length >= 10, "Compose services must be discovered for the log limit policy");
+assert.match(
+  compose,
+  /^x-ds-logging: &ds-logging\n  driver: \$\{DEVELOPMENT_SECURITY_LOG_DRIVER:-journald\}\n\n/mu,
+  "Compose must define the shared journald driver once, without json-file options",
+);
+assert.doesNotMatch(compose, /max-size|max-file|driver: json-file/u);
+const databaseOverride = await readFile("docker/log-rotation/compose.db-logging.yaml", "utf8");
+assert.match(databaseOverride, /^    logging:\n      driver: journald$/mu, "the window moves the database to journald");
+assert.doesNotMatch(databaseOverride, /max-size|max-file|json-file|\$\{/u);
+const deployScript = await readFile("scripts/deploy-development-security-analysis.sh", "utf8");
+assert.match(deployScript, /^export DEVELOPMENT_SECURITY_LOG_DRIVER=journald$/mu, "production never inherits another driver");
+assert.match(auditLab4, /^export DEVELOPMENT_SECURITY_LOG_DRIVER=json-file$/mu, "the local lab must not need journald");
+const predeployStack = await readFile("scripts/predeploy-stack/run.sh", "utf8");
+assert.match(
+  predeployStack,
+  /^clean_env\(\) \{\n  env -i [^\n]*\\\n(?:    [^\n]*\\\n)*?    DEVELOPMENT_SECURITY_LOG_DRIVER=json-file \\$/mu,
+  "the local predeploy stack must not need journald",
+);
+for (const name of serviceNames.filter((service) => service !== DATABASE_SERVICE)) {
+  assert.match(serviceBlock(name), /^    logging: \*ds-logging$/mu, `${name} must log to journald`);
+}
+assert.doesNotMatch(database, /^    logging:/mu, "the database driver changes only in its manual window");
 const migration = serviceBlock("development-security-migrate");
 const api = serviceBlock("development-security-api");
 const web = serviceBlock("development-security-web");
@@ -334,6 +367,8 @@ assert.match(
   /location = \/desarrollo-seguro\/badge-widget\.js \{\s+add_header Cross-Origin-Resource-Policy "cross-origin" always;\s+add_header Cache-Control "no-cache" always;\s+try_files \$uri =404;\s+\}/u,
   "only the public badge widget opts into cross-origin embedding under COEP and is revalidated, never stored",
 );
+assert.match(nginx, /location = \/favicon\.ico \{\s+add_header Cache-Control "no-cache" always;\s+try_files \/desarrollo-seguro\/assets\/favicon\.ico =404;/u,
+  "the root favicon request is answered with the logo-derived icon");
 assert.doesNotMatch(nginx, /location = \/desarrollo-seguro\/badge-api\.mjs/u,
   "the verification helper is bundled into the single SRI-pinned entry script");
 assert.match(nginx, /location ~\* "\^\/desarrollo-seguro\/\.\+\\\.html\$" \{\s+add_header Cache-Control "no-store" always;/u,
@@ -381,6 +416,21 @@ if (!composeCli.error) {
       0,
       `docker compose config rejected the standalone stack: ${result.stderr}`,
     );
+    const resolved = spawnSync(
+      "docker",
+      ["compose", "--file", COMPOSE_PATH, "--profile", "internal-audit", "config", "--format", "json"],
+      { encoding: "utf8", env: { ...process.env, DEVELOPMENT_SECURITY_LOG_DRIVER: "", DEVELOPMENT_SECURITY_SECRETS_DIR: secretDirectory } },
+    );
+    assert.equal(resolved.status, 0, `docker compose config --format json failed: ${resolved.stderr}`);
+    const services = Object.entries(JSON.parse(resolved.stdout).services);
+    assert.equal(services.length, serviceNames.length, "the resolved stack must contain every declared service");
+    for (const [name, service] of services) {
+      assert.deepEqual(
+        service.logging,
+        name === DATABASE_SERVICE ? undefined : { driver: "journald" },
+        `${name} resolved log driver`,
+      );
+    }
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });
   }

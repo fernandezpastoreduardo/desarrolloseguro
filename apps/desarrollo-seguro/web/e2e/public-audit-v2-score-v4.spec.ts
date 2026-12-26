@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { NO_SCORE_COVERAGE_TEXT, PROVISIONAL_NOTE_TEXT } from "@desarrolloseguro/core/public-audit-rubric-v4-copy";
 import { reportWithScoreV4 } from "../src/public-audit-v2/report/blocks/verdict-score-v4-fixtures.js";
-import { SCORE_V3_COPY, scoreCoverageSentence } from "../src/public-audit-v2/copy/score-v3-copy.js";
+import { SCORE_V3_COPY, scoringCoverageSentence } from "../src/public-audit-v2/copy/score-v3-copy.js";
 import { E2E_HOST } from "./support/e2e-origin.js";
 
 // DIC40D: veredicto con el bloque scoreV4 (nota parcial, bandera apagada por defecto). La API se simula con page.route;
@@ -23,7 +23,7 @@ const CASES = [
     id: "cifra-completa",
     report: () => reportWithScoreV4({ score: 78 }),
     expectations: async (page: Page) => {
-      await expect(page.locator(".ds-verdict__score-chips")).toContainText(scoreCoverageSentence(4, 4));
+      await expect(page.locator(".ds-verdict__score-chips")).toContainText(scoringCoverageSentence(4, 4));
       await expect(page.locator(".ds-verdict__score-chips")).not.toContainText(SCORE_V3_COPY.provisionalLabel);
       await expect(page.getByText(PROVISIONAL_NOTE_TEXT)).toHaveCount(0);
       await expect(page.getByText(NO_SCORE_COVERAGE_TEXT)).toHaveCount(0);
@@ -36,7 +36,7 @@ const CASES = [
     }, "incomplete"),
     expectations: async (page: Page) => {
       await expect(page.locator(".ds-verdict__score-chips")).toContainText(SCORE_V3_COPY.provisionalLabel);
-      await expect(page.locator(".ds-verdict__score-chips")).toContainText(scoreCoverageSentence(3, 4));
+      await expect(page.locator(".ds-verdict__score-chips")).toContainText(scoringCoverageSentence(3, 4));
       await expect(page.getByText(PROVISIONAL_NOTE_TEXT)).toBeVisible();
       // P5: con bloque V4 la cifra se muestra también con observación incompleta.
       await expect(page.getByText(NO_SCORE_COVERAGE_TEXT)).toHaveCount(0);
@@ -50,7 +50,7 @@ const CASES = [
       dimensions: { privacy: { status: "scored", score: 80 }, legal: { status: "not_applicable" }, performance: { status: "scored", score: 60 }, security: { status: "scored", score: 80 } },
     }),
     expectations: async (page: Page) => {
-      await expect(page.locator(".ds-verdict__score-chips")).toContainText(scoreCoverageSentence(3, 3));
+      await expect(page.locator(".ds-verdict__score-chips")).toContainText(scoringCoverageSentence(3, 3));
       await expect(page.locator(".ds-verdict__score-chips")).not.toContainText(SCORE_V3_COPY.provisionalLabel);
       await expect(page.getByText(PROVISIONAL_NOTE_TEXT)).toHaveCount(0);
     },

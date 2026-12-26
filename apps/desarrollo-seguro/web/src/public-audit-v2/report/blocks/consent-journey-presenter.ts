@@ -7,6 +7,7 @@ import {
   AUDIT_PHASES,
   getCauseLabel,
   getLimitationLabel,
+  getReportLimitationLabel,
   getObservationStatusLabel,
   getOutcomeLabel,
   getPhaseLabel,
@@ -81,7 +82,7 @@ const REJECT_SEARCH_LIMITATIONS = [
 function rejectSearchNote(report: Report): string | undefined {
   const limitations: readonly string[] = report.limitations;
   const code = REJECT_SEARCH_LIMITATIONS.find((candidate) => limitations.includes(candidate));
-  return code === undefined ? undefined : getLimitationLabel(code);
+  return code === undefined ? undefined : getReportLimitationLabel(report, code);
 }
 
 /** Modelo del recorrido: las cuatro fases con estado llano y sus observaciones (solo lo que trae el informe). */

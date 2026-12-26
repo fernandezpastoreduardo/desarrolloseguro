@@ -145,6 +145,28 @@ describe("classifyTrackerCookie", () => {
     });
   });
 
+  it("recognizes every third-party cookie that Microsoft documents for Clarity, only on its domain", () => {
+    for (const name of ["MUID", "ANONCHK", "MR", "SM"]) {
+      expect(classifyTrackerCookie(name, ".c.clarity.ms")).toMatchObject({
+        recognized: true,
+        providerId: "microsoft-clarity",
+        category: "heatmap",
+        basis: "provider_domain",
+      });
+      expect(classifyTrackerCookie(name, ".bing.com")).toMatchObject({ recognized: false });
+      expect(classifyTrackerCookie(name, "example.com", "example.com")).toMatchObject({ recognized: false });
+    }
+  });
+
+  it("recognizes the Clarity tab key (_cltk, sessionStorage) on the audited site", () => {
+    expect(classifyTrackerCookie("_cltk", "shop.example.com", "shop.example.com")).toMatchObject({
+      recognized: true,
+      providerId: "microsoft-clarity",
+      basis: "first_party_site",
+    });
+    expect(classifyTrackerCookie("_cltk", "other.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
   it("does not recognize Matomo cookie names on the site domain, since self-hosted Matomo uses the same names", () => {
     expect(classifyTrackerCookie("_pk_id.1.abcd", ".example.com", "shop.example.com")).toMatchObject({ recognized: false });
     expect(classifyTrackerCookie("_pk_id.1.abcd", "matomo.cloud")).toMatchObject({ recognized: true, providerId: "matomo-cloud" });

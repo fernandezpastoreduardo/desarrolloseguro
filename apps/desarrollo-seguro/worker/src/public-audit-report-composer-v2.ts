@@ -1,3 +1,9 @@
+import type { PublishedConsentClickV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
+import { publicAuditSingleScoreSubstituteInputsV1 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
+import {
+  publicAuditConsentChoiceRejectionReproducedV2,
+  type PublicAuditPublishedConsentChoiceV2,
+} from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import {
   accreditsVisualAbsenceV1,
   type PublicAuditVisualAbsenceEvidenceV1,
@@ -37,7 +43,7 @@ const INPUT_KEYS = [
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
-  "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
+  "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "consentChoice", "consentClicks", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
   "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore",
   "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement",
 ];
@@ -64,6 +70,8 @@ export type PublicAuditReportComposerV2Input = {
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
   consentStage?: PublicAuditPublishedConsentStageV2;
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  consentChoice?: PublicAuditPublishedConsentChoiceV2;
+  consentClicks?: PublishedConsentClickV2[];
   /** Evidencia visual de las dos cargas (spec `public-audit-v2-visual-evidence.md`). */
   visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
@@ -122,6 +130,8 @@ export function composePublicAuditReportV2(
       ...(input.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: input.accessibilityMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+      ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
+      ...(input.consentClicks === undefined ? {} : { consentClicks: input.consentClicks }),
       ...(securityDimension === undefined ? {} : { securityDimension }),
       ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
       ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
@@ -153,6 +163,7 @@ function scoreSignalsFor(
 ): PublicAuditReportScoreSignalsV2 {
   const nonExemptCookiesBeforeChoice = input.nonExemptCookiesBeforeChoice ?? null;
   const security = input.securityDimension === true ? securityOf(composition) : undefined;
+  const substitute = publicAuditSingleScoreSubstituteInputsV1(input.consentChoice, input.consentNotice);
   return {
     measured: measurePrivacyLegalControlsV3({ evidence, facts: composition.captureFacts, nonExemptCookiesBeforeChoice }),
     afterRejectObserved: input.afterRejectObserved === true,
@@ -161,8 +172,14 @@ function scoreSignalsFor(
     // Imagen de cada carga, sin capas equivalentes y sin controles localizados (dictamen 44 §3).
     noticeVisualEvidencePerLoad: input.consentStage?.motive !== "consent_control_located" &&
       accreditsVisualAbsenceV1(input.visualAbsenceEvidence),
-    // El rechazo se aplica y lee una sola vez (dictamen 44).
-    concordantRejections: input.afterRejectObserved === true ? 1 : 0,
+    concordantRejections: publicAuditConsentChoiceRejectionReproducedV2(input.consentChoice) ? 2
+      : input.afterRejectObserved === true ? 1 : 0,
+    // Entradas de L4: las dos cargas del sustituto y qué excluye (REJ2). Nadie abre «Configurar» todavía.
+    substituteLoads: substitute.substituteLoads,
+    substituteCountedInL2: substitute.substituteCountedInL2,
+    rejectBehindConfigure: false,
+    substituteExclusionExplained: substitute.substituteExclusionExplained,
+    substituteExclusionScope: substitute.substituteExclusionScope,
     nonExemptCookiesBeforeChoice,
     ...(security === undefined ? {} : { security }),
     tlsCapEligibleFindingIds: (input.findings ?? [])

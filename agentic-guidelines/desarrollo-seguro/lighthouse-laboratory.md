@@ -123,10 +123,25 @@ El informe V2 (`v2-report`) se mide con la cadena HTML, guion de arranque, paque
 
 ## Bloques del informe diferidos (LHREP, 2026-12-25)
 
-- El paquete del informe contiene el validador del contrato y el veredicto. Los bloques que van debajo (`report-block-registry`) forman otro paquete, que se pide después del primer pintado (dos fotogramas) y se revela de uno en uno, en tareas separadas. No se precarga desde el guion de arranque.
+- El paquete del informe contiene el validador del contrato y el veredicto. Los bloques que van debajo (`report-block-registry`) forman otro paquete, que se pide después del primer pintado (dos fotogramas y un margen de 100 ms; sin margen en una pestaña oculta) y se revela de uno en uno, en tareas separadas. No se precarga desde el guion de arranque.
 - El contenido y el orden finales son los mismos que pintando todo de una vez (`public-audit-report-deferred.spec.tsx`). Mientras faltan bloques, el contenedor lleva `aria-busy` y reserva una pantalla, así que el pie no se desplaza.
 - Si el paquete de los bloques no carga, el informe lo dice y ofrece volver a cargarlo.
 - Efecto medido (imagen de CI `v1.65.0-noble`, Chromium 1254, `--network none`): baja el TBT móvil de `v2-report`; no cambia de forma apreciable el LCP, que depende de cuándo se piden los datos.
+- El margen (LHM, 2026-12-25): sin él, la petición del paquete de los bloques a veces terminaba antes del LCP observado y la simulación de Lighthouse la sumaba a la cadena del LCP (móvil: unos 2,71 s o 2,86 s en lugar de 2,56 s).
+
+## Margen del informe en móvil (LH2, 2026-12-26)
+
+CI dio 95 en `v2-report` móvil y paró un despliegue. Reproducido en la imagen de CI: 96 de mediana y 95 de mínimo. Se corrigieron dos causas, sin tocar umbrales, textos ni datos:
+
+- **CLS 0,078.** La hierba era fija mientras el informe cargaba y pasaba al flujo al pintarlo. Ahora va en el flujo desde la carga (`meadow-hedgehog.md`); lo cubre `e2e/public-audit-v2-report-mobile.spec.ts`.
+- **LCP.** `theme.js` y el guion de arranque eran dos peticiones que bloqueaban el primer pintado. `build-public-site-assets.mjs` los incrusta en el `index.html` de `/app/` y añade a `script-src` el resumen de cada uno (sin `'unsafe-inline'`). Las páginas estáticas siguen usando `theme.js` como fichero. Lo cubre `build-public-site-assets.spec.mjs`.
+
+| `v2-report` (10 ejecuciones, `--network none`) | Rendimiento | LCP | FCP | CLS |
+|---|---|---|---|---|
+| Móvil, antes | mediana 96, mínimo 95 | 2,57 s | 1,22 s | 0,078 |
+| Móvil, después | 98 en las 10 | 2,34 s | 0,91 s | 0 |
+| Escritorio, antes | 99 | 0,59 s | 0,33 s | 0,068 |
+| Escritorio, después | 100 | 0,53 s | 0,24 s | 0 |
 
 ## Interruptor de las páginas estáticas (D10)
 

@@ -14,7 +14,7 @@ const VERSION = "public-audit-security-dimension-v1";
 const CASES = [
   {
     id: "medida", dimension: { policyVersion: VERSION, evaluation: "scored", score: 95, measured: 3, applicable: 6 },
-    texts: ["Medida", "Provisional", "3 de 6 comprobaciones resueltas.", "No cuenta en la nota global todavía"],
+    texts: ["Provisional", "3 de 6 comprobaciones resueltas.", "No cuenta en la nota global todavía"],
   },
   {
     id: "no-evaluada", dimension: { policyVersion: VERSION, evaluation: "scored", score: null, measured: 2, applicable: 6 },
@@ -86,7 +86,7 @@ for (const { name, width, height } of VIEWPORTS) {
     await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
     await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
     const card = page.locator('.ds-dimension-summary__item[data-dimension="security"]');
-    await expect(card.getByText("Medida", { exact: true })).toBeVisible();
+    await expect(card.getByRole("img", { name: "Seguridad: 95 de 100" })).toBeVisible();
     await expect(card.getByText("No cuenta en la nota global todavía", { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
     const shotsDir = process.env.DS_E2E_SHOTS_DIR;
