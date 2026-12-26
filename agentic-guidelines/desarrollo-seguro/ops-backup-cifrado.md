@@ -25,7 +25,7 @@ servidor por su cuenta.
 | `ds-backup-run.sh` | Localiza el contenedor por etiquetas de Compose, ejecuta verificación y purga, quita `ALERT` si la copia es verificada |
 | `db-backup-verify.sh` | Comprobación de espacio, volcado cifrado al vuelo, restauración en contenedor efímero sin red, comparación de esquema y recuentos, manifiesto |
 | `db-backup-restore.sh` | Restaura una copia en una base **nueva**, sin claro en disco, y compara con el manifiesto |
-| `db-backup-purge.sh` | Conserva todas las copias de los últimos 30 días; la última verificada puede superarlos hasta 90 si no hay otra más reciente, con la excepción registrada; caduca también las `pre-purge-*` |
+| `db-backup-purge.sh` | Conserva todas las copias de los últimos 30 días; la última verificada puede superarlos hasta 90 si no hay otra más reciente, con la excepción registrada; caduca también las `pre-purge-*` un día antes del plazo (`public-audit-v2-purge-pre-v4.md`) |
 | `db-backup-status.sh` | Código de salida 0 si la última verificada tiene ≤ 36 h |
 | `ds-backup-alert.sh` / `ds-backup-alert.service` | Registro `user.crit` en el journal y fichero `ALERT` en el directorio de copias |
 | `install-backup.sh` | Instalación idempotente: `--check` dice qué haría sin cambiar nada; `--apply` lo hace; la clave se crea una vez y no se imprime |
@@ -72,7 +72,7 @@ servidor por su cuenta.
      (`<uuid run>:<uuid evidencia>`), `scan_run_deleted` (uuid), `public_report_deleted` (uuid), `domain_opted_out` (hostname),
      `badge_revoked` (sha256 del token del sello), `domain_badges_revoked` (hostname).
      Nada de texto libre ni del dato original: solo el identificador interno, el tipo y la fecha. Quien suprima algo a
-     petición o retire una evidencia **añade la entrada en el mismo acto** (procedimiento manual hoy; automatizarlo con
+     petición o retire una evidencia **añade la entrada en el mismo acto** (procedimiento manual hoy, salvo el borrado de informes anteriores a V4, que lo anota solo; automatizarlo con
      migración queda pendiente y su número lo decide quien coordina las migraciones).
    - *Informe publicado suprimido (`public_report_deleted`):* borra el informe (`ds_public_audit_reports`) **y su resumen**
      (`ds_public_audit_report_summaries`, migración 107, sin clave ajena): con solo lo primero el enlace volvería a publicar el

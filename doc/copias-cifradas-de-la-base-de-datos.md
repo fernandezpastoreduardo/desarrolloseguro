@@ -226,29 +226,49 @@ mano antes de restaurar (una línea por cada dominio, también el alias `www.`):
 | `reason=schema_mismatch` (en la copia diaria) | El esquema restaurado no coincide con el original | Mira `db-….schema-diff` (solo DDL) y avisa a quien mantiene el código |
 | `reason=low_disk_space` (en la copia diaria) | El disco no tiene hueco para la copia (necesita el doble del tamaño de la BD y 1 GiB) | Libera espacio; la copia diaria siguiente lo reintenta |
 
-## Borrar los informes V2 anteriores al lote 11
+## Borrar los informes anteriores a la Metodología V4
 
-Solo después de desplegar el lote 11. Borra los informes públicos V2 con la rúbrica anterior a la nota única (`v2` o
-`v3`) y sus trabajos; no toca informes V1, el área privada, los sellos ni los informes con registro de custodia de
-evidencia. El detalle está en `agentic-guidelines/desarrollo-seguro/public-audit-v2-purge-pre-lote11.md`.
+Borra los informes públicos calculados con reglas anteriores: los V1 y los V2 con rúbrica `v2`, `v3` o `v4`, con sus
+trabajos. Conserva los de V4 (`rubric-v5`), los que tienen custodia de evidencia y los rectificados. **No toca los
+resúmenes** de informes de más de 90 días (cuenta cuántos hay). Detalle y límites:
+`agentic-guidelines/desarrollo-seguro/public-audit-v2-purge-pre-v4.md`.
 
-1. **Cuenta** (no cambia nada). Anota el valor de `deletable=`:
+Antes de empezar: INT5C y V4 desplegados, `DS_OPS_SUPPRESSION_REGISTRY` en `ds-backup.env` y
+`install-backup.sh --apply` ejecutado desde la release nueva (pasos de «Sellos revocados» de este documento).
+
+1. **Cuenta** (no cambia nada). Anota el valor de `deletable=` y revisa las demás cifras:
 
    ```
    sudo bash -c 'set -a; . /etc/ds-backup/ds-backup.env; set +a
-     /opt/desarrollo-seguro/ops/scripts/ops/purge-public-reports-pre-lote11.sh'
+     /opt/desarrollo-seguro/ops/scripts/ops/purge-public-reports-pre-v4.sh'
    ```
 
 2. **Borra**, con ese número en lugar de `N`:
 
    ```
    sudo bash -c 'set -a; . /etc/ds-backup/ds-backup.env; set +a
-     /opt/desarrollo-seguro/ops/scripts/ops/purge-public-reports-pre-lote11.sh --delete N'
+     /opt/desarrollo-seguro/ops/scripts/ops/purge-public-reports-pre-v4.sh --delete N'
    ```
 
-   Antes de borrar hace una copia cifrada y verificada y la guarda como `pre-purge-….dump.enc` en el directorio de copias.
-   Se restaura en una base nueva como cualquier otra (apartado «Recuperación»). La copia diaria la borra a los 30 días.
-   Si el recuento ha cambiado o la copia falla, no borra nada.
+   Antes de borrar hace una copia cifrada y verificada (`pre-purge-….dump.enc`) y la lista de lo borrado
+   (`pre-purge-….ids`); la copia diaria las retira antes de 30 días. Cada borrado queda en el registro de supresiones,
+   así que restaurar una copia no devuelve esos informes. Si el recuento ha cambiado o la copia falla, no borra nada.
+
+3. Si termina con `reason=registry_failed` (o se corta después de borrar), anota la lista con
+   `purge-public-reports-pre-v4.sh --register /var/backups/ds-db/pre-purge-….ids`.
+
+**Deshacer**, mientras exista la copia previa: restaura en una base nueva con un registro sin esas entradas.
+
+```
+sudo bash -c 'set -a; . /etc/ds-backup/ds-backup.env; set +a; umask 077
+  grep -vFf /var/backups/ds-db/pre-purge-MARCA.ids "$DS_OPS_SUPPRESSION_REGISTRY" > /root/registro-deshacer.tsv
+  export DS_OPS_SUPPRESSION_REGISTRY=/root/registro-deshacer.tsv
+  export DS_OPS_DB_CID=$(docker ps -q --filter label=com.docker.compose.project=$DS_OPS_COMPOSE_PROJECT \
+    --filter label=com.docker.compose.service=development-security-database)
+  /opt/desarrollo-seguro/ops/scripts/ops/db-backup-restore.sh /var/backups/ds-db/pre-purge-MARCA.dump.enc base_recuperada'
+```
+
+Si pones en servicio esa base, quita también esas entradas del registro real.
 
 ## Ensayo local
 
