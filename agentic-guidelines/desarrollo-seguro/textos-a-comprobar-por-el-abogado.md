@@ -482,3 +482,16 @@ En «Lo más importante» (`web/src/public-audit-v2/copy/key-points-copy.ts`):
 Por confirmar: el análisis abre además el documento enlazado de la política de privacidad y, si está activada, una única página de política de cookies para leerla. Pregunta: ¿la frase debe mencionarlo? También sale en informes sin nota porque no se pudo observar la portada: ¿conviene otra frase ahí?
 
 - **Enlace «privado» o «público» (resuelto de forma provisional, 2026-12-26).** El usuario ha decidido que el enlace de un informe es público. Las condiciones de uso dicen «un enlace no indexado» (literal del dictamen 53 §11) y añaden, sin aprobación del abogado: «El informe es público: cualquier persona que tenga el enlace puede consultarlo y aparece en el historial de informes de su dominio.» El historial muestra los doce informes más recientes del dominio y ninguno de un dominio excluido. Preguntas: ¿se aprueba la frase?; ¿debe mencionar esos límites?; ¿debe la política de privacidad mencionar también el historial? La versión publicada de las condiciones pasa del 25 al 26 de diciembre de 2026 por decisión del usuario.
+
+## Informes reales (INFORME6, 2026-12-26)
+
+Provisionales, sin comprobar.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| INF6-1 | Tope 50 cuando tras rechazar solo consta presencia (adapta el dictamen 44, 2) | La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado: después de seleccionar «Rechazar», se observaron tecnologías de seguimiento que seguían presentes en el navegador. El límite se refiere al resultado de esta evaluación y no constituye una resolución sancionadora. |
+| INF6-2 | Dos hechos cuando tras rechazar solo consta presencia (adapta el dictamen 44, 1) | Se han observado dos hechos diferenciados: determinadas tecnologías se instalaron o transmitieron antes de la elección y seguían presentes en el navegador después de seleccionar «Rechazar». La metodología evalúa ambos hechos por separado. |
+| INF6-3 | Fuentes, «Revisión» y «Licencia» (`web/src/public-audit-v2/copy/sources-copy.ts`) | DOUE L 119, 4 de mayo de 2016 · Texto consolidado; consolidación de carácter informativo · Texto consolidado; última actualización publicada el 23 de enero de 2025; consolidación de carácter informativo · Guía actualizada en mayo de 2024 · El editor no la indica |
+
+- INF6-4: en los literales de los dictámenes 39, 44 y 52 que dicen «Rechazar», el informe escribe entre las comillas el
+  texto del botón que se pulsó (por ejemplo «Rechazar no esenciales»). ¿Se aprueba esa sustitución?

@@ -8,7 +8,7 @@ import {
   buildPublicAuditProvisionalHttpNoteTextV1,
   evaluatePublicAuditProvisionalHttpNoteForReportV1,
 } from "@desarrolloseguro/core/public-audit-provisional-http-note-v1";
-import { SCORE_V3_COPY, isScoreCapValue, type ScoreCapValue } from "../../copy/score-v3-copy.js";
+import { SCORE_V3_COPY, isScoreCapValue, scoreCapSentence, type ScoreCapValue } from "../../copy/score-v3-copy.js";
 import { FINDING_SEVERITY_LABEL, formatAuditDate, getCauseLabel, getStageLabel } from "../public-audit-report-copy.js";
 import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { technicalFindingCardId } from "./technical-finding-card-id.js";
@@ -17,6 +17,7 @@ import type { PublicAuditReport } from "../report-block.js";
 import { resolveAccessibilityCardState, type AccessibilityCardState, type PublishedDimensions } from "./dimension-summary-model.js";
 import { selectKeyPoints, type KeyPointsModel } from "./key-points-presenter.js";
 import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
+import { quoteRejectButton, rejectionShowsPresenceOnly } from "./after-reject-wording.js";
 import { resolveSecurityCardState, selectSingleScore, type SecurityCardState } from "./security-dimension-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 import { hasInconclusiveBeforeChoice, withoutInconclusiveBeforeChoice } from "./inconclusive-before-choice.js";
@@ -57,6 +58,8 @@ export type VerdictModel = {
   readonly caps: readonly VerdictCap[];
   /** Tope de nota (39 o 50) que se explica con el literal D3; `null` si no hay tope. */
   readonly capValue: ScoreCapValue | null;
+  /** Frase del tope con el botón registrado y solo lo acreditado; `null` si no hay tope. */
+  readonly capSentence: string | null;
   /** D1: «N de M comprobaciones resueltas.»; solo con `scoreV3` y nota numérica. */
   readonly coverage: { readonly resolved: number; readonly total: number } | null;
   /** Tarjeta que origina el tope, solo si el informe la pinta; `null` si no hay control que mostrar. */
@@ -143,6 +146,14 @@ function selectScore(report: PublicAuditReport): VerdictScore {
 function assertCapValue(value: number): ScoreCapValue {
   if (!isScoreCapValue(value)) throw new Error(`Tope de nota no previsto por la metodología: ${value}.`);
   return value;
+}
+
+function selectCapSentence(report: PublicAuditReport, capValue: ScoreCapValue | null): string | null {
+  if (capValue === null) return null;
+  const sentence = capValue === 50 && rejectionShowsPresenceOnly(report)
+    ? SCORE_V3_COPY.capSentence50Presence
+    : scoreCapSentence(capValue);
+  return quoteRejectButton(sentence, report);
 }
 
 /** Bloque V4 publicado (DIC40D), o `undefined` si el informe no lo trae. */
@@ -297,6 +308,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     },
     caps: inconclusive ? [] : selectCaps(report),
     capValue,
+    capSentence: selectCapSentence(report, capValue),
     coverage: selectCoverage(report, score),
     capFindingTarget: selectCapFindingTarget(report, capValue),
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),

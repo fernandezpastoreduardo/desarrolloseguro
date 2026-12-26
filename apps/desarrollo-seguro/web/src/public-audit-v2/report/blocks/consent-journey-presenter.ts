@@ -2,6 +2,7 @@ import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { CONSENT_JOURNEY_COPY } from "../../copy/consent-journey-copy.js";
 import { REPORT_STATE_COPY, type ReportStateId } from "../../copy/report-state-copy.js";
+import { quoteRejectButton } from "./after-reject-wording.js";
 import { resolveReportState } from "../../ui/resolve-report-state.js";
 import {
   AUDIT_PHASES,
@@ -104,7 +105,9 @@ export function buildConsentJourneyModel(report: Report): readonly ConsentJourne
       : controlObservations;
     const notExecuted = resolved.kind === "not-observed" && notExecutedByDesign(report, phase);
     const notLocated = phase === "rejected" ? rejectSearchNote(report) : undefined;
-    const caption = notLocated === undefined ? CONSENT_JOURNEY_COPY.phaseCaptions[phase] : CONSENT_JOURNEY_COPY.rejectSearchedCaption;
+    const caption = notLocated === undefined
+      ? quoteRejectButton(CONSENT_JOURNEY_COPY.phaseCaptions[phase], report)
+      : CONSENT_JOURNEY_COPY.rejectSearchedCaption;
     const note = notExecuted
       ? getLimitationLabel(NOT_EXECUTED_LIMITATION)
       : notLocated ?? phaseNote(resolved.kind, observations.length);
