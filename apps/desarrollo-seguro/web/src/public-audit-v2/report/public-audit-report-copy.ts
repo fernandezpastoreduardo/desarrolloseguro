@@ -1,6 +1,12 @@
+import { rejectRequiresPayment } from "./blocks/notice-state.js";
+import type { PublicAuditReport } from "./report-block.js";
 import { PERFORMANCE_PARTIAL_COPY } from "../copy/performance-copy.js";
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import { NO_NOTICE_CONDUCT_CODE, NO_NOTICE_CONDUCT_LABEL } from "../copy/no-notice-copy.js";
+
+/** Provisional (RP-1): no califica el pago. */
+const REJECT_REQUIRES_PAYMENT_LABEL =
+  "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.";
 
 export const AUDIT_PHASES = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
 
@@ -38,7 +44,7 @@ const CAUSE_LABELS: Record<string, string> = {
   model_unavailable: "El análisis asistido no estuvo disponible.",
   analysis_timeout: "Se agotó el tiempo disponible para el análisis.",
   persistence_failed: "No se pudo validar o guardar el informe.",
-  assisted_analysis_not_available: "El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.",
+  assisted_analysis_not_available: "El análisis asistido no forma parte de esta versión del informe y no afecta a la nota.",
   capture_observation_incomplete: "La observación de esta etapa no se completó: hay pasos que todavía no se han podido observar.",
   // CUB2 A (provisional, dictamen pendiente: CUB-4): la rama aceptar y retirar no se ejecuta en esta versión.
   accept_withdraw_not_executed_in_version: "No se ha ejecutado en esta versión.",
@@ -73,13 +79,13 @@ const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][numb
   no_real_submission: "No se realizaron envíos reales.",
   // Respuesta del sitio: provisionales y pendientes del abogado.
   site_without_ipv4: "El sitio solo tiene dirección IPv6 y el análisis necesita IPv4.",
-  site_certificate_expired: "El certificado del sitio ha caducado.",
+  site_certificate_expired: "El certificado presentado durante la observación estaba caducado.",
   site_certificate_invalid: "El certificado del sitio no superó la validación.",
   site_redirect_loop: "La portada redirige en bucle o demasiadas veces.",
-  site_access_denied: "El sitio denegó el acceso a la portada (401 o 403). Lo observado corresponde a la página de denegación.",
+  site_access_denied: "La respuesta observada denegó el acceso a la portada (401 o 403).",
   site_server_error: "El sitio respondió con un error del servidor (5xx).",
-  site_homepage_not_html: "La portada no es una página web (por ejemplo, un PDF que se descarga).",
-  site_response_timeout: "El sitio tardó demasiado en responder.",
+  site_homepage_not_html: "La respuesta observada no era una página web HTML; por ejemplo, era un PDF descargable.",
+  site_response_timeout: "La portada no respondió dentro del tiempo previsto para esta observación.",
   site_connection_interrupted: "La conexión con el sitio se interrumpió antes de completar la carga de la portada.",
   cross_origin_frame_unavailable: "Algunos iframes de otros orígenes pueden no haberse podido observar.",
   service_identity_unverified: "La identidad de algunos servicios no se pudo verificar.",
@@ -121,6 +127,13 @@ export function getStageLabel(stage: PublicAuditPublishedReportV1["timeline"][nu
 
 export function getCauseLabel(code: string | null | undefined): string {
   return code ? CAUSE_LABELS[code] ?? "Causa técnica registrada." : "";
+}
+
+/** La limitación tal y como se entiende en este informe: si rechazar exige pagar, ese es el motivo y no que falte la opción. */
+export function getReportLimitationLabel(report: PublicAuditReport, code: PublicAuditPublishedReportV1["limitations"][number]): string {
+  return code === "consent_reject_option_not_located" && rejectRequiresPayment(report)
+    ? REJECT_REQUIRES_PAYMENT_LABEL
+    : getLimitationLabel(code);
 }
 
 export function getLimitationLabel(code: PublicAuditPublishedReportV1["limitations"][number]): string {

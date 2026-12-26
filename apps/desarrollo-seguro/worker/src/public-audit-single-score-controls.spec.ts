@@ -33,6 +33,10 @@ function build(groups: ReturnType<typeof group>[] = [], extra: Partial<PublicAud
     nonExemptCookiesBeforeChoice: false,
     noticeVisualEvidencePerLoad: false,
     concordantRejections: 1,
+    substituteLoads: ["not_exercised", "not_exercised"],
+    substituteCountedInL2: false,
+    rejectBehindConfigure: false,
+    substituteExclusionExplained: false, substituteExclusionScope: "unknown",
     tlsCapEligibleFindingIds: [],
     ...extra,
   });
@@ -46,10 +50,20 @@ const scoreOf = (result: ReturnType<typeof build>) => assessPublicAuditSingleSco
 describe("lista de controles de la nota única", () => {
   it("medidos sin hallazgo: superados; Seguridad y Rendimiento sin medir: no evaluados", () => {
     expect(statusOf(build())).toEqual({
-      P1: "passed", P2: "passed", P3: "passed", P4: "passed", L1: "passed", L2: "passed", L3: "passed",
+      P1: "passed", P2: "passed", P3: "passed", P4: "passed", L1: "passed", L2: "passed", L3: "passed", L4: "not_evaluated",
       C1: "not_evaluated", C2: "not_evaluated", C3: "not_evaluated", C4: "not_evaluated", C5: "not_evaluated",
       C6: "not_evaluated", R1: "not_evaluated", A1: "not_evaluated", T1: "not_evaluated",
     });
+  });
+
+  it.each(["functional", "technical", "necessary"] as const)("«solo %s» sin REJ2: L4 no evaluado y publica qué faltó", (kind) => {
+    const result = build([], {
+      concordantRejections: 0, afterRejectObserved: false,
+      consentNotice: { ...NOTICE, options: ["accept", "configure"],
+        firstLayer: { readComplete: true, rejection: `${kind}_only`, acknowledgeOnly: false } },
+    });
+    expect(result.controls.find(({ controlId }) => controlId === "L4"))
+      .toEqual({ controlId: "L4", status: "not_evaluated", deduction: 0, observation: `substitute_${kind}_not_exercised` });
   });
 
   it("no respetar el rechazo resta aparte de las cookies previas, aunque sean las mismas cookies", () => {
@@ -188,5 +202,26 @@ describe("lista de controles de la nota única", () => {
     expect(statusOf(visual)).toMatchObject({ L1: 0, L3: 50 });
     expect(build([rejected]).caps).toEqual([]);
     expect(build([rejected], { concordantRejections: 2 }).caps).toMatchObject([{ reason: "rejection_not_respected_accredited" }]);
+  });
+});
+
+describe("L1 nunca se supera porque una carga sin verificar no viera cookies de seguimiento", () => {
+  const l1 = (trackingOrder: string, nonExemptCookiesBeforeChoice: boolean | null, visible = "yes") => statusOf(build([], {
+    consentNotice: { ...NOTICE, visible, trackingOrder } as PublicAuditSingleScoreControlsInput["consentNotice"],
+    nonExemptCookiesBeforeChoice,
+  })).L1;
+
+  it.each([
+    ["orden sin determinar", "undetermined", "yes"],
+    ["aviso sin determinar", "undetermined", "undetermined"],
+    ["cookie vista antes del aviso", "tracking_before_notice", "yes"],
+    ["cookie vista después del aviso", "tracking_after_notice", "yes"],
+  ])("sin señal de cookies y con %s: no evaluado", (_name, order, visible) => {
+    expect(l1(order, null, visible)).toBe("not_evaluated");
+  });
+
+  it("superado con la ausencia establecida: señal negativa o las dos cargas completas sin seguimiento", () => {
+    expect(l1("undetermined", false)).toBe("passed");
+    expect(l1("no_tracking_cookies", null)).toBe("passed");
   });
 });

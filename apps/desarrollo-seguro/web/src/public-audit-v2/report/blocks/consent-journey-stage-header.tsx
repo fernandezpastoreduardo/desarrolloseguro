@@ -1,7 +1,5 @@
-import { CONSENT_STAGE_TECHNICAL_COPY } from "../../copy/consent-stage-copy.js";
 import type { ChipIconName } from "../../ui/chip-icon.js";
 import { ReportChip } from "../../ui/report-chip.js";
-import { TechnicalDetails } from "../../ui/technical-details.js";
 import type { ConsentStageModel } from "./consent-journey-stage-presenter.js";
 import "./consent-journey-stage.scss";
 
@@ -18,12 +16,6 @@ export function ConsentJourneyStageHeader({ stage }: { stage: ConsentStageModel 
     <div className="ds-consent-stage" data-status={stage.status}>
       <ReportChip tone="na" icon={STATUS_ICONS[stage.status]}>{stage.label}</ReportChip>
       {stage.paragraphs.map((paragraph) => <p key={paragraph} className="ds-consent-stage__text">{paragraph}</p>)}
-      <TechnicalDetails summary={CONSENT_STAGE_TECHNICAL_COPY.summary}>
-        <dl className="ds-consent-stage__technical">
-          <div><dt>{CONSENT_STAGE_TECHNICAL_COPY.statusTerm}</dt><dd><code>{stage.status}</code></dd></div>
-          <div><dt>{CONSENT_STAGE_TECHNICAL_COPY.motiveTerm}</dt><dd><code>{stage.motive}</code></dd></div>
-        </dl>
-      </TechnicalDetails>
     </div>
   );
 }

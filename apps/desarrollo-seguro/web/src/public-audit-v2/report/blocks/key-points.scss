@@ -50,6 +50,24 @@
     }
   }
 
+  &__notes {
+    padding: tk.$space-s;
+    border: 1px dashed var(--ds-border);
+    border-radius: tk.$radius-card * 0.75;
+
+    h4 {
+      margin: 0 0 tk.$space-3xs;
+      font-size: tk.$type-body;
+    }
+
+    ul {
+      display: grid;
+      gap: tk.$space-3xs;
+      margin: 0;
+      padding-left: tk.$space-s;
+    }
+  }
+
   &__tag {
     color: var(--ds-text-muted);
     font-size: tk.$type-note;

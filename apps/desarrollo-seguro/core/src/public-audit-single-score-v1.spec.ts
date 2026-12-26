@@ -15,7 +15,7 @@ type Overrides = Partial<Record<Id, "passed" | "not_evaluated" | "not_applicable
 /** Controles: por defecto superados (A1 y T1, no evaluados); un número es un fallo con esa resta. */
 function controls(overrides: Overrides = {}): PublicAuditSingleScoreControlV1[] {
   return PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.map((controlId) => {
-    const value = overrides[controlId] ?? (controlId === "A1" || controlId === "T1" ? "not_evaluated" : "passed");
+    const value = overrides[controlId] ?? (controlId === "A1" || controlId === "T1" ? "not_evaluated" : controlId === "L4" ? "not_applicable" : "passed");
     return typeof value === "number"
       ? { controlId, status: "failed", deduction: value }
       : { controlId, status: value, deduction: 0 };
@@ -143,7 +143,7 @@ describe("nota única «Metodología V3»", () => {
   });
 
   it("N18: rechazar exige pagar deja sin evaluar solo L2; Legal sigue la regla general (2 de 3)", () => {
-    expect(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1).toHaveLength(16);
+    expect(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1).toHaveLength(17);
     const result = assess({ L2: "not_evaluated" });
     expect(result.dimensions.legal).toEqual({ status: "scored", score: 100 });
     expect(result).toMatchObject({ coverage: 100, provisional: false });

@@ -6,11 +6,13 @@ import { COOKIELESS_REPEAT_BUDGET_MS } from "./public-audit-v2-cookieless-repeat
 import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import { probePublicAuditV2Transparency } from "./public-audit-v2-transparency-probes.js";
 import { readPublicAuditV2TransparencyPage, watchPublicAuditV2SiteVendorList } from "./public-audit-v2-transparency-page.js";
+import { publicAuditV2TransparencyUnmeasured, type PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import { publicAuditV2TransparencyControls } from "./public-audit-v2-transparency-reading.js";
 import {
   PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS,
   publishPublicAuditV2Transparency,
   withinPublicAuditV2TransparencyLimit,
+  type PublicAuditV2TransparencyFailure,
   type PublicAuditV2TransparencyReadFacts,
 } from "./public-audit-v2-transparency-stage.js";
 import { COOKIELESS_AFTER_REJECT_BUDGET_MS } from "./public-audit-v2-cookieless-after-reject.js";
@@ -219,6 +221,7 @@ const defaultLauncher: BrowserLauncher = (options) => chromium.launch(options);
 type PublicAuditV2TransparencyReading = {
   privacyUrl: string | null;
   facts: PublicAuditV2TransparencyReadFacts;
+  unread: Awaited<ReturnType<typeof readPublicAuditV2TransparencyPage>>["unread"];
 };
 
 /**
@@ -384,18 +387,19 @@ export async function observePublicAuditV2BeforeChoice(
       }
     }
     let transparencyReading: PublicAuditV2TransparencyReading | null | undefined;
+    let readFailure: PublicAuditV2TransparencyFailure | null = null;
     if (vendorListWatch !== undefined) {
       transparencyReading = await withinPublicAuditV2TransparencyLimit(async () => {
         // Los nodos de control son los mismos que captura la etapa de consentimiento; sin su bandera, se capturan aquí.
         const captured = consentStageCapture ?? await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
-        const { privacyUrl, ...read } = await readPublicAuditV2TransparencyPage(page);
-        return { privacyUrl, facts: {
+        const { privacyUrl, unread, ...read } = await readPublicAuditV2TransparencyPage(page);
+        return { privacyUrl, unread, facts: {
           ...read,
           pageComplete: pageLoad === "complete",
           controlNodes: "controlNodes" in captured ? captured.controlNodes : null,
           vendorList: await vendorListWatch.read(),
         } };
-      }, PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.readMs);
+      }, PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.readMs, (failure) => { readFailure = failure; });
     }
     await tracker.settleByteCounts();
     const { cookies, webStorage } = await readStableBrowserState(page, context, counter, {
@@ -458,8 +462,10 @@ export async function observePublicAuditV2BeforeChoice(
     // Se captura antes del paso posterior: el callback sigue acumulando peticiones en el mismo tracker.
     const thirdPartyRequests = tracker.entries();
     let transparency: PublicAuditTransparencyMeasurementV1 | undefined;
+    let transparencyUnmeasured: PublicAuditV2TransparencyUnmeasured[] | undefined;
     if (transparencyReading !== undefined) {
       let probed = null;
+      let probeFailure: PublicAuditV2TransparencyFailure | null = null;
       if (transparencyReading !== null) {
         const reading = transparencyReading;
         const quotas = new CookielessAuxStages();
@@ -478,15 +484,26 @@ export async function observePublicAuditV2BeforeChoice(
               return { context: extra, truncated: () => quota.exhausted };
             },
             privacyUrl: reading.privacyUrl,
+            confirmAbsence: reading.facts.privacyLink === "legal_links" || reading.facts.privacyLink === "no_links"
+              ? { pageComplete: reading.facts.pageComplete } : null,
             controls: publicAuditV2TransparencyControls(reading.facts.controlNodes),
             budgetMs: auxProbeBudgetMs(PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.probeMs, performance.now() - startedAt),
             signal: stop.signal,
-          }), PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.probeMs + PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.probeGraceMs);
+          }), PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.probeMs + PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.probeGraceMs,
+            (failure) => { probeFailure = failure; });
         } finally {
           gate.exitAuxiliaryBudget();
         }
       }
-      transparency = publishPublicAuditV2Transparency(transparencyReading?.facts ?? null, probed, now().toISOString());
+      let interpretFailed = false;
+      transparency = publishPublicAuditV2Transparency(transparencyReading?.facts ?? null, probed, now().toISOString(),
+        () => { interpretFailed = true; });
+      transparencyUnmeasured = publicAuditV2TransparencyUnmeasured(transparency, {
+        read: readFailure, probe: probeFailure, interpretFailed, unread: transparencyReading?.unread ?? [],
+        pageComplete: transparencyReading?.facts.pageComplete === true,
+        controlsRead: transparencyReading?.facts.controlNodes != null,
+        privacyProbe: probed?.privacyProbe ?? null, documentCheckFailed: probed?.documentCheckFailed === true,
+      });
     }
     // Paso posterior opcional (p. ej. rechazo del consentimiento). Sin callback, la salida no cambia.
     if (options.afterObserve) options.onPhase?.({ stage: "consent", code: "started" });
@@ -527,6 +544,7 @@ export async function observePublicAuditV2BeforeChoice(
       ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
       ...(consentStageCapture === undefined ? {} : { consentStageCapture }),
       ...(transparency === undefined ? {} : { transparency }),
+      ...(transparencyUnmeasured === undefined ? {} : { transparencyUnmeasured }),
     };
   } catch (error) {
     const failureCode = classifyFailure(error, stage, stopReason, options.signal);

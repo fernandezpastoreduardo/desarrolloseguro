@@ -50,6 +50,15 @@ export type PublicAuditBaselineCaptureInputV2 = {
     presence?: PublicAuditHeaderPresenceV1;
   }>;
   /**
+   * DNS y certificado del host de destino de un salto seguido dentro del mismo sitio (p. ej. a `www.`), medidos con las
+   * mismas protecciones que el pedido. Solo entra si coincide con ese destino.
+   */
+  finalHost?: {
+    hostname: string;
+    dns: PublicAuditBaselineCaptureInputV2["dns"];
+    tls: PublicAuditBaselineCaptureInputV2["tls"];
+  };
+  /**
    * Estado del navegador ya anotado (firstParty y recognition) en `before_consent`/`initial`. Sin él, las listas
    * quedan vacías: no observado. Se vuelca en ambas ramas con el `observedAt` del checkpoint inicial.
    */
@@ -162,20 +171,28 @@ function baselinePhase(branch: Branch, input: PublicAuditBaselineCaptureInputV2)
       [source, causes[source] === null ? "complete" : "incomplete"])),
     causes,
     events: input.http.state !== "observed" ? [] : networkEvents(input, common),
-    dnsResolutions: input.dns.state !== "observed" ? [] : [{
-      ...common, sequence: 1, status: "resolved" as const,
-      aRecordCount: input.dns.evidence.aRecordCount, aaaaRecordCount: input.dns.evidence.aaaaRecordCount,
-      addressClass: input.dns.evidence.addressClass,
-      authorization: input.dns.evidence.addressClass === "all_public" ? "authorized" as const : "blocked" as const,
-    }],
-    tlsConnections: input.tls.state !== "observed" ? [] : [{
-      ...common, connectionSequence: 1, observedPhase: "before_consent" as const,
-      protocol: input.tls.evidence.protocol, certificate: input.tls.evidence.certificate,
-      hostnameMatch: input.tls.evidence.hostnameMatch,
-      ...(input.tls.evidence.tls10Accepted !== undefined ? { tls10Accepted: input.tls.evidence.tls10Accepted } : {}),
-      ...(input.tls.evidence.tls11Accepted !== undefined ? { tls11Accepted: input.tls.evidence.tls11Accepted } : {}),
-    }],
+    dnsResolutions: connectionHosts(input).flatMap(({ host, dns }, index) => dns.state !== "observed" ? [] : [{
+      ...common, hostname: host, sequence: index + 1, status: "resolved" as const,
+      aRecordCount: dns.evidence.aRecordCount, aaaaRecordCount: dns.evidence.aaaaRecordCount,
+      addressClass: dns.evidence.addressClass,
+      authorization: dns.evidence.addressClass === "all_public" ? "authorized" as const : "blocked" as const,
+    }]),
+    tlsConnections: connectionHosts(input).flatMap(({ host, tls }, index) => tls.state !== "observed" ? [] : [{
+      ...common, hostname: host, connectionSequence: index + 1, observedPhase: "before_consent" as const,
+      protocol: tls.evidence.protocol, certificate: tls.evidence.certificate,
+      hostnameMatch: tls.evidence.hostnameMatch,
+      ...(tls.evidence.tls10Accepted !== undefined ? { tls10Accepted: tls.evidence.tls10Accepted } : {}),
+      ...(tls.evidence.tls11Accepted !== undefined ? { tls11Accepted: tls.evidence.tls11Accepted } : {}),
+    }]),
   };
+}
+
+/** El nombre pedido y, con un salto seguido hasta él, el host final medido. */
+function connectionHosts(input: PublicAuditBaselineCaptureInputV2) {
+  const requested = { host: input.requestedHostname, dns: input.dns, tls: input.tls };
+  const destination = input.finalHost;
+  if (destination === undefined || destination.hostname !== followedRedirect(input)?.redirect.toHostname) return [requested];
+  return [requested, { host: destination.hostname, dns: destination.dns, tls: destination.tls }];
 }
 
 /**

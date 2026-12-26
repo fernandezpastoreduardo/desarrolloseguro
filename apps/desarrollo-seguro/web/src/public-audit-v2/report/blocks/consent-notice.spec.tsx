@@ -6,6 +6,7 @@ import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.
 import { ConsentJourneyBlock } from "./consent-journey-block.js";
 import { buildConsentNoticeModel } from "./consent-notice-presenter.js";
 
+import { getLimitationLabel, getReportLimitationLabel } from "../public-audit-report-copy.js";
 type Notice = Record<string, unknown>;
 const base: Notice = {
   version: 1, visible: "yes", appearedAfterMs: 1200, observedMs: 6000, visibleWithoutScrolling: true,
@@ -40,11 +41,17 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
     expect(model.sentences[1]).toBe("Las cookies de seguimiento aparecieron antes de que el aviso fuera visible.");
   });
 
-  it("sin aviso: «No vimos ningún aviso en N segundos»", () => {
+  it("sin opciones y etapa «No aplica»: aviso solo informativo, sin «opciones que pudiéramos reconocer»", () => {
+    const stage = { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" };
+    const report = parsePublicAuditPublicReportV2({ ...publicAuditReportV2Fixture("complete"), consentStage: stage, consentNotice: { ...base, options: [] } });
+    expect(buildConsentNoticeModel(report)!.sentences[0]).toBe("Al entrar se veía un aviso informativo sobre cookies, sin botones para elegir. Apareció a los 1,2 segundos y se veía sin desplazarse.");
+  });
+
+  it("sin aviso: «No se observó ningún aviso durante los primeros N segundos de esta carga»", () => {
     const model = buildConsentNoticeModel(reportWith({
       ...base, visible: "no", appearedAfterMs: null, visibleWithoutScrolling: null, options: [], trackingOrder: "tracking_without_notice",
     }))!;
-    expect(model.sentences[0]).toBe("No vimos ningún aviso en 6 segundos.");
+    expect(model.sentences[0]).toBe("No se observó ningún aviso durante los primeros 6 segundos de esta carga.");
   });
 
   it("no determinado, con y sin discordancia de cargas, sin frase de orden", () => {
@@ -69,8 +76,8 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
     expect(model.sentences).toEqual([
       expect.stringContaining("Al entrar se veía un aviso con las opciones aceptar, configurar y pagar."),
       "Los botones del primer paso decían: «Pagar y rechazar», «Aceptar todas», «Configurar».",
-      "El aviso declaraba 889 socios.",
-      "Para rechazar en el primer paso hay que pagar.",
+      "El aviso o gestor de consentimiento declaraba 889 socios.",
+      "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.",
       "No vimos cookies de seguimiento al entrar.",
     ]);
     const { container } = render(<ConsentJourneyBlock report={reportWith({ ...base, options: ["accept", "configure", "pay"], buttons: [{ option: "pay", label: "Pagar y rechazar" }, { option: "accept", label: "Aceptar todas" }, { option: "configure", label: "Configurar" }], declaredPartners: 889 })} />);
@@ -80,9 +87,18 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
   it("«Se puede rechazar finalidad por finalidad» solo cuando se vio; sin pago no hay frase de pago", () => {
     const withReject = buildConsentNoticeModel(reportWith({ ...base, purposeRejectInConfigure: true }))!;
     expect(withReject.sentences).toContain("Se puede rechazar finalidad por finalidad dentro de Configurar.");
-    expect(withReject.sentences.join(" ")).not.toContain("hay que pagar");
+    expect(withReject.sentences.join(" ")).not.toContain("alternativa de pago");
     const unseen = buildConsentNoticeModel(reportWith({ ...base, options: ["accept", "configure", "pay"] }))!;
     expect(unseen.sentences.join(" ")).not.toContain("finalidad por finalidad");
-    expect(unseen.sentences).toContain("Para rechazar en el primer paso hay que pagar.");
+    expect(unseen.sentences).toContain("En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.");
+  });
+});
+
+describe("rechazar solo pagando", () => {
+  it("dice que no se probó el rechazo por exigir pago, no que faltara la opción", () => {
+    const code = "consent_reject_option_not_located";
+    const paid = { ...publicAuditReportV2Fixture("complete"), consentNotice: { ...base, options: ["accept", "configure", "pay"] } };
+    expect(getReportLimitationLabel(paid as never, code)).toBe("En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.");
+    expect(getReportLimitationLabel(publicAuditReportV2Fixture("complete"), code)).toBe(getLimitationLabel(code));
   });
 });
