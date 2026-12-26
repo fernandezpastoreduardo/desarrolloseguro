@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ReportChip } from "../../ui/report-chip.js";
 import { TechnicalDetails } from "../../ui/technical-details.js";
-import { SCORE_V3_COPY, scoreCoverageSentence } from "../../copy/score-v3-copy.js";
+import { SCORE_V3_COPY, scoringCoverageSentence } from "../../copy/score-v3-copy.js";
 import type { VerdictModel } from "./verdict-presenter.js";
 
 function scoreStateChip(model: VerdictModel): ReactNode {
@@ -15,7 +15,7 @@ function scoreStateChip(model: VerdictModel): ReactNode {
 
 /**
  * Etiqueta de estado de la nota (dictamen 16, D4, D5, D6: «Sin nota», «Provisional» o «Metodología anterior») seguida de
- * la cobertura D1 «N de M comprobaciones resueltas.» cuando existe.
+ * la cobertura D1 «N de M comprobaciones que puntúan resueltas.» cuando existe.
  */
 export function VerdictScoreChips({ model }: { model: VerdictModel }) {
   const chip = scoreStateChip(model);
@@ -24,7 +24,7 @@ export function VerdictScoreChips({ model }: { model: VerdictModel }) {
   return (
     <div className="ds-verdict__score-chips">
       {chip}
-      {coverage !== null && <span className="ds-verdict__coverage">{scoreCoverageSentence(coverage.resolved, coverage.total)}</span>}
+      {coverage !== null && <span className="ds-verdict__coverage">{scoringCoverageSentence(coverage.resolved, coverage.total)}</span>}
     </div>
   );
 }
@@ -40,6 +40,12 @@ export function VerdictScoreNotes({ model }: { model: VerdictModel }) {
         <p className="ds-verdict__score-note">
           {model.installedBeforeChoiceNote.title !== null && <strong>{model.installedBeforeChoiceNote.title} </strong>}
           {model.installedBeforeChoiceNote.text}
+        </p>
+      )}
+      {model.firstLayerNote !== null && (
+        <p className="ds-verdict__score-note">
+          {model.firstLayerNote.title !== null && <strong>{model.firstLayerNote.title} </strong>}
+          {model.firstLayerNote.text}
         </p>
       )}
       <ScoreNotesBody model={model} />

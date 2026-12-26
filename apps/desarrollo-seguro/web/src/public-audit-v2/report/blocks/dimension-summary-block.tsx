@@ -24,10 +24,12 @@ function isPending(state: DimensionRowState): boolean {
  * Con `security` la fila de seguridad muestra su estado (spec public-audit-v2-security-dimension-view.md).
  * Con `accessibility` (ACC1) la fila de accesibilidad muestra «Medida», «No evaluada» o «No aplica», sin cifra.
  */
-export function DimensionSummaryBlock({ dimensions = null, note = null, security = null, accessibility, transparency }: {
+export function DimensionSummaryBlock({ dimensions = null, note = null, missingReasons = [], security = null, accessibility, transparency }: {
   dimensions?: PublishedDimensions | null;
   /** Explicación de por qué restan dos hechos; solo con cifras publicadas. */
   note?: string | null;
+  /** Por qué cada parte «No evaluada» lo está. */
+  missingReasons?: readonly string[];
   security?: SecurityCardState | null;
   accessibility?: AccessibilityCardState;
   transparency?: AccessibilityCardState;
@@ -70,6 +72,7 @@ export function DimensionSummaryBlock({ dimensions = null, note = null, security
       {dimensions?.privacy.status === "scored" ? (
         <p className="ds-dimension-summary__sentence">{DIMENSION_SUMMARY_COPY.published.privacyScope}</p>
       ) : null}
+      {missingReasons.map((reason) => <p key={reason} className="ds-dimension-summary__sentence">{reason}</p>)}
       {published && note !== null ? <p className="ds-dimension-summary__sentence">{note}</p> : null}
     </section>
   );

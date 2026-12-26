@@ -72,6 +72,7 @@ try {
     "/desarrollo-seguro/badge-widget.js",
     "/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg",
     "/app/site.css",
+    "/favicon.ico",
     stylesheetPath,
   ];
   for (const route of routes) {

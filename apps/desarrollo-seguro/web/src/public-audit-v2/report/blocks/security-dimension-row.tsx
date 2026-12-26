@@ -24,7 +24,6 @@ function MeasuredSecurity({ name, state }: { name: string; state: Extract<Securi
   return (
     <>
       <ScoreRing score={state.score} label={name} size="sm" />
-      <span className="ds-dimension-summary__state">{SECURITY_DIMENSION_COPY.measured}</span>
       {state.measured < state.applicable
         ? (
           <>

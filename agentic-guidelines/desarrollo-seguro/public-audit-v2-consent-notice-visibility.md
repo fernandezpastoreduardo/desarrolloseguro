@@ -49,6 +49,17 @@ de las dos. El resultado es `undetermined`: no se acredita lo previo a elegir po
 aunque haya imágenes y no se guarda imagen como prueba de ausencia. Un aviso visto sigue siendo `yes`. La decisión está en
 un único punto, `readLoad`.
 
+Lo mismo vale para las cookies: en una carga así, no haber visto ninguna de seguimiento no es `no_tracking_cookies` sino
+`undetermined`; la que sí se vio se conserva con su orden. Si las cargas difieren y alguna no está completa, solo cuenta lo
+observado (con dos órdenes vistos, el de la completa): el «no hay» de la completa nunca se impone. Dos cargas completas que
+discrepan siguen `undetermined`. `L1` queda no evaluado, nunca «superado», cuando no hay señal de cookies no exentas
+(`null`) y el orden no es `no_tracking_cookies`.
+
+Lo mismo vale para la primera capa (control `L4`): con `rejection: "none"`, si alguna carga no está completa y verificada,
+`readComplete` es `false` y `L4` queda no evaluado (`first_layer_not_read`), sin restar. Un rechazo visto sí cuenta.
+
+**`rejection: "none"` exige todos los controles clasificados** (2026-12-25). Solo se afirma que no hay rechazo si cada control del aviso es uno que consta que no rechaza: aceptar, configurar, informar, cerrar, pagar, un enlace informativo de la lista cerrada (políticas, «más información», socios), el aspa o el idioma. Cualquier otro («Disagree», «No, gracias», «No consentir», «Desactivar todas», «Guardar selección», «aquí») deja la capa en `unclear`: `L4` no se evalúa y no resta. La misma condición exige `TR-B1` para darse por detectada. La lista de rechazos que se pulsan no cambia.
+
 ## Texto en la web (provisional, pendiente del abogado)
 
 Frase llana en el bloque «Qué pasó antes y después de elegir»: «Al entrar se veía un aviso con las opciones …», «No vimos ningún

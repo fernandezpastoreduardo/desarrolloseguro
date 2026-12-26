@@ -25,6 +25,78 @@ export type PublishedConsentNoticeTrackingOrderV2 = (typeof PUBLISHED_CONSENT_NO
 /** Tope de milisegundos publicables (una hora): un valor mayor no es una medición de la ventana de observación. */
 export const PUBLISHED_CONSENT_NOTICE_MAX_MS_V2 = 3_600_000;
 
+const combine = (...parts: ReadonlyArray<ReadonlyArray<string>>): string[] =>
+  parts.reduce<string[]>((done, options) => done.flatMap((head) => options.map((next) => `${head} ${next}`.trim())), [""]);
+
+/** «Aceptar …» acotado, con o sin «solo», en es, ca, gl, eu y en. */
+function limitedAccept(es: string[], ca: string[], gl: string[], eu: string[], en: string[]): string[] {
+  return [
+    ...combine(["Aceptar", "Permitir", "Usar"], ["", "las", "cookies", "las cookies", "solo", "solo las", "solo cookies",
+      "solo las cookies"], es),
+    ...combine(["Acceptar", "Permetre"], ["", "les", "galetes", "les galetes", "cookies", "només", "només les"], ca),
+    ...combine(["Aceptar", "Permitir"], ["", "as", "cookies", "só", "só as"], gl),
+    ...combine(["Onartu"], eu), ...combine(eu, ["onartu"]),
+    ...combine(["Accept", "Allow", "Use"], ["", "only"], en, ["", "cookies"]),
+  ];
+}
+/** «Solo técnicas/funcionales»: no afirman qué queda excluido. */
+function onlyKind(es: string, ca: string, gl: string, eu: string, en: string, fr: string[], pt: string): string[] {
+  return [
+    ...combine(["Solo", "Únicamente"], ["", "las", "cookies", "las cookies"], [es]),
+    ...combine(["Només", "Únicament"], ["", "les", "cookies", "galetes"], [ca]),
+    ...combine(["Só", "Unicamente"], ["", "as", "cookies"], [gl]),
+    ...combine([eu], ["soilik", "bakarrik"]), ...combine(["Cookie"], [eu], ["soilik", "bakarrik"]),
+    ...combine(["Only"], [en], ["", "cookies"]), ...combine([en], ["", "cookies"], ["only"]),
+    ...combine(["Uniquement", "Seulement"], ["", "les", "cookies"], fr),
+    ...combine(["Só", "Apenas", "Somente"], ["", "os", "cookies"], [pt]),
+  ];
+}
+
+/**
+ * Sustitutos de «Rechazar» que se pueden pulsar (dictamen 48): un «aceptar» acotado y «Solo técnicas/funcionales».
+ * «Solo/Únicamente … necesarias/esenciales» no está: es un rechazo (criterio de la central por confirmar).
+ */
+export const PUBLISHED_CONSENT_NOTICE_CLICKABLE_SUBSTITUTES_V2 = {
+  necessary_only: limitedAccept(["necesarias", "esenciales", "imprescindibles"], ["necessàries", "essencials"],
+    ["necesarias", "esenciais"], ["beharrezkoak", "cookie beharrezkoak"], ["necessary", "essential", "required"]),
+  technical_only: [
+    ...onlyKind("técnicas", "tècniques", "técnicas", "teknikoak", "technical", ["techniques"], "técnicos"),
+    ...limitedAccept(["técnicas"], ["tècniques"], ["técnicas"], ["teknikoak", "cookie teknikoak"], ["technical"]),
+  ],
+  functional_only: [
+    ...onlyKind("funcionales", "funcionals", "funcionais", "funtzionalak", "functional", ["fonctionnels", "fonctionnelles"],
+      "funcionais"),
+    ...limitedAccept(["funcionales"], ["funcionals"], ["funcionais"], ["funtzionalak", "cookie funtzionalak"], ["functional"]),
+  ],
+};
+/**
+ * Nombres publicables: los pulsables y los sueltos («Necesarias», «Técnicas»…), que pueden ser una categoría y no se
+ * pulsan. El nombre ni aprueba ni suspende. Solo se publica un nombre de estas listas, nunca texto de la página.
+ */
+export const PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2 = {
+  necessary_only: [...PUBLISHED_CONSENT_NOTICE_CLICKABLE_SUBSTITUTES_V2.necessary_only,
+    "Necesarias", "Esenciales", "Necessàries", "Essencials", "Esenciais", "Beharrezkoak"],
+  technical_only: [...PUBLISHED_CONSENT_NOTICE_CLICKABLE_SUBSTITUTES_V2.technical_only,
+    "Técnicas", "Tècniques", "Teknikoak"],
+  functional_only: [...PUBLISHED_CONSENT_NOTICE_CLICKABLE_SUBSTITUTES_V2.functional_only,
+    "Funcionales", "Funcionals", "Funcionais", "Funtzionalak"],
+};
+export const PUBLISHED_CONSENT_NOTICE_REJECTION_V2 =
+  ["clear", "functional_only", "technical_only", "necessary_only", "unclear", "none"] as const;
+/** Lectura de la primera capa (control L4): solo categorías cerradas, sin textos. */
+export type PublishedConsentNoticeFirstLayerV2 = {
+  /** `false` si el aviso no se leyó entero (recorte de controles o marco sin leer). */
+  readComplete: boolean;
+  /** Rechazo claro, sustituto («solo necesarias/funcionales/técnicas»), texto dudoso o ninguno. */
+  rejection: (typeof PUBLISHED_CONSENT_NOTICE_REJECTION_V2)[number];
+  /** Solo confirma lectura («Entendido»): aviso informativo. */
+  acknowledgeOnly: boolean;
+  /** Nombre del sustituto, de la lista cerrada; solo y siempre con un rechazo `*_only`. */
+  substitute?: string;
+  /** Rechazo «solo necesarias» que el propio aviso contradice (incluye analítica u opcionales). */
+  onlyNecessaryContradicted?: true;
+};
+
 /** Longitud máxima del texto literal de un botón del primer paso. */
 export const PUBLISHED_CONSENT_NOTICE_BUTTON_LABEL_MAX_V2 = 60;
 /** Tope del número de socios declarado por el aviso. */
@@ -46,6 +118,8 @@ export type PublicAuditPublishedConsentNoticeV2 = {
   trackingOrder: PublishedConsentNoticeTrackingOrderV2;
   /** `false` si las dos cargas no coincidieron en la visibilidad; entonces `visible` es `undetermined`. */
   loadsAgree: boolean;
+  /** Solo con aviso visible. Ausente en informes anteriores. */
+  firstLayer?: PublishedConsentNoticeFirstLayerV2;
   /**
    * Opcional, aditivo. Botones del primer paso con su texto literal, en el orden en que se muestran. Solo con `yes`; su
    * conjunto de opciones coincide con `options`. Es lectura de botones, no un criterio jurídico.
@@ -68,7 +142,8 @@ export function parseOptionalPublishedConsentNoticeV2(
 ): { consentNotice?: PublicAuditPublishedConsentNoticeV2 } {
   if (!Object.hasOwn(input, "consentNotice")) return {};
   const value = input.consentNotice;
-  if (!isPlainRecord(value) || !hasKeys(value, KEYS, OPTIONAL_KEYS) || !isCoherent(value) || !areOfferFieldsCoherent(value)) {
+  if (!isPlainRecord(value) || !hasKeys(value, KEYS, [...OPTIONAL_KEYS, "firstLayer"]) || !isCoherent(value) ||
+      !areOfferFieldsCoherent(value) || (Object.hasOwn(value, "firstLayer") && !isFirstLayer(value))) {
     throw new Error("invalid_public_audit_published_consent_notice_v2");
   }
   return {
@@ -86,6 +161,7 @@ export function parseOptionalPublishedConsentNoticeV2(
         : {}),
       ...(Object.hasOwn(value, "declaredPartners") ? { declaredPartners: value.declaredPartners as number } : {}),
       ...(Object.hasOwn(value, "purposeRejectInConfigure") ? { purposeRejectInConfigure: true as const } : {}),
+      ...(value.firstLayer === undefined ? {} : { firstLayer: { ...(value.firstLayer as PublishedConsentNoticeFirstLayerV2) } }),
     },
   };
 }
@@ -104,6 +180,19 @@ function isCoherent(value: Record<string, unknown>): boolean {
   if (value.appearedAfterMs !== null || value.visibleWithoutScrolling !== null) return false;
   if ((value.options as unknown[]).length > 0) return false;
   return value.visible === "undetermined" || value.loadsAgree === true;
+}
+
+function isFirstLayer(notice: Record<string, unknown>): boolean {
+  const layer = notice.firstLayer;
+  if (notice.visible !== "yes" || !isPlainRecord(layer) ||
+      !includes(PUBLISHED_CONSENT_NOTICE_REJECTION_V2, layer.rejection)) return false;
+  const names = (PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2 as Record<string, readonly string[] | undefined>)[layer.rejection];
+  const keys = ["readComplete", "rejection", "acknowledgeOnly", ...(names === undefined ? [] : ["substitute"]),
+    ...(Object.hasOwn(layer, "onlyNecessaryContradicted") ? ["onlyNecessaryContradicted"] : [])];
+  if (Object.hasOwn(layer, "onlyNecessaryContradicted") &&
+      (layer.onlyNecessaryContradicted !== true || layer.rejection !== "clear")) return false;
+  return hasExactKeys(layer, keys) && typeof layer.readComplete === "boolean" && typeof layer.acknowledgeOnly === "boolean" &&
+    (names === undefined || includes(names, layer.substitute));
 }
 
 const OPTIONAL_KEYS = ["buttons", "declaredPartners", "purposeRejectInConfigure"];

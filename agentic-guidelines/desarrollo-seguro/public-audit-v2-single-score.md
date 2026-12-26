@@ -107,7 +107,7 @@ Sin tope por redirección HTTP→HTTPS (dictamen 31 §3). Los topes del consenti
 
 ### 5.1 Aviso y tecnologías antes de elegir (dictamen 45, definitivo; sustituye lo anterior sobre L1 y L3)
 
-Entradas: `noticeVisualEvidencePerLoad` (imagen de cada carga, sin capas equivalentes y sin controles localizados; spec `public-audit-v2-visual-evidence.md`), `concordantRejections` (hoy 0 o 1) y el orden temporal (`consentNotice.trackingOrder`). Sin cargas extra.
+Entradas: `noticeVisualEvidencePerLoad` (imagen por carga; hoy siempre `false`, la conecta el trabajo visual), `concordantRejections` (0, 1 o 2; §5.2) y el orden temporal (`consentNotice.trackingOrder`). La única carga extra es la del §5.2. El tope 39 exige imagen de cada carga, sin capas equivalentes y sin controles localizados (spec `public-audit-v2-visual-evidence.md`).
 
 | Caso | L1 | L3 | Tope | Hallazgo |
 |---|---|---|---|---|
@@ -124,13 +124,25 @@ Los literales de B están en `textos-a-comprobar-por-el-abogado.md` (NOTA-2 a NO
 - F: rechazar exige pagar ⇒ L2 no evaluado, `consent_conditioned_to_paid_alternative` (candidato «Consentimiento condicionado a una alternativa de pago»), sin resta, y la global queda provisional.
 - Sin tecnologías no exentas: L1 y L3 como en el §2.
 
+### 5.2 Segunda carga y botón sustituto (REJ2, dictámenes 44 a 47, vía central)
+
+- `concordantRejections` es 2 solo con `consentChoice` `reject` y `secondLoad: "reproduced"`; entonces, si L2 falla por
+  hallazgo acreditado, tope 50 (`rejection_not_respected_accredited`). Con menos, sin tope. El lector rechaza un informe
+  cuya concordancia no coincida con `consentChoice`.
+- «Solo técnicas» resta 50 en L2 solo si a la vez: botón de la lista cerrada, el aviso explica que excluye
+  seguimiento/publicidad (`yes`), dos cargas concordantes (`reproduced`) y tecnologías almacenadas reconocidas no técnicas.
+  Sin hallazgo jurídico ni tope: un botón sustituto no es un rechazo (no cuenta en `concordantRejections`).
+- «Solo funcionales» nunca resta. En el resto de casos con botón sustituto L2 queda «no evaluado» con la observación
+  `equivalent_option_selected`.
+- L2 se suma a L1: L1 es anterior a la elección y L2 posterior (evidencia temporal separada). Nunca dos restas por la misma.
+
 ## 6. Informe publicado
 
 - `rubricVersion`: `public-audit-rubric-v4`.
 - `rubric`: `{ rubricVersion, groups }`. Grupos y penalizaciones como en la V2; **sin** `score`, `reasonCode` ni `severityCaps`.
 - `score`: exactamente `policyVersion` (`public-audit-score-v3`), `rubricVersion`, `methodology` («Metodología V3»), `state` (`scored` | `not_evaluable`), `value`, `reasonCodes` (vacío, o `coverage_below_minimum` | `essential_observation_failed`), `appliedCap` (`null` o `{ maximum, reason, findingRef }`), `coverage`, `provisional`, `resolvedChecks`, `totalChecks`, `dimensions` y `controls`.
 - `dimensions`: las seis (`privacy`, `legal`, `performance`, `security`, `accessibility`, `transparency`), cada una `{ status: "scored", score }`, `{ status: "not_applicable" }` o `{ status: "not_evaluated" }`.
-- `controls`: los 16 controles del §2, en ese orden, cada uno `{ controlId, status, deduction }` y, donde proceda, `observation` (`candidate`, `installed_before_choice_notice_visible`, `installed_before_notice_appeared`, `installed_before_notice_order_discordant`, `consent_conditioned_to_paid_alternative`); `consentInputs` lleva `{ noticeVisualEvidencePerLoad, concordantRejections }`.
+- `controls`: los 16 controles del §2, en ese orden, cada uno `{ controlId, status, deduction }` y, donde proceda, `observation` (`candidate`, `installed_before_choice_notice_visible`, `installed_before_notice_appeared`, `installed_before_notice_order_discordant`, `consent_conditioned_to_paid_alternative`, `equivalent_option_selected`); `consentInputs` lleva `{ noticeVisualEvidencePerLoad, concordantRejections }`.
 
 El lector reproduce dimensiones, cobertura, nota y provisionalidad desde `controls`; comprueba que las restas de P y L son las de los grupos acreditados de sus reglas y que `appliedCap` apunta a un hallazgo acreditado. Cualquier diferencia rechaza el informe.
 
@@ -189,7 +201,57 @@ Antes = 262950e1 (cifra guardada / segunda cifra de pantalla). Después = 986fb9
 | cubbe.es | 92 / 95 | 94 | Privacidad y Legal 100; C4, C5, R1 |
 | heraldo.es | sin nota (cargas discordantes) | 95 (provisional) | Pago para rechazar: L2 candidato sin resta; L1 y L3 superados; cobertura 55 |
 
-## 11. Informes antiguos con cookies antes de elegir (dictamen 43 §2)
+## 11. Versión `public-audit-score-v4`: control L4 (lote 12; dictamen 47 y su corrección)
+
+Sobre el contrato anterior solo añade **L4** (Cumplimiento legal): el aviso ofrece aceptar y, en la misma capa, un rechazo claro y equivalente. Resta **25**, sin tope, acumulable con L1 y L2 si cada uno tiene evidencia propia. Los informes `public-audit-score-v3` (16 controles) se leen como antes. `rubricVersion` y «Metodología V3» no cambian.
+
+| Caso (dos cargas concordantes, aviso visible y leído entero) | L4 |
+|---|---|
+| Sin aviso; pago para rechazar; informativo o sin «aceptar» | no aplica |
+| Aviso sin medir, indeterminado o discordante; sin ninguna opción reconocida | no evaluado |
+| Aviso no leído entero (`first_layer_not_read`) | no evaluado |
+| Rechazo claro por su nombre (incluido «Continuar sin aceptar») | superado |
+| Texto que parece rechazo y no está en las listas, o rechazo aplicado que la capa no muestra (`first_layer_unclear`) | no evaluado |
+| «Aceptar» sin rechazo | fallado −25 |
+| Rechazo solo tras «Configurar» (`rejectBehindConfigure`) | fallado −25 |
+| Sustituto y el aviso, leído entero, lo explicaba claramente (`substituteExclusionExplained`) | no aplica; la persistencia va por L2 (dictamen 46) |
+| Sustituto que también acepta categorías opcionales (`substituteExclusionScope`: `includes_optional`) | no aplica |
+| Sustituto sin pulsar en ninguna carga (`substitute_*_not_exercised`) | No evaluada |
+| Pulsado y sin poder concluir: incompleta (`substitute_inconclusive`), cargas distintas (`substitute_discordant`) o no consta qué excluye (`substitute_scope_unknown`) | No concluyente |
+| Pulsado en las dos y no queda rastreo ni publicidad reconocidos | superado |
+| Consta que excluye todo lo no necesario y, tras pulsarlo en dos cargas limpias, independientes y concordantes, persiste | fallado −25 |
+| Ídem y ya resta en L2 (`substituteCountedInL2`) | fallado, resta 0 |
+
+«Aceptar» es solo un aceptar **global** de la lista cerrada del detector: un «aceptar» por finalidad no cuenta.
+
+**Grupos de botones** (regla de la central, lote 12; prevalece sobre lo anterior; coincidencia exacta del nombre completo):
+
+| Grupo | Botones | Efecto |
+|---|---|---|
+| A (criterio interno por confirmar) | «Solo/Únicamente … necesarias/esenciales/imprescindibles» y sus traducciones | Rechazo válido en L2 y segunda capa; en la primera capa cumple L4. Si el aviso dice que incluyen analítica u opcionales: No concluyente en L2 y L4 (`only_necessary_contradicted`) |
+| B | «Solo cookies técnicas» y variantes | En L2, solo con las condiciones del dictamen 46 |
+| C | «Aceptar necesarias», «Permitir esenciales», «Aceptar solo necesarias», «… funcionales», y los sueltos «Necesarias», «Técnicas», «Esenciales», «Funcionales» | Sustitutos del dictamen 48: sin constancia de qué excluyen y sin dos cargas no restan ni aprueban, tampoco en L2. Los nombres sueltos pueden ser una categoría del panel: no se pulsan |
+
+El identificador DOM del CMP sirve para encontrar el botón, pero manda su texto visible: un texto de B o C sigue sus
+condiciones aunque lleve identificador de rechazo; un texto que diga aceptar no se pulsa; sin texto legible vale el
+identificador.
+
+L4 resta 25 solo si a) consta que el botón pretende excluir **todas** las finalidades no necesarias y b) el seguimiento
+persiste en dos cargas limpias. «No evaluada»: no se ejecutó la interacción. «No concluyente»: se ejecutó y no permite
+concluir (estado `not_evaluated` con la observación de la tabla).
+
+Literales aprobados: con «No evaluada», «El aviso ofrecía «{botón}» en lugar de «Rechazar». En este análisis no se ha comprobado si esa opción detiene el seguimiento y la publicidad.»; comprobado y persiste, «El aviso ofrecía aceptar todas las cookies y, en lugar de «Rechazar», la opción «{botón}», sin explicar claramente qué finalidades excluía. Después de seleccionarla en dos cargas independientes, se siguieron observando tecnologías de seguimiento o publicidad. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.»
+
+**Evidencia de a)** (REJ2), en tres fuentes: el aviso (frase expresa de que se excluye todo lo no necesario: entonces
+no aplica y la persistencia va por L2); la configuración del CMP cargada por la web, leída tras el clic (Cookiebot,
+CookieYes, OneTrust; alguna opcional aceptada: no aplica); y la política de cookies, si la lectura pasiva está
+encendida (una frase que nombre el rótulo y diga que excluye todo lo no necesario; del texto solo sale un sí o no). El
+sustituto de la primera capa se pulsa en dos cargas aunque la primera no deje rastreo, salvo que el aviso ya lo explique
+o el CMP acepte opcionales.
+
+Señal nueva `consentNotice.firstLayer` (opcional): `readComplete`, `rejection` (`clear`, `functional_only`, `technical_only`, `necessary_only`, `unclear`, `none`) y `acknowledgeOnly`, y `substitute` (nombre de la lista cerrada, solo con un sustituto). Entradas publicadas en `consentInputs`: `substituteLoads` (dos valores: `tracking_continued`, `nothing_remained`, `not_exercised`), `substituteCountedInL2`, `rejectBehindConfigure`, `substituteExclusionExplained` y `substituteExclusionScope` (`all_non_necessary`, `includes_optional`, `unknown`). `substituteLoads` admite además `inconclusive`. REJ2 las deriva de `consentChoice`, salvo `rejectBehindConfigure` (fija en `false`). L2 resta 50 con «solo técnicas» o un «aceptar necesarias» cuando el aviso lo explica y dos cargas reproducen el rastreo; «funcionales» nunca resta en L2.
+
+## 12. Informes antiguos con cookies antes de elegir (dictamen 43 §2)
 
 Solo presentación web; el informe guardado no cambia. Se aplica a un informe sin nota única ni `consentNotice` que acredite `tracking_storage_before_choice` o `no_notice_unexempt_cookies_before_choice` (decidido por el abogado, sustituye a la presentación previa):
 
@@ -199,3 +261,7 @@ Solo presentación web; el informe guardado no cambia. Se aplica a un informe si
 - No hay listado de análisis anteriores que pueda enseñar esa cifra: la vista de historial se retiró (decisión del usuario, 24/12).
 
 Prueba: `inconclusive-before-choice.spec.tsx`, con un informe real.
+
+## L4 y los botones del aviso (2026-12-25, revisión dotese)
+
+Si el informe lista «Rechazar» (en `options` o en `buttons` de `consentNotice`) y la primera capa no lo da por claro, `L4` queda no evaluado (`first_layer_unclear`) y no resta. Un «rechazar» visto en una sola de las dos cargas impide `rejection: "none"`.

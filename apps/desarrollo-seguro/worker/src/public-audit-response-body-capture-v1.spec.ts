@@ -2,7 +2,8 @@ import { createServer } from "node:https";
 import { createRequire } from "node:module";
 import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { chromium } from "playwright";
+import { chromium, type CDPSession, type Page } from "playwright";
+import { repeatOnHostNetworkChange } from "./public-audit-host-network-change-fixtures.js";
 import {
   PublicAuditResponseBodyCaptureV1,
   type PublicAuditResponseCaptureMetadataV1,
@@ -243,7 +244,7 @@ describe("public audit HTTP response body capture v1", () => {
     expect(JSON.stringify(result)).not.toMatch(/private|token|secret|canary/iu);
   });
 
-  it("captures and replays a chunked HTTPS document through Chromium", async () => {
+  it("captures and replays a chunked HTTPS document through Chromium", () => repeatOnHostNetworkChange(async () => {
     const fixtureHostname = "scan-fixture.example.net";
     const canary = "response-body-canary";
     const body = `<html><body>${canary}</body></html>`;
@@ -274,22 +275,9 @@ describe("public audit HTTP response body capture v1", () => {
         isRelevant: ({ resourceType, contentType }) => resourceType === "Document" && contentType === "text/html",
         inspectChunk: async (_metadata, chunk) => { observedChunks.push(Buffer.from(chunk).toString("utf8")); },
       });
-      const captured = new Promise<unknown>((resolve, reject) => {
-        session.on("Fetch.requestPaused", (payload) => {
-          if (payload.responseStatusCode === undefined || payload.responseHeaders === undefined) {
-            reject(new Error("fixture_response_event_incomplete"));
-            return;
-          }
-          const event = payload as unknown as PublicAuditResponsePausedEventV1;
-          void capture.handle(event, "before_consent").then((result) => {
-            if (result.status === "captured") resolve(result);
-            else if (result.status !== "continued") reject(new Error("fixture_response_capture_failed"));
-          }, reject);
-        });
-      });
-      await session.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Response" }] });
-      const navigation = page.goto(`https://${fixtureHostname}:${address.port}/`, { waitUntil: "domcontentloaded" });
-      const [captureResult] = await Promise.all([captured, navigation]);
+      const captureResult = await navigateAndCapture(
+        session, page, `https://${fixtureHostname}:${address.port}/`, capture,
+      );
 
       expect(captureResult).toEqual({ status: "captured", byteLength: Buffer.byteLength(body) });
       expect(observedChunks.join("")).toBe(body);
@@ -303,9 +291,9 @@ describe("public audit HTTP response body capture v1", () => {
       await browser?.close().catch(() => undefined);
       if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-  }, 30_000);
+  }), 30_000);
 
-  it("replays a gzip-encoded HTTPS response with the original content intact", async () => {
+  it("replays a gzip-encoded HTTPS response with the original content intact", () => repeatOnHostNetworkChange(async () => {
     const fixtureHostname = "scan-fixture.example.net";
     const canary = "compressed-response-canary";
     const body = `<html><body>${canary}</body></html>`;
@@ -336,22 +324,9 @@ describe("public audit HTTP response body capture v1", () => {
         isRelevant: ({ resourceType, contentType }) => resourceType === "Document" && contentType === "text/html",
         inspectChunk: async (_metadata, chunk) => { observedChunks.push(Buffer.from(chunk)); },
       });
-      const captured = new Promise<unknown>((resolve, reject) => {
-        session.on("Fetch.requestPaused", (payload) => {
-          if (payload.responseStatusCode === undefined || payload.responseHeaders === undefined) {
-            reject(new Error("fixture_response_event_incomplete"));
-            return;
-          }
-          const pausedEvent = payload as unknown as PublicAuditResponsePausedEventV1;
-          void capture?.handle(pausedEvent, "before_consent").then((result) => {
-            if (result?.status === "captured") resolve(result);
-            else if (result?.status !== "continued") reject(new Error("fixture_response_capture_failed"));
-          }, reject);
-        });
-      });
-      await session.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Response" }] });
-      const navigation = page.goto(`https://${fixtureHostname}:${address.port}/`, { waitUntil: "domcontentloaded" });
-      const [captureResult] = await Promise.all([captured, navigation]);
+      const captureResult = await navigateAndCapture(
+        session, page, `https://${fixtureHostname}:${address.port}/`, capture,
+      );
 
       expect(captureResult).toEqual({ status: "captured", byteLength: Buffer.byteLength(body) });
       expect(Buffer.concat(observedChunks).toString("utf8")).toBe(body);
@@ -364,7 +339,7 @@ describe("public audit HTTP response body capture v1", () => {
       await browser?.close().catch(() => undefined);
       if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-  }, 30_000);
+  }), 30_000);
 
   function configureStream(body: Buffer): void {
     let read = false;
@@ -389,4 +364,43 @@ function event(overrides: Partial<PublicAuditResponsePausedEventV1> = {}): Publi
     responseHeaders: HTML_HEADERS,
     ...overrides,
   };
+}
+
+/** Navega con la intercepcion activa y devuelve el resultado de la captura. */
+async function navigateAndCapture(
+  session: CDPSession,
+  page: Page,
+  url: string,
+  capture: PublicAuditResponseBodyCaptureV1,
+): Promise<unknown> {
+  let incompleteEvent: string | undefined;
+  const captured = new Promise<unknown>((resolve, reject) => {
+    session.on("Fetch.requestPaused", (payload) => {
+      if (payload.responseStatusCode === undefined || payload.responseHeaders === undefined) {
+        incompleteEvent = `fixture_response_event_incomplete: resourceType=${payload.resourceType} ` +
+          `responseErrorReason=${payload.responseErrorReason ?? "ausente"}`;
+        // Se libera la peticion para que la navegacion diga el codigo net:: concreto.
+        session.send("Fetch.continueRequest", { requestId: payload.requestId }).catch(reject);
+        return;
+      }
+      void capture.handle(payload as unknown as PublicAuditResponsePausedEventV1, "before_consent").then((result) => {
+        if (result.status === "captured") resolve(result);
+        else if (result.status !== "continued") {
+          reject(new Error(`fixture_response_capture_failed: status=${result.status} reasonCode=${result.reasonCode}`));
+        }
+      }, reject);
+    });
+  });
+  await session.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Response" }] });
+  const navigation = page.goto(url, { waitUntil: "domcontentloaded" }).then(
+    () => {
+      if (incompleteEvent) throw new Error(incompleteEvent);
+    },
+    (error: unknown) => {
+      if (incompleteEvent) throw new Error(`${incompleteEvent} navigationError=${String(error)}`, { cause: error });
+      throw error;
+    },
+  );
+  const [captureResult] = await Promise.all([captured, navigation]);
+  return captureResult;
 }
