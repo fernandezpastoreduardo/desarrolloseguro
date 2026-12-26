@@ -521,3 +521,6 @@ Textos RS-1 a RS-15 en [`public-audit-v2-report-redesign.md`](public-audit-v2-re
 | RS-2 | Bajo la nota, cuando una parte falta solo porque no se pudo probar el rechazo (sin alternativa de pago como motivo) | «Falta la parte de {Parte}: no pudimos comprobar qué ocurre después de rechazar.» | Publicable tras revisión (RD-1). |
 | RD-3a | Encabezado del bloque de hallazgos jurídicos, con un solo hallazgo | «1 hallazgo jurídico acreditado» (el plural «N hallazgos jurídicos acreditados» ya estaba en el recuento) | Publicable tras revisión (RD-3). |
 | RS-8 | «Notas por partes», encabezado del grupo de filas que no mueven la nota | «Aún no puntúan: no cambian la nota» | Publicable tras revisión (RD-4). |
+| RS-9 | Encabezado del consejo a quien visita | «Qué puedes hacer» | Publicable tras revisión (RD-7). |
+| RS-10 | Aviso con aceptar, pagar y «Configurar», sin hallazgo acreditado | «Además de aceptar o pagar, el aviso tenía la opción «Configurar». No comprobamos qué ocurre al usarla.» | Publicable tras revisión (RD-7). |
+| RS-15 | Hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar; enlace a `https://sedeaepd.gob.es/` | «Puedes reclamar ante la Agencia Española de Protección de Datos (AEPD).» | Publicable tras revisión (RD-7, R13). |

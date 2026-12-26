@@ -1,6 +1,6 @@
 # V2: rediseño del informe público (resumen y vistas por tema)
 
-Estado: **en implementación** (2026-12-26): RD-1, RD-3 y RD-4 hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
+Estado: **en implementación** (2026-12-26): RD-1, RD-3, RD-4 y RD-7 hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
 
 ## 1. Decisiones del usuario (2026-12-26)
 
@@ -117,6 +117,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 
 - **Alcance:** bloque del resumen para quien visita (R3). Dos consejos, excluyentes y en este orden: (1) con un hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar, **solo** RS-15 (R13), con enlace a la sede de la AEPD (`https://sedeaepd.gob.es/`, comprobarlo en un navegador al implementar); (2) si no lo hay, RS-10, cuando el aviso ofrecía aceptar y pagar y además «Configurar». Sin consejo aplicable, no se pinta el bloque. Las peticiones a terceros sin hallazgo acreditado no activan RS-15 (P13).
 - Este bloque no usa los «Qué hacer» del titular (R12).
+- **Hecho:** `visitor-advice-presenter.ts` activa RS-15 con cualquier hallazgo `tracking_*` acreditado y jurídico. `no_notice_unexempt_cookies_before_choice` no lo activa: la especificación dice «de seguimiento» y queda pendiente de decidir.
 - **Archivos:** nuevos `…/report/blocks/visitor-advice-{presenter,block}.ts(x)` y `…/copy/visitor-advice-copy.ts`.
 - **Aceptación:** cada consejo declara la observación que lo activa; prueba negativa sin ella; ningún consejo afirma el efecto de una opción no probada; con RS-15 no sale ningún otro consejo, y el texto no menciona sanciones, multas, protección del navegador ni ejercicio de derechos; el enlace es un `a` normal, sin parámetros con datos del informe.
 

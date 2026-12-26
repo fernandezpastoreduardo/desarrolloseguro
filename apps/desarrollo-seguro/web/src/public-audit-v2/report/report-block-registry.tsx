@@ -28,6 +28,8 @@ import { PERFORMANCE_BLOCK_ORDER, selectPerformance, type PerformanceModel } fro
 import { selectNoticeState, type NoticeState } from "./blocks/notice-state.js";
 import { LegitimateInterestBlock } from "./blocks/legitimate-interest-block.js";
 import { selectLegitimateInterestOptions, type LegitimateInterestModel } from "./blocks/legitimate-interest-presenter.js";
+import { VisitorAdviceBlock } from "./blocks/visitor-advice-block.js";
+import { selectVisitorAdvice, type VisitorAdviceModel } from "./blocks/visitor-advice-presenter.js";
 
 /** Liga una definición con su modelo: el tipo `M` queda encapsulado. */
 export function bindReportBlock<M>(definition: ReportBlockDefinition<M>): BoundReportBlock {
@@ -52,6 +54,10 @@ function selectBrowserEvidence(report: PublicAuditReport): EvidenceModel | null 
 
 /** Orden actual de lectura del informe. Añadir un bloque es añadir una definición aquí. */
 export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
+  bindReportBlock<VisitorAdviceModel>({
+    id: "visitor-advice", order: 10, select: selectVisitorAdvice,
+    Component: ({ model }) => <VisitorAdviceBlock model={model} />,
+  }),
   bindReportBlock<PublicAuditReport>({
     id: "timeline", order: 150, select: (report) => report,
     Component: ({ model }) => <MethodBlock model={selectMethod(model)} />,
