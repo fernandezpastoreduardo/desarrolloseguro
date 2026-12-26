@@ -1,4 +1,4 @@
-import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, PERSISTS_AFTER_REJECT, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
+import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, PERSISTS_AFTER_REJECT, IDENTIFIER_AFTER_REJECT, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
 import type { KeyPointText } from "../../copy/key-points-copy.js";
 import { TRANSPARENCY_COPY, TRANSPARENCY_SIGNAL_TEXTS } from "../../copy/transparency-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
@@ -102,7 +102,18 @@ function pointOf(finding: Finding, report: PublicAuditReport): KeyPoint {
 function textOf(finding: Finding, report: PublicAuditReport): KeyPointText | undefined {
   if (finding.findingCode === "tracking_storage_before_choice") return TRACKING_BEFORE_CHOICE_BY_NOTICE[selectNoticeState(report)];
   if (finding.findingCode === "tracking_storage_persists_after_reject") return PERSISTS_AFTER_REJECT(storageNoun(finding, report));
+  if (finding.findingCode === "tracking_identifier_after_reject") return IDENTIFIER_AFTER_REJECT(recipientsOf(finding, report));
   return KEY_POINT_BY_FINDING_CODE[finding.findingCode];
+}
+
+/** Nombres de los destinatarios tal como el informe ya los publica antes de elegir; sin ellos no se nombra ninguno. */
+function recipientsOf(finding: Finding, report: PublicAuditReport): string[] {
+  const ids = new Set(report.evidence.flatMap((row) =>
+    finding.evidenceRefs.includes(row.evidenceRef) && row.type === "identifier_transmission" ? [row.providerId] : []));
+  const loads = "beforeChoiceConnections" in report ? report.beforeChoiceConnections?.loads ?? [] : [];
+  const published = loads.flatMap(({ rows, stored }) => [...rows, ...stored]);
+  return [...new Set(published.flatMap(({ providerId, provider }) =>
+    providerId !== null && provider !== null && ids.has(providerId) ? [provider] : []))];
 }
 
 /** «cookies» solo si todas las filas observadas tras rechazar son cookies; si no está probado, «tecnologías». */

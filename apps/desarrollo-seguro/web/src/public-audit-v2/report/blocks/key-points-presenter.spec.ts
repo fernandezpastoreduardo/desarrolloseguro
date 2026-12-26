@@ -140,3 +140,23 @@ describe("selectKeyPoints: Transparencia arriba", () => {
     expect(selectKeyPoints(withFindings([])).notes).toEqual([]);
   });
 });
+
+describe("identificador enviado después de rechazar", () => {
+  const sentAfterReject = (extra: object = {}) => {
+    const found = finding("tracking_identifier_after_reject", "grave", "legal", 3);
+    const evidence = [{ type: "identifier_transmission", phase: "rejected", evidenceRef: "ev-0", providerId: "google-analytics" }];
+    return selectKeyPoints({ ...withFindings([{ ...found, evidenceRefs: ["ev-0"] } as Finding]), evidence, ...extra } as unknown as Report).points[0]!;
+  };
+
+  it("dice en llano qué se envía y a quién, sin afirmar que se recibiera", () => {
+    const beforeChoiceConnections = { version: 1, loads: [{ rows: [{ providerId: "google-analytics", provider: "Google Analytics" }], stored: [] }] };
+    expect(sentAfterReject({ beforeChoiceConnections })).toMatchObject({
+      title: "Se sigue enviando un identificador después de rechazar",
+      happens: "Después de seleccionar «Rechazar», la página generó peticiones dirigidas a Google Analytics que contenían un identificador ya guardado en el navegador.",
+    });
+  });
+
+  it("sin nombre de proveedor publicado no lo inventa", () => {
+    expect(sentAfterReject().happens).toContain("dirigidas a un proveedor de seguimiento ");
+  });
+});

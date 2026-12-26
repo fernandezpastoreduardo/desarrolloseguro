@@ -483,3 +483,12 @@ Constantes en `before-choice-connections-copy.ts`: `RECAPTCHA_NOT_CONFIRMED`; `O
 | Id | Dónde | Texto | Estado |
 | --- | --- | --- | --- |
 | PAGO-1 | Bajo «Notas por partes», cuando Privacidad tiene nota y P2 a P4 no se probaron porque rechazar exigía pagar | «Privacidad: En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.» | Literal del dictamen 53, punto 12; su colocación junto a una nota es provisional. La cifra solo recoge lo observado antes de elegir. |
+
+## Identificador enviado después de rechazar, en llano (V4, 2026-12-26; provisionales)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| GA-1 | `web/src/public-audit-v2/copy/key-points-copy.ts`, «Lo más importante», hallazgo `tracking_identifier_after_reject` | «Se sigue enviando un identificador después de rechazar» | Provisional. |
+| GA-2 | Ídem, qué pasa y qué hacer | «Después de seleccionar «Rechazar», la página generó peticiones dirigidas a {proveedor o «un proveedor de seguimiento»} que contenían un identificador ya guardado en el navegador.» / «Revisar que el rechazo detenga esos envíos.» | Provisional. |
+
+- **Por confirmar:** el texto publicado del hallazgo `tracking_identifier_after_reject` dice «se acreditó … la transmisión de un identificador a un proveedor». Desde V4 ese hallazgo puede apoyarse en peticiones que el análisis bloqueó antes de su entrega (dos cargas), y entonces solo está acreditado el intento. No se ha cambiado.

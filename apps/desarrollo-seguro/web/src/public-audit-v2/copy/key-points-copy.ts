@@ -114,3 +114,10 @@ export const FALLBACK_TODO = {
   legal: "Revisar con quien gestione la web cómo funcionan el aviso de cookies y las herramientas de seguimiento; el detalle está más abajo.",
   technical: "Consultar el detalle más abajo y trasladarlo a quien administre la web.",
 } as const;
+
+/** Textos provisionales (lista del abogado, GA-1 y GA-2): lo acreditado es la petición, no su recepción. */
+export const IDENTIFIER_AFTER_REJECT = (recipients: readonly string[]): KeyPointText => ({
+  title: "Se sigue enviando un identificador después de rechazar",
+  happens: `Después de seleccionar «Rechazar», la página generó peticiones dirigidas a ${recipients.length === 0 ? "un proveedor de seguimiento" : recipients.join(" y ")} que contenían un identificador ya guardado en el navegador.`,
+  todo: "Revisar que el rechazo detenga esos envíos.",
+});
