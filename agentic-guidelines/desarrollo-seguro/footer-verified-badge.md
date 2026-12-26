@@ -21,8 +21,8 @@ de sellos ya existente.
   existente. No mostrar una copia estática que pueda parecer certificada.
 - La emisión del token sigue siendo una operación explícita de producción y
   requiere una certificación activa con informe vigente. El token público se
-  inserta en el HTML del sitio y caduca o puede revocarse según el ciclo del
-  sistema (30 días).
+  inserta en el HTML del sitio y no caduca; puede revocarse (ver
+  [`report-badge-validity.md`](report-badge-validity.md)).
 - Ajustar las políticas CSP de las páginas afectadas para permitir el script
   local, la conexión same-origin y la imagen `blob:` usada por el widget, sin
   relajar otras directivas.
@@ -77,6 +77,21 @@ Texto de la ficha cuando no es posible confirmar el distintivo (título: «Estad
 > En este momento no ha sido posible confirmar la validez del distintivo de DesarrolloSeguro asociado a este sitio web.
 >
 > Esta circunstancia no acredita por sí misma la existencia de incumplimientos ni permite determinar si el distintivo ha sido suspendido o retirado.
+
+La página `verificar.html` aplica esta ficha así. No recibe el motivo de una
+revocación ni distingue suspensión de informe no fresco, por lo que no afirma
+más de lo que sabe. El mensaje es siempre el texto anterior y el título depende
+del código de la verificación:
+
+| Código | Título |
+|---|---|
+| `network_failure` | «Verificación no disponible» |
+| `report_not_current` | «Verificación pendiente» |
+| `badge_expired`, `badge_revoked`, `redirect_not_valid`, `hostname_not_authorized` y cualquier otro | «Estado del sello no verificable» |
+
+Las denominaciones «Token de verificación expirado», «Sello retirado» y
+«Sello retirado por imposibilidad de verificación» no se usan: los tokens no
+caducan y la revocación no registra motivo.
 
 ### Panel privado del titular
 

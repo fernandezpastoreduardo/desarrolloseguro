@@ -169,11 +169,35 @@ crea `install-backup.sh`). Solo guarda el tipo, un identificador interno y la fe
 
     sudo DS_OPS_SUPPRESSION_REGISTRY=/etc/ds-backup/suppressions.tsv /opt/desarrollo-seguro/ops/scripts/ops/suppression-registry.sh add scan_run_deleted <uuid>
 
-Tipos: `evidence_withdrawn` (`<uuid run>:<uuid evidencia>`), `scan_run_deleted`, `public_report_deleted` (uuid) y `domain_opted_out`
-(hostname). Al restaurar, `db-backup-restore.sh` vuelve a aplicarlas todas antes de dar la base por lista; si falta el registro, tiene
+Tipos: `evidence_withdrawn` (`<uuid run>:<uuid evidencia>`), `scan_run_deleted`, `public_report_deleted` (uuid) `domain_opted_out`
+(hostname), `badge_revoked` (huella del token de un sello) y `domain_badges_revoked` (hostname). Al restaurar, `db-backup-restore.sh` vuelve a aplicarlas todas antes de dar la base por lista; si falta el registro, tiene
 una entrada rara o falla, la restauración no vale (se borra la base nueva) y no se debe abrir el servicio. La copia restaurada solo sirve
 para recuperar el servicio. Cada entrada se conserva hasta que caduque la última copia que pueda contener el dato; `suppression-registry.sh prune`
 retira las vencidas.
+
+### Sellos revocados: no reaparecen
+
+Usan el mismo registro.
+
+El sello no caduca, así que una copia anterior a una revocación lo traería de vuelta. Las revocaciones se anotan en un
+registro **fuera de la base y de las copias** (`/etc/ds-backup/suppressions.tsv`; solo fecha, tipo y huella del token o
+dominio). La copia diaria lo completa sola y `db-backup-restore.sh` lo vuelve a aplicar en la base restaurada antes de darla
+por lista: espera a ver `backup_restore=ok ... suppressions_applied=N`. Si falta el registro, tiene una entrada rara o no se
+puede aplicar, la restauración no vale y no se debe abrir el servicio.
+
+**Pasos manuales en un servidor con la copia ya instalada** (una vez, como administrador; nada de esto es automático):
+
+1. Añade a `/etc/ds-backup/ds-backup.env` la línea `DS_OPS_SUPPRESSION_REGISTRY=/etc/ds-backup/suppressions.tsv`.
+2. Desde el checkout de la release nueva, ejecuta `sudo bash scripts/ops/install-backup.sh --apply`: crea el registro vacío y
+   actualiza los scripts instalados.
+3. Lanza una copia (`sudo systemctl start ds-backup.service`) y comprueba en el journal `suppression_registry=synced`.
+4. Guarda una copia del registro fuera del servidor junto con las copias: si el servidor se pierde, se pierde con él.
+
+Para restaurar, `DS_OPS_SUPPRESSION_REGISTRY` debe estar definida (la carga `ds-backup.env`). Si la base en uso ya no existe,
+las revocaciones hechas después de la última copia diaria no están en el registro: vuelve a revocar el dominio, o anótalo a
+mano antes de restaurar (una línea por cada dominio, también el alias `www.`):
+
+    sudo DS_OPS_SUPPRESSION_REGISTRY=/etc/ds-backup/suppressions.tsv /opt/desarrollo-seguro/ops/scripts/ops/suppression-registry.sh add domain_badges_revoked grumphya.com
 
 ### Después de restaurar
 
@@ -195,6 +219,8 @@ retira las vencidas.
 | `reason=sha256_mismatch` | La copia no coincide con su manifiesto (alterada o corrupta) | No la uses; toma otra copia |
 | `reason=copy_not_verified` | La copia no se verificó | Usa otra; solo con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` si no hay otra y entiendes el riesgo |
 | `reason=manifest_missing` / `manifest_sha256_missing` / `sha256_mismatch` | Falta el manifiesto o su hash, o el fichero cifrado no coincide con él (dañado o truncado) | Usa otra copia: la restauración se niega siempre, también con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` |
+| `reason=suppression_registry_unavailable` / `suppression_entry_invalid` | Falta el registro de revocaciones, sus permisos son abiertos o tiene una línea rara | Recupera el registro; no restaures sin él |
+| `reason=suppressions_not_applied` | No se pudieron reaplicar las revocaciones; la base nueva queda borrada | No abras el servicio; avisa a quien mantiene el código |
 | `reason=restore_failed` | El volcado no se pudo cargar | Prueba con otra copia; revisa que la versión de PostgreSQL sea la misma |
 | `reason=target_exists` | Ya hay una base con ese nombre | Elige otro nombre; el script nunca sobrescribe |
 | `reason=schema_mismatch` (en la copia diaria) | El esquema restaurado no coincide con el original | Mira `db-….schema-diff` (solo DDL) y avisa a quien mantiene el código |

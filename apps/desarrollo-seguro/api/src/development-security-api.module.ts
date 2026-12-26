@@ -102,6 +102,7 @@ export class DevelopmentSecurityHealthController {
           issue: (record) => database.scanStore.issueReportBadge(record),
           verify: (input) => database.scanStore.verifyReportBadge(input),
           revoke: (input) => database.scanStore.revokeReportBadge(input),
+          revokeByHostnames: (input) => database.scanStore.revokeReportBadgesByHostnames(input),
         }),
     },
   ],

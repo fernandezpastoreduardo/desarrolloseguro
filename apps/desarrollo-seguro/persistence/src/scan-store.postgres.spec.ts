@@ -72,7 +72,7 @@ describePostgres.sequential("PostgresScanStore", () => {
     await pool.query(
       `TRUNCATE ds_scan_metrics, ds_check_results, ds_scan_runs,
        ds_scan_jobs, ds_domains, ds_scan_provider_catalog_versions,
-       ds_provider_catalog_active, ds_provider_catalog_refresh_runs CASCADE`,
+       ds_provider_catalog_active, ds_provider_catalog_refresh_runs, ds_report_badges CASCADE`,
     );
     await store.ensureDomain(TEST_HOSTNAME, "monitored", TEST_PROFILE);
     await pool.query(
@@ -617,15 +617,119 @@ describePostgres.sequential("PostgresScanStore", () => {
       },
     });
     const tokenHash = "a".repeat(64);
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    await expect(store.issueReportBadge({ hostname, reportId, tokenHash, expiresAt })).resolves.toBe(true);
-    await expect(store.issueReportBadge({ hostname: "other.example", reportId, tokenHash: "b".repeat(64), expiresAt })).resolves.toBe(false);
+    await expect(store.issueReportBadge({ hostname, reportId, tokenHash })).resolves.toBe(true);
+    await expect(store.issueReportBadge({ hostname: "other.example", reportId, tokenHash: "b".repeat(64) })).resolves.toBe(false);
     await expect(store.verifyReportBadge({ hostname: "other.example", reportId, tokenHash, at: new Date() })).resolves.toBe("redirect_not_valid");
     await expect(store.verifyReportBadge({ hostname, reportId, tokenHash, at: new Date() })).resolves.toBe("verified");
-    await expect(store.verifyReportBadge({ hostname, reportId, tokenHash, at: new Date(expiresAt.getTime() + 1) })).resolves.toBe("badge_expired");
+    await expect(store.verifyReportBadge({ hostname, reportId, tokenHash: "0".repeat(64), at: new Date() })).resolves.toBe("badge_expired");
     await expect(store.revokeReportBadge({ hostname, reportId, tokenHash, at: new Date() })).resolves.toBe(true);
     await expect(store.verifyReportBadge({ hostname, reportId, tokenHash, at: new Date() })).resolves.toBe("badge_revoked");
+  });
+
+  describe("report badge validity", () => {
+    const hostname = "badge-validity.example.net";
+    const tokenHash = "9".repeat(64);
+
+    const certify = async (completedAt: Date): Promise<string> => {
+      await store.ensureDomain(hostname, "on_demand", "domain-v3");
+      await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+      const job = await store.claimNextScan(new Date(), TEST_LEASE_MS);
+      if (!job) throw new Error("expected_claimed_badge_validity_scan");
+      const reportId = await store.completeScan({
+        jobId: job.id,
+        leaseToken: job.leaseToken,
+        hostname,
+        profileVersion: "domain-v3",
+        scannerVersion: TEST_SCANNER,
+        startedAt: new Date(completedAt.getTime() - 1_000),
+        completedAt,
+        verdict: "pass",
+        scope: ["/"],
+        checks: makeEligibleDomainV3Checks(),
+        metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 0 },
+      });
+      await pool.query(
+        "UPDATE ds_scan_jobs SET queued_at = clock_timestamp() - interval '25 hours' WHERE id = $1",
+        [job.id],
+      );
+      return reportId;
+    };
+
+    const issue = async (reportId: string): Promise<void> => {
+      await expect(store.issueReportBadge({ hostname, reportId, tokenHash })).resolves.toBe(true);
+    };
+
+    const verify = (reportId: string) =>
+      store.verifyReportBadge({ hostname, reportId, tokenHash, at: new Date() });
+
+    // Envejece el sello como si hubieran pasado los días indicados.
+    const age = async (days: number): Promise<void> => {
+      await pool.query(
+        "UPDATE ds_report_badges SET issued_at = issued_at - make_interval(days => $1) WHERE token_hash = $2",
+        [days, tokenHash],
+      );
+    };
+
+    it("stays verified 31 days after issuance while the certification is active and fresh", async () => {
+      const reportId = await certify(new Date(Date.now() - 60_000));
+      await issue(reportId);
+      await age(31);
+
+      await expect(verify(reportId)).resolves.toBe("verified");
+    });
+
+    it("survives the purge of its issuing report and can still be revoked", async () => {
+      const issuingReportId = await certify(new Date(Date.now() - 10 * 60_000));
+      await issue(issuingReportId);
+      const currentReportId = await certify(new Date(Date.now() - 60_000));
+      // Los informes son inmutables por trigger; solo el superusuario de la prueba los envejece.
+      const ager = await pool.connect();
+      try {
+        await ager.query("SET session_replication_role = replica");
+        await ager.query(
+          `UPDATE ds_scan_runs
+           SET started_at = started_at - interval '100 days', completed_at = completed_at - interval '100 days',
+               expires_at = expires_at - interval '100 days'
+           WHERE id = $1`,
+          [issuingReportId],
+        );
+        await ager.query("SET session_replication_role = origin");
+      } finally {
+        ager.release();
+      }
+      await pool.query("SELECT ds_purge_expired_reports(now() - interval '91 days')");
+      await expect(pool.query("SELECT 1 FROM ds_scan_runs WHERE id = $1", [issuingReportId]))
+        .resolves.toMatchObject({ rowCount: 0 });
+
+      await expect(verify(currentReportId)).resolves.toBe("verified");
+
+      await pool.query("UPDATE ds_beta_certifications SET state = 'suspended' WHERE hostname = $1", [hostname]);
+      await expect(verify(currentReportId)).resolves.toBe("report_not_current");
+      await pool.query("UPDATE ds_beta_certifications SET state = 'active' WHERE hostname = $1", [hostname]);
+
+      await expect(
+        store.revokeReportBadge({ hostname, reportId: issuingReportId, tokenHash, at: new Date() }),
+      ).resolves.toBe(true);
+      await expect(verify(currentReportId)).resolves.toBe("badge_revoked");
+    });
+
+    it("revokes every badge of the given hostnames without knowing tokens or report ids", async () => {
+      const insert = async (badgeHostname: string, hash: string) => pool.query(
+        "INSERT INTO ds_report_badges(token_hash, hostname, report_id) VALUES ($1, $2, gen_random_uuid())",
+        [hash, badgeHostname],
+      );
+      await insert("grumphya.com", "1".repeat(64));
+      await insert("www.grumphya.com", "2".repeat(64));
+      await insert("desarrolloseguro.org", "3".repeat(64));
+      const hostnames = ["grumphya.com", "www.grumphya.com"];
+
+      await expect(store.revokeReportBadgesByHostnames({ hostnames, at: new Date() })).resolves.toBe(2);
+      await expect(store.revokeReportBadgesByHostnames({ hostnames, at: new Date() })).resolves.toBe(0);
+      await expect(
+        pool.query("SELECT hostname FROM ds_report_badges WHERE revoked_at IS NULL"),
+      ).resolves.toMatchObject({ rows: [{ hostname: "desarrolloseguro.org" }] });
+    });
   });
 
   it("round-trips the complete 14-criterion internal audit summary for Grumphya", async () => {
@@ -977,7 +1081,7 @@ describePostgres.sequential("PostgresScanStore", () => {
     );
     expect(certification.rows[0]).toEqual({ state: "pending", latest_assessment_status: "pending" });
     await expect(
-      store.issueReportBadge({ hostname, reportId, tokenHash: "c".repeat(64), expiresAt: new Date(Date.now() + 86_400_000) }),
+      store.issueReportBadge({ hostname, reportId, tokenHash: "c".repeat(64) }),
     ).resolves.toBe(false);
   });
 
@@ -1029,8 +1133,7 @@ describePostgres.sequential("PostgresScanStore", () => {
     });
 
     const tokenHash = "d".repeat(64);
-    const expiresAt = new Date(Date.now() + 86_400_000);
-    await expect(store.issueReportBadge({ hostname, reportId: eligibleReportId, tokenHash, expiresAt })).resolves.toBe(true);
+    await expect(store.issueReportBadge({ hostname, reportId: eligibleReportId, tokenHash })).resolves.toBe(true);
 
     const blockedChecks = makeEligibleDomainV3Checks().map((check) =>
       check.controlId === "DS-TLS-01"
@@ -1077,7 +1180,7 @@ describePostgres.sequential("PostgresScanStore", () => {
     await expect(
       store.verifyReportBadge({ hostname, reportId: reactivatedReportId, tokenHash, at: new Date() }),
     ).resolves.toBe("verified");
-    await expect(store.issueReportBadge({ hostname, reportId: reactivatedReportId, tokenHash: "e".repeat(64), expiresAt })).resolves.toBe(true);
+    await expect(store.issueReportBadge({ hostname, reportId: reactivatedReportId, tokenHash: "e".repeat(64) })).resolves.toBe(true);
   });
 
   it("keeps an active certification and badge during a pending reassessment", async () => {
@@ -1115,7 +1218,6 @@ describePostgres.sequential("PostgresScanStore", () => {
     );
     const pendingReportId = await completeAt(new Date(Date.now() - 10 * 60 * 1000), pendingChecks, "inconclusive");
     const tokenHash = "f".repeat(64);
-    const expiresAt = new Date(Date.now() + 86_400_000);
 
     await expect(
       pool.query("SELECT state, latest_assessment_status, certified_report_id FROM ds_beta_certifications WHERE hostname = $1", [hostname]),
@@ -1123,7 +1225,7 @@ describePostgres.sequential("PostgresScanStore", () => {
       rows: [{ state: "active", latest_assessment_status: "pending", certified_report_id: eligibleReportId }],
     });
     expect(pendingReportId).not.toBe(eligibleReportId);
-    await expect(store.issueReportBadge({ hostname, reportId: eligibleReportId, tokenHash, expiresAt })).resolves.toBe(true);
+    await expect(store.issueReportBadge({ hostname, reportId: eligibleReportId, tokenHash })).resolves.toBe(true);
     await expect(store.verifyReportBadge({ hostname, reportId: eligibleReportId, tokenHash, at: new Date() })).resolves.toBe("verified");
     await expect(
       store.verifyReportBadge({

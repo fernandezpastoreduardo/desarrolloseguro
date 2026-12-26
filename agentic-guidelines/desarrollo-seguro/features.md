@@ -283,7 +283,8 @@ La migración 023 conserva una certificación por dominio y política. Los estad
 `pending`, `active` y `suspended` se derivan al completar un informe; los
 eventos de transición quedan registrados sin guardar contenido sensible.
 El sello se emite para una identidad de dominio con certificación `active` y
-un informe certificado vigente. El token, con vencimiento de 30 días, queda
+un informe certificado vigente. El token, sin vencimiento propio (ver
+[`report-badge-validity.md`](report-badge-validity.md)), queda
 asociado a la identidad canónica del dominio; no queda fijado para siempre al
 UUID que existía al emitirlo. En cada verificación, el widget obtiene el
 `certifiedReportId` vigente desde el estado público y la API comprueba que ese

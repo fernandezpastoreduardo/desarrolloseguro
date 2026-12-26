@@ -32,6 +32,14 @@ export async function issueReportBadge(reportId, issuerToken, fetchImpl = fetch,
   return payload;
 }
 
+export async function readBadgeIssuerToken() {
+  const fileStats = await stat(BADGE_ISSUER_SECRET_PATH);
+  if (!fileStats.isFile() || fileStats.uid !== 0 || (fileStats.mode & 0o077) !== 0) {
+    throw new Error("report_badge_issuer_secret_permissions_invalid");
+  }
+  return (await readFile(BADGE_ISSUER_SECRET_PATH, "utf8")).trim();
+}
+
 async function main() {
   const reportId = process.argv[2];
   const hostname = process.argv[3] ?? "grumphya.com";
@@ -39,11 +47,7 @@ async function main() {
     !["grumphya.com", "www.grumphya.com", "desarrolloseguro.org"].includes(hostname)) {
     throw new Error("usage: node scripts/issue-report-badge.mjs <real-report-uuid> [hostname]");
   }
-  const fileStats = await stat(BADGE_ISSUER_SECRET_PATH);
-  if (!fileStats.isFile() || fileStats.uid !== 0 || (fileStats.mode & 0o077) !== 0) {
-    throw new Error("report_badge_issuer_secret_permissions_invalid");
-  }
-  const issuerToken = (await readFile(BADGE_ISSUER_SECRET_PATH, "utf8")).trim();
+  const issuerToken = await readBadgeIssuerToken();
   const badge = await issueReportBadge(reportId, issuerToken, fetch, hostname);
   process.stdout.write(`${JSON.stringify(badge, null, 2)}\n`);
 }
@@ -61,7 +65,7 @@ function isIssuedBadge(value, reportId) {
     typeof value.token === "string" && BADGE_TOKEN_PATTERN.test(value.token) &&
     verifyUrl.origin === "https://desarrolloseguro.org" &&
     verifyUrl.pathname === "/desarrollo-seguro/verificar.html" &&
-    verifyUrl.hash.includes(value.token) && typeof value.expiresAt === "string";
+    verifyUrl.hash.includes(value.token);
 }
 
 function isRecord(value) {

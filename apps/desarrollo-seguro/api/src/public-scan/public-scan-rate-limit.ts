@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
   ServiceUnavailableException,
 } from "@nestjs/common";
@@ -32,7 +33,7 @@ type ResponseContext = {
 
 @Injectable()
 export class PublicScanRateLimitGuard implements CanActivate {
-  constructor(private readonly limiter: PublicScanRateLimiter) {}
+  constructor(@Inject(PublicScanRateLimiter) private readonly limiter: PublicScanRateLimiter) {}
 
   canActivate(context: ExecutionContext): boolean {
     const http = context.switchToHttp();
