@@ -57,6 +57,7 @@ import {
   stopPrivacyProxyAndReadStats,
   waitForBrokerReady,
   waitForPrivacyProxy,
+  type PrivacyProxyStats,
 } from "./runtime-egress-lifecycle.js";
 import { withUnverifiedEgress } from "./public-audit-v2-unverified-egress.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
@@ -685,7 +686,17 @@ export async function runPublicAuditV2BrowserObservation(
         visualEvidence: input.visualEvidence === true,
         transparency: input.transparency === true,
       }).observation;
-    if (proxyStats === null) result = withUnverifiedEgress(result as PublicAuditV2BrowserObservation);
+    const rejected = proxyStats?.rejectedConnections ?? 0;
+    if (rejected > 0) {
+      process.stderr.write(`${JSON.stringify({
+        type: "privacy_proxy_connections_rejected", rejectedConnections: rejected, kind: requestKindOf(input),
+        requestId: input.requestId, ...(input.jobId === undefined ? {} : { jobId: input.jobId }),
+      })}\n`);
+    }
+    // Rendimiento y accesibilidad son filas, no una observación: quedan solo anotadas arriba.
+    if (input.performance !== true && input.accessibility !== true && (proxyStats === null || rejected > 0)) {
+      result = withUnverifiedEgress(result as PublicAuditV2BrowserObservation, rejected > 0);
+    }
   } catch (error) {
     operationError = error;
   }
@@ -860,7 +871,7 @@ function writeLabTrackerRecognitionDiagnostic(observation: PrivacyBrowserObserva
 
 function writeLabPrivacyObservationDiagnostic(
   observation: PrivacyBrowserObservation,
-  proxyStats: { openedConnections: number; receivedBytes: number; budgetExceeded: boolean } | null,
+  proxyStats: PrivacyProxyStats | null,
 ): void {
   if (!process.env.DS_LAB_RUN_ID) return;
   process.stderr.write(`${JSON.stringify(createLabPrivacyObservationDiagnostic(observation, proxyStats))}\n`);

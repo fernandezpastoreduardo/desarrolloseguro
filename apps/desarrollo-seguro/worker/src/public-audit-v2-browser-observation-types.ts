@@ -89,6 +89,8 @@ export type PublicAuditV2BrowserObservation = {
    * no cortara la carga. Ver `public-audit-v2-unverified-egress.ts`.
    */
   egressUnverified?: true;
+  /** El motivo es que el proxy rechazó conexiones; solo junto a `egressUnverified`. */
+  egressRejected?: true;
   /**
    * Solo en "failed" con navegación sin respuesta HTTP: causa interna cerrada que el ejecutor transporta al worker
    * para el diagnóstico interno. Nunca forma parte del informe publicado.

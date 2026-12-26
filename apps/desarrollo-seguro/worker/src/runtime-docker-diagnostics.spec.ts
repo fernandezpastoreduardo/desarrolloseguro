@@ -71,6 +71,7 @@ describe("createLabPrivacyObservationDiagnostic", () => {
       openedConnections: 4,
       receivedBytes: 321,
       budgetExceeded: false,
+      rejectedConnections: 0,
     });
 
     expect(diagnostic).toEqual({
@@ -82,7 +83,7 @@ describe("createLabPrivacyObservationDiagnostic", () => {
         accept: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: false, beforeChoiceCookiesComplete: null, requestCount: 0 },
         reject: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: false, beforeChoiceCookiesComplete: null, requestCount: 0 },
       },
-      proxy: { openedConnections: 4, receivedBytes: 321, budgetExceeded: false },
+      proxy: { openedConnections: 4, receivedBytes: 321, budgetExceeded: false, rejectedConnections: 0 },
     });
     expect(JSON.stringify(diagnostic)).not.toMatch(/https?:|cookieValue|sessionToken|example\.test/iu);
     expect(createLabPrivacyObservationDiagnostic(makePrivacyObservation(), null).proxy).toBeNull();

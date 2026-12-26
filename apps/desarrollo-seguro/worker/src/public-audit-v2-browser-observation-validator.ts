@@ -78,7 +78,7 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  */
 const OBSERVATION_OPTIONAL_KEYS = [
   "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries",
-  "egressUnverified",
+  "egressUnverified", "egressRejected",
   "transparency", "transparencyUnmeasured",
 ] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
@@ -155,6 +155,9 @@ export function observationIssues(
   }
   if (Object.hasOwn(value, "egressUnverified") &&
       (value.egressUnverified !== true || status !== "observed" || pageLoad !== "incomplete")) {
+    issues.add("observation_shape_invalid");
+  }
+  if (Object.hasOwn(value, "egressRejected") && (value.egressRejected !== true || value.egressUnverified !== true)) {
     issues.add("observation_shape_invalid");
   }
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);

@@ -91,6 +91,8 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
     if (facts.pageComplete) {
       set({ code: "TR-B4", state: "detected" });
       set({ code: "TR-B3", state: "not_applicable" });
+      // El muro de pago se evalúa por su regla (dictamen #8): TR-B1 no se aplica.
+      set({ code: "TR-B1", state: "not_applicable" });
     }
   } else if (options.includes("accept") && options.includes("reject")) set({ code: "TR-B4", state: "not_detected" });
   const partners = declaredPartnerCount(declaration);

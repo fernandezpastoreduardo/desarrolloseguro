@@ -87,7 +87,7 @@ Cada señal sin medir se registra en el diagnóstico interno del worker (`public
   - `TR-B4`: se detecta si la primera capa ofrece pagar y no ofrece rechazar (dato de `consentNotice`). Es **más amplio** que las condiciones del dictamen #7/#8 (pago y aceptación en el mismo mecanismo, sin alternativa gratuita en el recorrido): no se mira el panel. No pulsa nunca el botón de pago.
   - `TR-C1`: la cifra del aviso; sin ella, la de la cadena TC (decisión 28).
   - `TR-A3` y `TR-A4`: solo se acredita la presencia de un control del aviso que ofrece la lista; la ausencia queda «no medida».
-  - `TR-B1`: solo lo visible en la primera capa. Sin botón de rechazo, con «configurar» y sin ningún texto visible que suene a rechazo, se detecta con «Aceptar: 1 clic. Rechazar no está en la primera capa.» (**texto propuesto, pendiente de aprobación**). Los clics hasta rechazar no se cuentan.
+  - `TR-B1`: con `TR-B4` detectado es «no aplica» y sale de la cobertura. En el resto, solo lo visible en la primera capa. Sin botón de rechazo, con «configurar» y sin ningún texto visible que suene a rechazo, se detecta con «Aceptar: 1 clic. Rechazar no está en la primera capa.» (**texto propuesto, pendiente de aprobación**). Los clics hasta rechazar no se cuentan.
   - `TR-C2`: según la copia leída.
   - `TR-D1` y `TR-D2`: siempre «no medida» (falta definir adaptadores).
   - Los controles sin contexto de consentimiento (criterio Q13) no se clasifican: `TR-A3`, `TR-A4` y `TR-B1` quedan entonces «no medida».

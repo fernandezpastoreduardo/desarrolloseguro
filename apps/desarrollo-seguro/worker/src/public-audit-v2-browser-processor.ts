@@ -613,7 +613,7 @@ async function withBrowserObservation(
     ? { transparencyUnmeasured: observation.transparencyUnmeasured } : {};
   // Lo visto entra en el informe; el diagnóstico y la causa de captura dicen que la carga no se pudo comprobar.
   const unverified = egressUnverified
-    ? { captureCauseCode: "capture_observation_incomplete" as const, diagnostic: diagnoseEgressUnverified() } : undefined;
+    ? { captureCauseCode: "capture_observation_incomplete" as const, diagnostic: diagnoseEgressUnverified(observation.egressRejected === true) } : undefined;
   const afterReject = observation.afterReject;
   const reading = dependencies.afterReject === true
     ? consentChoiceReadingOf(afterReject, claim.hostname, dependencies.catalog) : null;

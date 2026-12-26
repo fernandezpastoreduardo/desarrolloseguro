@@ -148,7 +148,9 @@ export async function waitForPrivacyProxy(
  */
 const PROXY_STATS_COMMAND_TIMEOUT_MS = 10_000;
 
-export type PrivacyProxyStats = { openedConnections: number; receivedBytes: number; budgetExceeded: boolean };
+export type PrivacyProxyStats = {
+  openedConnections: number; receivedBytes: number; budgetExceeded: boolean; rejectedConnections: number;
+};
 
 export async function stopPrivacyProxyAndReadStats(
   options: {
@@ -199,11 +201,12 @@ function parsePrivacyProxyStats(output: string): PrivacyProxyStats | null {
       const value: unknown = JSON.parse(line);
       if (isRecord(value) && value.event === "privacy_proxy_stats" && Number.isSafeInteger(value.openedConnections) &&
           Number.isSafeInteger(value.receivedBytes) &&
-          typeof value.budgetExceeded === "boolean") {
+          typeof value.budgetExceeded === "boolean" && Number.isSafeInteger(value.rejectedConnections)) {
         return {
           openedConnections: value.openedConnections as number,
           receivedBytes: value.receivedBytes as number,
           budgetExceeded: value.budgetExceeded,
+          rejectedConnections: value.rejectedConnections as number,
         };
       }
     } catch { /* Ignore bounded startup lines. */ }

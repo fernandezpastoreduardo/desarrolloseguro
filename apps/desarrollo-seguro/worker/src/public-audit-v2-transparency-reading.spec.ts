@@ -173,7 +173,9 @@ describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
     const paid = { controlNodes: [control("Aceptar todas"), control("Pagar y rechazar"), control("Configurar")],
       rejectWordingVisible: true };
     expect(signal(paid, "TR-B4")!.state).toBe("detected");
-    expect(signal(paid, "TR-B1")!.state).toBe("not_measured");
+    expect(signal(paid, "TR-B1")!.state).toBe("not_applicable");
+    expect(signal({ ...paid, rejectWordingVisible: false }, "TR-B1")!.state).toBe("not_applicable");
+    expect(signal({ ...paid, pageComplete: false }, "TR-B1")!.state).toBe("not_measured");
     expect(signal(paid, "TR-B3")!.state).toBe("not_applicable");
     expect(signal({ ...paid, pageComplete: false }, "TR-B4")!.state).toBe("not_measured");
     expect(signal(both, "TR-B4")!.state).toBe("not_detected");

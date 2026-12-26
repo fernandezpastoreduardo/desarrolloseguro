@@ -36,6 +36,8 @@ describe("privacy egress proxy", () => {
 
     const overLimit = await openTunnel(proxyAddress, "over-limit.example.net:443");
     expect(overLimit.statusCode).toBe(509);
+    // El rechazo queda contado: con alguno, nadie puede dar la carga por entera.
+    expect(proxy.stats().rejectedConnections).toBe(1);
     overLimit.socket.destroy();
 
     const firstTunnel = tunnels[0]!;
