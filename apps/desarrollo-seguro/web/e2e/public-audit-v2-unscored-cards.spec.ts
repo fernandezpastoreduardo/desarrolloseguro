@@ -11,7 +11,7 @@ const HOST = "example.org";
 const REPORT = "123e4567-e89b-42d3-a456-426614174200";
 const API = "**/api/desarrollo-seguro/v1/public-audit-v2";
 
-for (const width of [375, 390] as const) {
+for (const width of [320, 375, 390] as const) {
   for (const colorScheme of ["light", "dark"] as const) {
     test(`tarjetas que no puntúan (móvil ${width}, ${colorScheme})`, async ({ browser }) => {
       const context = await browser.newContext({ colorScheme, viewport: { width, height: 812 } });
@@ -40,6 +40,22 @@ for (const width of [375, 390] as const) {
         expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
+      // Ningún nombre de dimensión ni título se parte a mitad de palabra.
+      const broken = await page.locator(".ds-dimension-summary__name, h2, h3, h4").evaluateAll((elements) => elements.flatMap((element) => {
+        const found: string[] = [];
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          for (const word of (node.textContent ?? "").matchAll(/\p{L}+/gu)) {
+            const range = document.createRange();
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+            if (lines.size > 1) found.push(word[0]);
+          }
+        }
+        return found;
+      }));
+      expect(broken).toEqual([]);
       if (shotsDir) await page.locator(".ds-dimension-summary").screenshot({ path: `${shotsDir}/no-puntua-${width}-${colorScheme}.png` });
       expect([...hosts]).toEqual([E2E_HOST]);
       await context.close();

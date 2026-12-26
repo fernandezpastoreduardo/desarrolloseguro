@@ -806,3 +806,5 @@ Solo presentación; no cambia notas ni el informe guardado.
   - cualquier otra causa o sin hallazgo: genérico del dictamen 16 D3.
 - «Solo se ha analizado la página de inicio.» no sale si la portada no se observó: observación esencial fallida, una
   comprobación de navegación sin observar o la etapa de navegación fallida.
+- «Notas por partes» en móvil (320–390 px) no parte palabras: dos columnas mientras quepa «Transparencia» entera y una
+  si no (`e2e/public-audit-v2-unscored-cards.spec.ts`).
