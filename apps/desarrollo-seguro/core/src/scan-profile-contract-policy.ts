@@ -81,6 +81,8 @@ const CONTROLS: Readonly<Record<string, ControlContract>> = {
       // Only emitted by the transport-v1 version probe consumed by V2 (control C2 of the security dimension).
       tls10Accepted: "boolean",
       tls11Accepted: "boolean",
+      // Only consumed by V2: the first response redirects to the hostname with or without `www.`.
+      redirectsToWwwAlias: "boolean",
     },
   },
   "DS-TLS-02": {
@@ -274,7 +276,7 @@ export function getControlContract(controlId: string): ControlContract | undefin
  * pero no los recibe: la guarda SQL de `ds_check_results` no los admite.
  */
 const PUBLIC_AUDIT_V2_ONLY_EVIDENCE: Readonly<Record<string, readonly string[]>> = {
-  "DS-TLS-01": ["certificateFailureReason", "tls10Accepted", "tls11Accepted"],
+  "DS-TLS-01": ["certificateFailureReason", "tls10Accepted", "tls11Accepted", "redirectsToWwwAlias"],
   "DS-HTTP-01": ["upgradeStatusCode"],
 };
 

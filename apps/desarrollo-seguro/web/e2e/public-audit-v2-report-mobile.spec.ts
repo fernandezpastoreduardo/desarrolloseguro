@@ -19,6 +19,9 @@ for (const width of [375, 1280]) {
     await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
     await expect(page.locator(".ds-audit-report__columns:not([aria-busy])")).toBeVisible();
 
+    // El aviso de alcance va arriba, justo bajo el título de la nota.
+    await expect(page.locator(".ds-verdict__text > h2 + p")).toHaveText("Solo se ha analizado la página de inicio.");
+
     await expect(page.locator(".meadow")).toHaveCSS("position", "relative");
     await expect(page.locator("body")).toHaveCSS("padding-bottom", "0px");
 
@@ -66,6 +69,35 @@ test("«Solicitar revisión o rectificación» mide al menos 44 px", async ({ br
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   const shots = process.env.DS_E2E_SHOTS_DIR;
   if (shots) await link.locator("xpath=ancestor::section[1]").screenshot({ path: `${shots}/accessibility-375.png`, animations: "disabled" });
+  await context.close();
+});
+
+test("al llegar el informe la hierba no se desplaza (CLS)", async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: `${E2E_ORIGIN}/app/`, viewport: { width: 412, height: 823 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const scores: number[] = [];
+    Object.assign(window, { layoutShifts: scores });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) scores.push((entry as PerformanceEntry & { value: number }).value);
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(API, async (route) => {
+    await held;
+    await route.fulfill({ json: reportWithScoreV3({ score: 70 }) });
+  });
+  await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=example.org`);
+  await expect(page.locator(".ds-audit-v2--loading")).toBeVisible();
+  // La posición ya es la del informe mientras carga: un fotograma con la hierba fija la haría saltar después.
+  await expect(page.locator(".meadow")).toHaveCSS("position", "relative");
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  release();
+  await expect(page.locator(".ds-audit-report__columns:not([aria-busy])")).toBeVisible();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const total = await page.evaluate(() => (window as unknown as { layoutShifts: number[] }).layoutShifts.reduce((sum, value) => sum + value, 0));
+  expect(total).toBeLessThan(0.01);
   await context.close();
 });
 

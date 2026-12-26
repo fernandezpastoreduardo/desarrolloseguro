@@ -44,7 +44,7 @@ export function CoverageBlock({ model }: { model: CoverageModel }) {
           </div>
         )}
       </div>
-      {model.gaps.length === 0 && model.measured.length > 0 ? <p className="ds-coverage__empty">{COVERAGE_COPY.noneUnmeasured}</p> : null}
+      {model.gaps.length === 0 && model.allStagesComplete && model.measured.length > 0 ? <p className="ds-coverage__empty">{COVERAGE_COPY.noneUnmeasured}</p> : null}
       <CoverageLimitations limitations={model.limitations} />
     </ReportBlock>
   );

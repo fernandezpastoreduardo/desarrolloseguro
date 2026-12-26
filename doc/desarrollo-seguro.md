@@ -121,6 +121,13 @@ El informe separa cookies acreditadas antes de elegir de las que permanecen tras
 
 En los informes de la Metodología V3, si tras rechazar sigue habiendo cookies o almacenamiento de seguimiento, el análisis repite el rechazo en una segunda carga limpia; el tope de 50 solo se aplica cuando las dos cargas coinciden. «Solo necesarias» y sus variantes cuentan como un rechazo (criterio interno por confirmar). Si en su lugar el aviso ofrece un sustituto («aceptar necesarias», «solo técnicas», «funcionales»), el informe lo dice con el rótulo del botón, lo comprueba en dos cargas y solo resta si consta que pretendía excluir todo lo no necesario y el rastreo continúa; si no consta, ni resta ni aprueba.
 
+Dos restas de Cumplimiento legal relacionadas con el rechazo (ninguna tiene tope global):
+
+- **L4, −25** (desde `public-audit-score-v4`, dictamen 47): el aviso, visible y leído entero en dos cargas concordantes, ofrece «Aceptar» global y en la misma capa no hay un rechazo claro y equivalente (tampoco si solo aparece tras «Configurar»), o un sustituto que consta que excluye todo lo no necesario deja rastreo en dos cargas limpias. Se acumula con L1 y L2 si cada uno tiene su propia evidencia; si L2 ya cuenta el mismo sustituto, L4 falla pero resta 0.
+- **L2, −50 con «solo técnicas»** (también con «aceptar necesarias»): solo cuando el aviso explica que esa opción excluye lo no necesario y dos cargas reproducen el rastreo (dictamen 46). Sin esas dos condiciones no resta. «Funcionales» nunca resta en L2.
+
+El detalle de casos está en `agentic-guidelines/desarrollo-seguro/public-audit-v2-single-score.md`, apartado 11.
+
 Cuando Chromium completa una observación concluyente de cookies o solicitudes,
 un error independiente de la sonda HTTP inicial no invalida ese resultado ni
 impide guardar el informe. Si la observación de Chromium queda incompleta, el
