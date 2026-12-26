@@ -32,11 +32,14 @@ mode=$(stat -c %a "$K") || ops_die "backup_restore=refused reason=key_unreadable
 case "$mode" in 400|600) ;; *) ops_die "backup_restore=refused reason=key_mode_$mode" 2 ;; esac
 
 ops_suppressions_check_file "$DS_OPS_SUPPRESSION_REGISTRY" || ops_die "backup_restore=refused reason=suppression_registry_unavailable" 2
+# Si la base activa aún responde, sus revocaciones de sellos posteriores a la última copia entran en el registro.
+"$HERE/suppression-registry.sh" sync-badges >/dev/null 2>&1 || echo "backup_restore=warning reason=live_badge_revocations_unavailable"
 SUPP_SQL=""
 while IFS=$'\t' read -r _at stype sid || [ -n "${_at:-}" ]; do
   [ -n "$_at$stype$sid" ] || continue
   ops_suppression_valid "$stype" "$sid" || ops_die "backup_restore=refused reason=suppression_entry_invalid" 2
-  SUPP_SQL+=$(ops_suppression_sql "$stype" "$sid")$'\n'
+  entry_sql=$(ops_suppression_sql "$stype" "$sid" "$_at") || ops_die "backup_restore=refused reason=suppression_entry_invalid" 2
+  SUPP_SQL+=$entry_sql$'\n'
   SUPP_N=$((${SUPP_N:-0} + 1))
 done < "$DS_OPS_SUPPRESSION_REGISTRY"
 SUPP_N=${SUPP_N:-0}

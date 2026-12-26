@@ -2,12 +2,14 @@
 # Funciones comunes del registro de supresiones (suppression-registry.sh y db-backup-restore.sh).
 UUID_RE='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 HOST_RE='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+'
+INSTANT_RE='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
 
 ops_suppression_valid() { # <tipo> <id>
   case "$1" in
     evidence_withdrawn) [[ "$2" =~ ^$UUID_RE:$UUID_RE$ ]] ;;
     scan_run_deleted|public_report_deleted) [[ "$2" =~ ^$UUID_RE$ ]] ;;
-    domain_opted_out) [[ "$2" =~ ^$HOST_RE$ ]] && [ "${#2}" -le 253 ] ;;
+    domain_opted_out|domain_badges_revoked) [[ "$2" =~ ^$HOST_RE$ ]] && [ "${#2}" -le 253 ] ;;
+    badge_revoked) [[ "$2" =~ ^[0-9a-f]{64}$ ]] ;;
     *) return 1 ;;
   esac
 }
@@ -21,9 +23,28 @@ ops_suppressions_check_file() {
 }
 
 # SQL idempotente de una entrada (ya validada). Los ids solo contienen [0-9a-f:-] o un hostname validado.
-ops_suppression_sql() { # <tipo> <id>
-  local t=$1 id=$2 run ref
+ops_suppression_sql() { # <tipo> <id> [instante de la entrada; obligatorio en las revocaciones de sellos]
+  local t=$1 id=$2 at=${3:-} run ref match
   case "$t" in
+    badge_revoked|domain_badges_revoked)
+      [[ "$at" =~ ^$INSTANT_RE$ ]] || return 1
+      # Por dominio solo alcanza los sellos emitidos hasta la revocación: los posteriores siguen siendo válidos.
+      if [ "$t" = badge_revoked ]; then match="token_hash = '$id'"; else match="hostname = '$id' and issued_at <= '$at'"; fi
+      cat <<SQL
+do \$\$
+declare owner_role name;
+begin
+  if pg_catalog.to_regclass('public.ds_report_badges') is null then return; end if;
+  select pg_catalog.pg_get_userbyid(relowner) into owner_role
+  from pg_catalog.pg_class where oid = pg_catalog.to_regclass('public.ds_report_badges');
+  execute pg_catalog.format('set local role %I', owner_role);
+  update public.ds_report_badges set revoked_at = greatest(issued_at, '$at'::timestamptz)
+  where $match and revoked_at is null;
+  reset role;
+end
+\$\$;
+SQL
+      ;;
     evidence_withdrawn)
       run=${id%%:*}; ref=${id#*:}
       printf "with u as (update public.ds_public_audit_evidence_retention set withdrawn_at = greatest(now(), published_at) where run_id='%s' and evidence_ref='%s' and report_id is not null and withdrawn_at is null returning run_id, evidence_ref, report_id) insert into public.ds_public_audit_evidence_retention_events(run_id, evidence_ref, report_id, event_type) select run_id, evidence_ref, report_id, 'withdrawn' from u;\n" "$run" "$ref" ;;

@@ -5,7 +5,10 @@
 # Tipos y forma del id (cerrados; cualquier otra cosa se rechaza, así no entra texto libre ni datos del titular):
 #   evidence_withdrawn  <uuid run>:<uuid evidencia>   scan_run_deleted  <uuid>   public_report_deleted  <uuid>
 #   domain_opted_out    <hostname en minúsculas>
-# Uso: suppression-registry.sh init | add <tipo> <id> | list | prune
+#   badge_revoked       <sha256 del token del sello>          domain_badges_revoked  <hostname>
+# Uso: suppression-registry.sh init | add <tipo> <id> | sync-badges | list | prune
+#   sync-badges: anota las revocaciones de sellos que ya constan en la base (las hechas por la API); requiere
+#          DS_OPS_DB_CID, DS_OPS_DB_USER y DS_OPS_DB_NAME. La ejecutan la copia diaria y la restauración.
 #   prune: borra entradas con más edad que OPS_BACKUP_RETENTION_DAYS + OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS (hasta que caduque la
 #          última copia que pueda contener el dato); el límite es OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS de lib-ops.sh.
 # Variables: DS_OPS_SUPPRESSION_REGISTRY (ruta del fichero, obligatoria).
@@ -32,8 +35,24 @@ case "$cmd" in
     ops_suppressions_check_file "$R" || exit 3
     ops_suppression_valid "$2" "$3" || ops_die "suppression_registry=refused reason=entry_invalid" 2
     line="$(ops_utc_iso)	$2	$3"
-    grep -qF -- "	$2	$3" "$R" || printf '%s\n' "$line" >> "$R" || ops_die "suppression_registry=failed reason=write" 3
+    # Una revocación por dominio se repite: cada una alcanza los sellos emitidos hasta su instante.
+    { [ "$2" != domain_badges_revoked ] && grep -qF -- "	$2	$3" "$R"; } || printf '%s\n' "$line" >> "$R" || ops_die "suppression_registry=failed reason=write" 3
     echo "suppression_registry=added type=$2" ;;
+  sync-badges)
+    ops_suppressions_check_file "$R" || exit 3
+    ops_require_env DS_OPS_DB_CID DS_OPS_DB_USER DS_OPS_DB_NAME
+    rows=$(docker exec "$DS_OPS_DB_CID" psql -X -A -t -F "$(printf '\t')" -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" -c \
+      "select token_hash, to_char(revoked_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') from public.ds_report_badges where revoked_at is not null order by revoked_at") \
+      || ops_die "suppression_registry=failed reason=badge_query" 3
+    new=""
+    while IFS=$'\t' read -r hash at extra; do
+      [ -n "$hash$at" ] || continue
+      { ops_suppression_valid badge_revoked "$hash" && [[ "$at" =~ ^$INSTANT_RE$ ]] && [ -z "$extra" ]; } \
+        || ops_die "suppression_registry=failed reason=badge_row_invalid" 3
+      grep -qF -- "	badge_revoked	$hash" "$R" || new+="$at	badge_revoked	$hash"$'\n'
+    done <<< "$rows"
+    printf '%s' "$new" >> "$R" || ops_die "suppression_registry=failed reason=write" 3
+    echo "suppression_registry=synced added=$(printf '%s' "$new" | grep -c .)" ;;
   list)
     ops_suppressions_check_file "$R" || exit 3
     cat "$R" ;;
@@ -44,5 +63,5 @@ case "$cmd" in
     before=$(grep -c . "$R")
     awk -F'\t' -v c="$cutoff" '$1 >= c' "$R" > "$R.tmp" && chmod 0600 "$R.tmp" && mv -f "$R.tmp" "$R" || ops_die "suppression_registry=failed reason=prune" 3
     echo "suppression_registry=pruned removed=$((before - $(grep -c . "$R"))) kept_days=$days" ;;
-  *) ops_die "uso: suppression-registry.sh init|add <tipo> <id>|list|prune" 2 ;;
+  *) ops_die "uso: suppression-registry.sh init|add <tipo> <id>|sync-badges|list|prune" 2 ;;
 esac

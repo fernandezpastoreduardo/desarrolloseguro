@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { Pool, type PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -20,8 +20,8 @@ function runtimeUrl(): string {
 }
 
 /** El SQL que db-backup-restore.sh reaplica por cada entrada del registro. */
-function suppressionSql(type: string, id: string): string {
-  return execFileSync("bash", ["-c", '. "$1"; ops_suppression_sql "$2" "$3"', "suppression", SUPPRESSIONS_LIB, type, id], {
+function suppressionSql(type: string, id: string, at = ""): string {
+  return execFileSync("bash", ["-c", '. "$1"; ops_suppression_sql "$2" "$3" "$4"', "suppression", SUPPRESSIONS_LIB, type, id, at], {
     encoding: "utf8",
   });
 }
@@ -49,6 +49,26 @@ describePostgres.sequential("suppressions reapplied after a restore PostgreSQL (
       await client.query("ROLLBACK");
       client.release();
     }
+  }
+
+  /** Sello emitido hace `daysAgo` días; su informe de emisión es una ejecución de dominio. */
+  async function seedBadge(client: PoolClient, tokenHash: string, hostname: string, daysAgo: number): Promise<void> {
+    const runId = randomUUID();
+    await client.query(
+      `INSERT INTO public.ds_domains(hostname, enrollment, profile_version)
+       VALUES ($1, 'on_demand', 'domain-v4') ON CONFLICT (hostname) DO NOTHING`,
+      [hostname],
+    );
+    await client.query(
+      `INSERT INTO public.ds_scan_runs(id, hostname, profile_version, status, started_at, completed_at, expires_at)
+       VALUES ($1, $2, 'domain-v4', 'completed', now() - interval '1 hour', now(), now() + interval '1 hour')`,
+      [runId, hostname],
+    );
+    await client.query(
+      `INSERT INTO public.ds_report_badges(token_hash, hostname, report_id, issued_at, expires_at)
+       VALUES ($1, $2, $3, now() - make_interval(days => $4), now() - make_interval(days => $4) + interval '20 days')`,
+      [tokenHash, hostname, runId, daysAgo],
+    );
   }
 
   async function seedReport(client: PoolClient, completedDaysAgo: number): Promise<string> {
@@ -103,6 +123,30 @@ describePostgres.sequential("suppressions reapplied after a restore PostgreSQL (
       expect(await publicSummaries(client, kept)).toBe(1);
       const role = await client.query<{ same: boolean }>("SELECT current_user = session_user AS same");
       expect(role.rows[0]!.same).toBe(true);
+    });
+  });
+
+  it("revokes again the seals revoked after the copy, by seal and by domain, and leaves later seals valid", async () => {
+    await rolledBack(async (client) => {
+      const hostname = `suppression-seal-${randomUUID().replaceAll("-", "")}.example.org`;
+      const single = createHash("sha256").update(randomUUID()).digest("hex");
+      const before = createHash("sha256").update(randomUUID()).digest("hex");
+      const after = createHash("sha256").update(randomUUID()).digest("hex");
+      const other = createHash("sha256").update(randomUUID()).digest("hex");
+      for (const [tokenHash, host, daysAgo] of [[single, `other-${hostname}`, 5], [before, hostname, 10], [after, hostname, 1], [other, `other-${hostname}`, 5]] as const) {
+        await seedBadge(client, tokenHash, host, daysAgo);
+      }
+      const at = new Date(Date.now() - 3 * 86_400_000).toISOString().replace(/\.\d{3}Z$/u, "Z");
+      const registry = suppressionSql("badge_revoked", single, at) + suppressionSql("domain_badges_revoked", hostname, at);
+
+      await client.query(registry);
+      await client.query(registry);
+
+      const revoked = await client.query<{ token_hash: string }>(
+        "SELECT token_hash FROM public.ds_report_badges WHERE token_hash = ANY($1) AND revoked_at IS NOT NULL",
+        [[single, before, after, other]],
+      );
+      expect(revoked.rows.map((row) => row.token_hash).sort()).toEqual([single, before].sort());
     });
   });
 

@@ -66,10 +66,11 @@ servidor por su cuenta.
    - *Qué NO se rehace solo:* lo suprimido o retirado por una decisión puntual: retirada de evidencia
      (`ds_withdraw_public_audit_evidence_v1`, migración 095; hoy sin llamador en producción), borrado de un informe o de un
      análisis a petición, alta de un dominio en la lista de exclusión (`ds_domains.opted_out_at`; hoy se hace a mano, no hay código que lo fije).
-   - *Registro:* `scripts/ops/suppression-registry.sh` (`init`, `add`, `list`, `prune`) mantiene `DS_OPS_SUPPRESSION_REGISTRY`
+   - *Registro:* `scripts/ops/suppression-registry.sh` (`init`, `add`, `sync-badges`, `list`, `prune`) mantiene `DS_OPS_SUPPRESSION_REGISTRY`
      (`/etc/ds-backup/suppressions.tsv`, 0600, fuera de la base y de las copias; lo crea `install-backup.sh`). Una línea por
      entrada: `instante_UTC<TAB>tipo<TAB>id`. Tipos cerrados y forma del id validada (`lib-suppressions.sh`): `evidence_withdrawn`
-     (`<uuid run>:<uuid evidencia>`), `scan_run_deleted` (uuid), `public_report_deleted` (uuid), `domain_opted_out` (hostname).
+     (`<uuid run>:<uuid evidencia>`), `scan_run_deleted` (uuid), `public_report_deleted` (uuid), `domain_opted_out` (hostname),
+     `badge_revoked` (sha256 del token del sello), `domain_badges_revoked` (hostname).
      Nada de texto libre ni del dato original: solo el identificador interno, el tipo y la fecha. Quien suprima algo a
      petición o retire una evidencia **añade la entrada en el mismo acto** (procedimiento manual hoy; automatizarlo con
      migración queda pendiente y su número lo decide quien coordina las migraciones).
@@ -80,6 +81,13 @@ servidor por su cuenta.
      ello. Quien suprima un informe en la base activa borra ambas cosas. No se tocan el expediente de conservación
      (`ds_public_audit_report_hold_files`) ni el historial de rectificaciones: no se publican sin el informe y tienen su propio
      régimen de conservación.
+   - *Revocaciones de sellos (`badge_revoked`, `domain_badges_revoked`):* un sello no caduca, así que una copia anterior a su
+     revocación lo devolvería como válido. Al reaplicar se marca `revoked_at` con el instante de la entrada; por dominio solo
+     se alcanzan los sellos emitidos hasta ese instante. Las revocaciones hechas por la API las anota
+     `suppression-registry.sh sync-badges` (desde `ds_report_badges`), que ejecutan la copia diaria antes de copiar y la
+     restauración antes de aplicar, si la base activa responde. **Límite:** si la base activa se pierde, una revocación
+     posterior a la última copia diaria no está en el registro; tras restaurar en ese caso se revoca de nuevo por dominio
+     (revocación por dominio de `report-badge-validity.md`) o se anota la entrada a mano.
    - *Ejecuciones (`scan_run_deleted`):* se borran con el rol dueño de las tablas; los disparadores de inmutabilidad no admiten otro.
    - *Copia anterior a la 106:* las claves ajenas de `jobs.report_id` (086) y del registro y los eventos de custodia (095) no
      tienen `ON DELETE` e impedirían el borrado, perdiendo la copia restaurada. La supresión deja el trabajo sin referencia (lo
