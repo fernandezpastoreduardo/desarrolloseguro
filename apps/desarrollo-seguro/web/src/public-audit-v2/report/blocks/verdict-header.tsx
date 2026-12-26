@@ -8,7 +8,7 @@ const STATUS_VISUAL: Readonly<Record<VerdictModel["status"], { label: string; to
   incomplete: { label: "Incompleto", tone: "warn", icon: "warn" },
 };
 
-const PROVISIONAL_VISUAL = { label: "Completo, nota provisional", tone: "warn", icon: "warn" } as const;
+const PROVISIONAL_VISUAL = { label: "Observación completa; nota provisional", tone: "warn", icon: "warn" } as const;
 
 /** Cabecera del informe: dominio como `h1` enfocable (la página lo enfoca al abrir el informe), destino y fecha. */
 export function VerdictHeader({ model }: { model: VerdictModel }) {

@@ -674,7 +674,9 @@ describe("public audit worker loop V2 consent stage diagnosis", () => {
 
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
-    expect(diagnostics[0]).toEqual({ jobId: claim.jobId, stage: "processor", code: "public_processor_result_invalid" });
+    expect(diagnostics[0]).toEqual({
+      jobId: claim.jobId, stage: "processor", code: "public_processor_result_invalid", resultRejection: "consentDiagnosis",
+    });
     expect(diagnostics.some((event) => event.code === "public_consent_stage_incomplete")).toBe(false);
     expect(ports.publish).not.toHaveBeenCalled();
   });

@@ -16,7 +16,7 @@ export const DIMENSION_SUMMARY_COPY = {
    */
   published: {
     subtitle: "Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación.",
-    sentence: "Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global.",
+    sentence: "Cada parte se calcula por separado. Una parte «No evaluada» no se ha podido medir en este informe; la evaluación global se calcula solo con las partes disponibles y se muestra como provisional cuando falta una parte que puntúa.",
     /** TEXTO PROVISIONAL (lista del abogado, DS-4): alcance de la nota de Privacidad; el almacenamiento sin consentimiento va en Legal. */
     privacyScope: "Esta dimensión valora el envío de identificadores a terceros y las peticiones de seguimiento observadas. La instalación o el almacenamiento de tecnologías sujetas a consentimiento se evalúan en Cumplimiento legal y no se penalizan de nuevo por el mismo hecho.",
     notApplicable: "No aplica",

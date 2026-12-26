@@ -6,6 +6,7 @@
  * Lo que no se llega a comprobar queda `null`.
  */
 import type { BrowserContext, Locator, Page } from "playwright";
+import { probePublicAuditV2PrivacyAbsence, type PublicAuditV2PrivacyProbe } from "./public-audit-v2-transparency-privacy.js";
 
 export type PublicAuditV2TransparencyControl = { role: "button" | "link"; text: string };
 export type PublicAuditV2TransparencyProbeInput = {
@@ -15,6 +16,8 @@ export type PublicAuditV2TransparencyProbeInput = {
   openContext(): Promise<{ context: BrowserContext; truncated(): boolean }>;
   /** `null`: no hay enlace que comprobar. */
   privacyUrl: string | null;
+  /** `null`: hay enlace a la política o no se pudo leer. Si no, hay que confirmar que falta. */
+  confirmAbsence: { pageComplete: boolean } | null;
   /** `null`: no hay aviso con aceptar y rechazar en la primera capa que comparar. */
   controls: { accept: PublicAuditV2TransparencyControl; reject: PublicAuditV2TransparencyControl } | null;
   budgetMs: number;
@@ -33,15 +36,25 @@ const BLOCKED_STATUSES: readonly number[] = [401, 403, 407, 429, 451, 503];
 export async function probePublicAuditV2Transparency(input: PublicAuditV2TransparencyProbeInput): Promise<{
   privacyResponse: "ok" | "failed" | null;
   rejectLessVisible: boolean | null;
+  privacyProbe: PublicAuditV2PrivacyProbe | null;
+  /** La comprobación del enlace lanzó o agotó su plazo. */
+  documentCheckFailed: boolean;
 }> {
   const deadline = performance.now() + input.budgetMs;
   const remaining = () => Math.max(0, Math.min(MAX_STEP_MS, deadline - performance.now()));
   // El enlace primero: usa el cupo abierto para la carga inicial, antes de que la comparación abra el suyo.
+  let documentCheckFailed = false;
   const privacyResponse = input.privacyUrl === null || remaining() === 0 || input.signal.aborted
     ? null
-    : await checkDocument(input.page, input.privacyUrl, remaining()).catch(() => null);
+    : await checkDocument(input.page, input.privacyUrl, remaining()).catch(() => { documentCheckFailed = true; return null; });
+  const privacyProbe = input.confirmAbsence === null || input.signal.aborted ? null : await probePublicAuditV2PrivacyAbsence({
+    page: input.page,
+    pageComplete: input.confirmAbsence.pageComplete,
+    secondLoad: (work) => loadAgain(input, remaining, work),
+    remaining,
+  });
   const rejectLessVisible = input.controls === null ? null : await compareControls(input, input.controls, remaining);
-  return { privacyResponse, rejectLessVisible };
+  return { privacyResponse, rejectLessVisible, privacyProbe, documentCheckFailed };
 }
 
 async function checkDocument(page: Page, url: string, timeout: number): Promise<"ok" | "failed" | null> {
@@ -64,18 +77,18 @@ async function compareControls(
   if (initial === null) return null;
   // Sin diferencia en la carga inicial ninguna confirmación puede detectarla: no se vuelve a cargar.
   if (!initial.includes(true)) return initial.every((result) => result === false) ? false : null;
-  const second = await loadAgain(input, controls, remaining);
+  const second = await loadAgain(input, remaining, (page) => measureProfiles(page, controls, remaining));
   if (second === null) return null;
   const pairs = initial.map((result, index) => [result, second[index]]);
   if (pairs.some(([first, repeated]) => first === true && repeated === true)) return true;
   return pairs.every(([first, repeated]) => first === false && repeated === false) ? false : null;
 }
 
-async function loadAgain(
+async function loadAgain<T>(
   input: PublicAuditV2TransparencyProbeInput,
-  controls: Controls,
   remaining: () => number,
-): Promise<Profiles | null> {
+  work: (page: Page) => Promise<T>,
+): Promise<T | null> {
   if (remaining() === 0 || input.signal.aborted) return null;
   let context: BrowserContext | undefined;
   try {
@@ -83,9 +96,9 @@ async function loadAgain(
     context = opened.context;
     const page = await context.newPage();
     await page.goto(input.page.url(), { waitUntil: "load", timeout: remaining() });
-    const profiles = await measureProfiles(page, controls, remaining);
+    const result = await work(page);
     // Una carga recortada no afirma nada: sin estilos parecería un defecto del sitio.
-    return opened.truncated() ? null : profiles;
+    return opened.truncated() ? null : result;
   } catch {
     return null;
   } finally {

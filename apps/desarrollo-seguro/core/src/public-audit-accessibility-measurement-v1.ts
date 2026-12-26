@@ -98,7 +98,14 @@ export type PublicAuditAccessibilityCheckResultV1 = {
   state: PublicAuditAccessibilityPublishedStateV1;
   variant: PublicAuditAccessibilityImageVariantV1 | null;
   counts: Record<string, number> | null;
+  /**
+   * Causa concreta de un `not_evaluated`, solo si se observó: un aviso o ventana modal cubría la página y limitó la
+   * lectura. Opcional: los informes guardados antes de existir no la llevan y siguen abriéndose.
+   */
+  cause?: typeof PUBLIC_AUDIT_ACCESSIBILITY_NOT_EVALUATED_CAUSES_V1[number];
 };
+
+export const PUBLIC_AUDIT_ACCESSIBILITY_NOT_EVALUATED_CAUSES_V1 = ["notice_covering_page"] as const;
 
 /**
  * Fila `accessibility_measurement` de un perfil dentro del informe V2. Exactamente una por perfil, con las seis

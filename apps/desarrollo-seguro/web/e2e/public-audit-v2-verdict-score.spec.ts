@@ -3,7 +3,7 @@ import { legalCapReportWithScoreV3 } from "../src/public-audit-v2/report/blocks/
 import { technicalCapReportWithScoreV3 } from "../src/public-audit-v2/report/blocks/verdict-technical-cap-fixtures.js";
 import { reportWithScoreV3 } from "../src/public-audit-v2/report/blocks/verdict-score-v3-fixtures.js";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
-import { SCORE_V3_COPY, scoreCapSentence, scoreCoverageSentence } from "../src/public-audit-v2/copy/score-v3-copy.js";
+import { SCORE_V3_COPY, scoreCapSentence, scoringCoverageSentence } from "../src/public-audit-v2/copy/score-v3-copy.js";
 import { E2E_HOST } from "./support/e2e-origin.js";
 import { prepareReportShotsPage } from "./support/report-shots.js";
 
@@ -20,7 +20,7 @@ const CASES = [
     id: "provisional-tope-39",
     report: () => legalCapReportWithScoreV3(),
     expectations: async (page: Page) => {
-      await expect(page.locator(".ds-verdict__score-chips")).toHaveText(`${SCORE_V3_COPY.provisionalLabel}${scoreCoverageSentence(17, 20)}`);
+      await expect(page.locator(".ds-verdict__score-chips")).toHaveText(`${SCORE_V3_COPY.provisionalLabel}${scoringCoverageSentence(17, 20)}`);
       await expect(page.getByRole("button", { name: SCORE_V3_COPY.capFindingLink })).toBeVisible();
       await expect(page.getByText(SCORE_V3_COPY.provisionalShort)).toBeVisible();
       await expect(page.getByText(scoreCapSentence(39))).toBeVisible();

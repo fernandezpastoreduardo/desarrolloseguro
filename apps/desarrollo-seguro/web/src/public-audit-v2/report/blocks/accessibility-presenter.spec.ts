@@ -56,7 +56,7 @@ describe("presentador del bloque de accesibilidad", () => {
   it("una comprobación no completada en un perfil medido figura «No evaluada» sin causa", () => {
     const facts = model("noeval").profiles[0].facts;
     expect(facts[0]).toEqual({
-      kind: "not-evaluated", code: "form_field_name_missing", name: "Nombre accesible de los campos de formulario", criterion: "WCAG 4.1.2",
+      kind: "not-evaluated", code: "form_field_name_missing", name: "Nombre accesible de los campos de formulario", criterion: "WCAG 4.1.2", noticeCovering: false,
     });
     expect(facts[1]).toMatchObject({ kind: "issue", code: "link_or_button_name_missing" });
     expect(JSON.stringify(facts[0])).not.toMatch(/time_limit|internal_error|access_wall/u);
@@ -127,5 +127,18 @@ describe("presentador del bloque de accesibilidad", () => {
     };
     expect(text("oneLink", 0)).toMatch(/^Se ha detectado 1 enlace y 0 botones cuyo /u);
     expect(text("oneLink", 1)).toMatch(/^Se ha detectado 0 enlaces y 1 botón cuyo /u);
+  });
+});
+
+describe("causa de «No evaluada»", () => {
+  it("un aviso que cubría la página se declara; sin causa queda el texto general", () => {
+    const rows = ACCESSIBILITY_CASES.noeval();
+    const covered = rows.map((row) => ({
+      ...row,
+      checks: row.checks.map((c) => c.state === "not_evaluated" ? { ...c, cause: "notice_covering_page" as const } : c),
+    }));
+    const facts = selectAccessibility(reportWithAccessibility(covered))?.profiles[0].facts ?? [];
+    expect(facts[0]).toMatchObject({ kind: "not-evaluated", noticeCovering: true });
+    expect(model("noeval").profiles[0].facts[0]).toMatchObject({ noticeCovering: false });
   });
 });

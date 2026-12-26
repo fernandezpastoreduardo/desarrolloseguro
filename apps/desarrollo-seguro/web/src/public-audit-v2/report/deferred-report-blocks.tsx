@@ -10,16 +10,19 @@ const loadBlocksModule = (): Promise<BlocksModule> => import("./report-block-reg
 type BlocksState = { elements: ReactElement[] | null; shown: number; failed: boolean };
 const PENDING: BlocksState = { elements: null, shown: 0, failed: false };
 
+/** La presentación en pantalla llega algo después del segundo fotograma; este margen la deja atrás. */
+const PRESENTATION_MARGIN_MS = 100;
+
 /**
- * Ejecuta la tarea cuando lo recién montado ya se ha pintado: el primer fotograma lo incluye y el segundo confirma que
- * se presentó. Con un solo fotograma la petición salía antes del pintado y contaba para el LCP. Devuelve la cancelación.
+ * Ejecuta la tarea cuando lo recién montado ya se ha pintado: dos fotogramas y un margen. Sin el margen, el paquete
+ * pedido a veces terminaba antes de que el veredicto se presentara y contaba para el LCP. Devuelve la cancelación.
  */
 function afterNextPaint(task: () => void): () => void {
   let timer = 0;
   let frame = 0;
-  const schedule = () => { timer = window.setTimeout(task, 0); };
+  const schedule = () => { timer = window.setTimeout(task, PRESENTATION_MARGIN_MS); };
   // Una pestaña oculta no pinta: no hay nada a lo que esperar.
-  if (document.visibilityState === "hidden") schedule();
+  if (document.visibilityState === "hidden") timer = window.setTimeout(task, 0);
   else frame = window.requestAnimationFrame(() => { frame = window.requestAnimationFrame(schedule); });
   return () => {
     window.cancelAnimationFrame(frame);

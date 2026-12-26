@@ -185,3 +185,20 @@ describe("TR-B5 medida cuando hay un rechazo claro", () => {
     expect(() => parsePublicAuditTransparencyMeasurementV1(input("detected"))).toThrow();
   });
 });
+
+describe("TR-A1: textos legales leídos", () => {
+  const withA1 = (signal: Record<string, unknown>) => ({
+    measurementVersion: "public-audit-transparency-v1", observedAt: "2026-12-25T10:00:00.000Z", declaration: null,
+    signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => code === "TR-A1" ? signal : { code, state: "not_measured" }),
+  });
+
+  it("admite la marca solo en la detectada y sigue admitiendo su ausencia", () => {
+    for (const signal of [{ code: "TR-A1", state: "detected", legalTextsRead: true }, { code: "TR-A1", state: "detected" }]) {
+      expect(parsePublicAuditTransparencyMeasurementV1(withA1(signal)).signals[0]).toEqual(signal);
+    }
+    for (const signal of [{ code: "TR-A1", state: "not_detected", legalTextsRead: true },
+      { code: "TR-A1", state: "detected", legalTextsRead: false }]) {
+      expect(() => parsePublicAuditTransparencyMeasurementV1(withA1(signal))).toThrow("invalid_public_audit_transparency_v1");
+    }
+  });
+});

@@ -76,8 +76,8 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real", () => {
     expect(Object.fromEntries(result.transparency!.signals.map(({ code, state }) => [code, state]))).toMatchObject({
       "TR-A1": "detected", "TR-A3": "not_detected", "TR-B1": "detected", "TR-C2": "detected",
     });
-    // Una sola petición de la lista: la de la propia página.
-    expect(requested.filter((url) => url.includes("vendor-list"))).toHaveLength(1);
+    // Solo la petición de la propia página, una por carga: sin enlace a la política, `TR-A1` confirma con una segunda carga.
+    expect(requested.filter((url) => url.includes("vendor-list"))).toHaveLength(2);
     const everything = JSON.stringify([result, diagnostics, written.mock.calls.map(([chunk]) => String(chunk))]);
     for (const marker of TRANSPARENCY_LIST_MARKERS) expect(everything).not.toContain(marker);
     written.mockRestore();

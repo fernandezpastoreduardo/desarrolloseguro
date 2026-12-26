@@ -4,7 +4,8 @@ import { assemblyRejectionOf } from "./public-audit-assembly-rejection-v2.js";
 import type { PublicAuditFailureCauseV2 } from "./public-audit-failure-category-map.js";
 import { CERTIFICATE_FAILURE_REASONS, type CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
 import { adaptPublicAuditBaselineToCaptureInputV2 } from "./public-audit-baseline-adapter-v2.js";
-import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
+import { followedRedirect, type PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
+import { isSameRegistrableSite } from "./registrable-site.js";
 import { createPublicAuditDeterministicBaselineV1 } from "./public-audit-deterministic-baseline-v1.js";
 import { createTransportChecksReplaySourceV2 } from "./public-audit-transport-replay-source-v2.js";
 import { buildTransportHttpHomepageFactV2 } from "./public-audit-transport-http-homepage-fact-v2.js";
@@ -80,6 +81,33 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
       const startedAt = canonicalInstant(dependencies.now());
       progress.emit("target_resolution", "started");
 
+      // DNS y certificado del destino de un salto, con otra ejecución aislada: mismas protecciones de red que el pedido.
+      // Si falla, esos dos controles quedan sin observar y el análisis sigue. Las versiones TLS del destino no se copian.
+      const measureFinalHost = async (
+        capture: PublicAuditBaselineCaptureInputV2,
+      ): Promise<PublicAuditBaselineCaptureInputV2["finalHost"]> => {
+        const followed = followedRedirect(capture);
+        const hostname = followed?.redirect.toHostname;
+        if (hostname === undefined || hostname === claim.hostname || followed?.redirect.toScheme !== "https" ||
+            !isSameRegistrableSite(claim.hostname, hostname)) return undefined;
+        try {
+          const executed = await dependencies.runner.execute(
+            { hostname, profileVersion: "transport-v1", targetUrl: null }, signal);
+          const baseline = await createPublicAuditDeterministicBaselineV1({
+            source: createTransportChecksReplaySourceV2(executed.checks),
+          }).execute(hostname, signal);
+          const { dns, tls } = adaptPublicAuditBaselineToCaptureInputV2(
+            baseline, { analysisId: claim.analysisId, runId: capture.runId, requestId: capture.requestId },
+            capture.observedAt, readCertificateFailureReason(executed.checks));
+          if (tls.state !== "observed") return { hostname, dns, tls };
+          const { protocol, certificate, hostnameMatch } = tls.evidence;
+          return { hostname, dns, tls: { state: "observed", evidence: { protocol, certificate, hostnameMatch } } };
+        } catch (error) {
+          writeSafeStageError("processor", error);
+          return undefined;
+        }
+      };
+
       // Localizar y Visitar llegan en curso desde la ejecución aislada (E-2b). Un error del emisor es de programación:
       // se guarda y se relanza tal cual, nunca se convierte en fallo del informe.
       let sequenceError: unknown;
@@ -122,8 +150,10 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
         const runId = dependencies.createId();
         const requestId = dependencies.createId();
         const reportId = dependencies.createId();
-        const capture = adaptPublicAuditBaselineToCaptureInputV2(
+        const requested = adaptPublicAuditBaselineToCaptureInputV2(
           baseline, { analysisId: claim.analysisId, runId, requestId }, completedAt, readCertificateFailureReason(checks), readHeadStatusCode(checks));
+        const finalHost = await measureFinalHost(requested);
+        const capture = finalHost === undefined ? requested : { ...requested, finalHost };
         // Con la bandera: fila HTTP (si hubo respuesta http) y política HSTS; sin política de la sonda, `not_evaluated`.
         const transportHttpHomepage = dependencies.transportFactsEnabled === true
           ? [

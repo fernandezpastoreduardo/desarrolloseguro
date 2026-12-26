@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { BadRequestException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { getPublicAuditCausalRuleRefsV1, parsePublicAuditCaptureDeterministicFactsV2, parsePublicAuditRunV2, parsePublicAuditStoredReportV2 } from "@desarrolloseguro/core";
 import { publicAuditV2PersistenceFixture } from "@desarrolloseguro/persistence/public-audit-v2-persistence-fixture";
 import { publicAuditStoredAggregateV2Fixture } from "./public-audit-v2-read.fixture.js";
@@ -279,5 +279,82 @@ describe("PublicAuditV2ReadService", () => {
       const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory, readSuperseded: vi.fn(async () => false), readReportSummary: vi.fn() });
       await expect(service.getHistory(HOSTNAME)).rejects.toBeInstanceOf(ServiceUnavailableException);
     }
+  });
+
+  describe("una fila ilegible en el historial (H1, nodo/AUTO1)", () => {
+    const NEWEST = "123e4567-e89b-42d3-a456-426614174202";
+    const BROKEN = "123e4567-e89b-42d3-a456-426614174201";
+
+    async function historyWith(broken: unknown) {
+      const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      const readHistory = vi.fn(async () => [publicAuditStoredAggregateV2Fixture(NEWEST), broken, publicAuditStoredAggregateV2Fixture()]);
+      const service = new PublicAuditV2ReadService({ readReportSummary: vi.fn(), readReportAggregate: vi.fn(), readSuperseded: vi.fn(async () => false), readHistory });
+      const entries = await service.getHistory(HOSTNAME);
+      const logged = warn.mock.calls.map(([message]) => String(message));
+      warn.mockRestore();
+      return { ids: entries.map(({ reportId }) => reportId), logged };
+    }
+
+    it("lista las demás y deja el diagnóstico de la que no se puede leer: etapa, paso y campo", async () => {
+      const broken = publicAuditStoredAggregateV2Fixture(BROKEN) as { report: Record<string, unknown> };
+      broken.report.fieldOfAnotherVersion = "contenido que no debe aparecer";
+
+      const { ids, logged } = await historyWith(broken);
+
+      expect(ids).toEqual([NEWEST, REPORT_ID]);
+      expect(logged).toHaveLength(1);
+      expect(logged[0]).toContain("public_audit_v2_stored_report_unreadable");
+      expect(logged[0]).toContain(`"reportId":"${BROKEN}"`);
+      expect(logged[0]).toContain('"stage":"report"');
+      expect(logged[0]).toContain('"step":"shape"');
+      expect(logged[0]).toContain('"fields":["fieldOfAnotherVersion"]');
+      expect(logged[0]).not.toContain("contenido que no debe aparecer");
+    });
+
+    it("distingue la etapa cuando falla la ejecución guardada y no el informe", async () => {
+      const broken = publicAuditStoredAggregateV2Fixture(BROKEN) as { run: Record<string, unknown> };
+      broken.run = { ...broken.run, stages: [] };
+
+      const { ids, logged } = await historyWith(broken);
+
+      expect(ids).toEqual([NEWEST, REPORT_ID]);
+      expect(logged[0]).toContain('"stage":"run"');
+    });
+
+    it("salta la fila que el lector marca como incoherente y registra qué comprobación falló", async () => {
+      const { ids, logged } = await historyWith({ contractVersion: "public-audit-unreadable-row-v1", reportId: BROKEN, hostname: HOSTNAME, check: "score_value" });
+
+      expect(ids).toEqual([NEWEST, REPORT_ID]);
+      expect(logged[0]).toContain('"stage":"row"');
+      expect(logged[0]).toContain('"step":"score_value"');
+    });
+
+    it("si ninguna fila se puede leer responde la lista vacía, no 503, y deja el diagnóstico", async () => {
+      const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      const service = new PublicAuditV2ReadService({
+        readReportAggregate: vi.fn(),
+        readReportSummary: vi.fn(),
+        readSuperseded: vi.fn(async () => false),
+        readHistory: vi.fn(async () => [{ contractVersion: "public-audit-unreadable-row-v1", reportId: BROKEN, hostname: HOSTNAME, check: "completed_at" }]),
+      });
+      await expect(service.getHistory(HOSTNAME)).resolves.toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
+
+    it("un fallo de la base de datos deja su código, nunca el mensaje", async () => {
+      const error = vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+      const service = new PublicAuditV2ReadService({
+        readReportAggregate: vi.fn(),
+        readReportSummary: vi.fn(),
+        readSuperseded: vi.fn(async () => false),
+        readHistory: vi.fn(async () => { throw Object.assign(new Error("secret-bearing database message"), { code: "57014" }); }),
+      });
+      await expect(service.getHistory(HOSTNAME)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      const logged = String(error.mock.calls[0]?.[0]);
+      expect(logged).toContain("57014");
+      expect(logged).not.toContain("secret-bearing");
+      error.mockRestore();
+    });
   });
 });

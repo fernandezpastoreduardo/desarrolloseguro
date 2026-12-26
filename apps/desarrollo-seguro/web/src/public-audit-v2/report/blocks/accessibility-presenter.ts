@@ -30,7 +30,7 @@ export type AccessibilityFact =
       tiles: AccessibilityTile[];
       reference: string;
     }
-  | { kind: "not-evaluated"; code: PublicAuditAccessibilityCheckCodeV1; name: string; criterion: string };
+  | { kind: "not-evaluated"; code: PublicAuditAccessibilityCheckCodeV1; name: string; criterion: string; noticeCovering: boolean };
 
 export type AccessibilityProfile = {
   profile: PublicAuditAccessibilityProfileV1;
@@ -83,6 +83,7 @@ function buildFact(check: PublicAuditAccessibilityMeasurementV1["checks"][number
       code: check.code,
       name: ACCESSIBILITY_D18_APPROVED_COPY.checkNames[check.code],
       criterion: ACCESSIBILITY_D18_APPROVED_COPY.checkCriteria[check.code],
+      noticeCovering: check.cause === "notice_covering_page",
     };
   }
   const approved = ACCESSIBILITY_APPROVED_COPY.checks[check.code];

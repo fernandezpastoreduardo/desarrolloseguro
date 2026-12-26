@@ -2,6 +2,11 @@ import {
   parsePublicAuditPublishedReportV1,
   type PublicAuditPublishedReportV1,
 } from "./public-audit-published-report-v1.js";
+import {
+  parseOptionalPublishedConsentChoiceV2, parseOptionalPublishedConsentClicksV2,
+  type PublishedConsentClickV2,
+  type PublicAuditPublishedConsentChoiceV2,
+} from "./public-audit-published-consent-choice-v2.js";
 import type { PublicAuditPublishedLegalConsequenceV1 } from "./public-audit-published-report-legal-v1.js";
 import { PUBLIC_AUDIT_HEADERS_OBSERVATION_CAUSES_V2 } from "./public-audit-observation-causes-v2.js";
 import { parsePublicAuditDiagnosticsV1, type PublicAuditDiagnosticsV1 } from "./public-audit-diagnostics-v1.js";
@@ -71,7 +76,11 @@ function parseScoreForRubric(
     const stage = parseOptionalPublishedConsentStageV2(input).consentStage;
     const performance = optionalPerformanceMeasurements(input, report.evidenceRefs).performanceMeasurements;
     const notice = parseOptionalPublishedConsentNoticeV2(input).consentNotice;
+    const choice = parseOptionalPublishedConsentChoiceV2(input).consentChoice;
+    const clicks = parseOptionalPublishedConsentClicksV2(input).consentClicks;
     return parsePublicAuditPublishedSingleScoreV1(input.score, {
+      ...(choice === undefined ? {} : { consentChoice: choice }),
+      ...(clicks === undefined ? {} : { consentClicks: clicks }),
       ...(notice === undefined ? {} : { consentNotice: notice }),
       essentialObservation: report.essentialObservation,
       consentStageStatus: stage?.status,
@@ -196,6 +205,9 @@ export type PublicAuditPublishedReportV2 = Omit<
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Opcional: aviso de consentimiento visible medido en las dos cargas iniciales. Ausente en informes anteriores o con la bandera apagada. */
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  consentChoice?: PublicAuditPublishedConsentChoiceV2;
+  /** Opcional, aditivo. Qué se pulsó en cada carga. */
+  consentClicks?: PublishedConsentClickV2[];
   /** Opcional: hashes de los recortes que acreditan la ausencia de aviso. Solo con el tope 39; la imagen nunca se publica. */
   visualEvidence?: PublicAuditPublishedVisualEvidenceV1;
   /** Opcional: nota V3 sin `sealAllowed` (el sello no se publica en el MVP). Ausente en informes anteriores. */
@@ -254,7 +266,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension", "visualEvidence", "transparencyMeasurement"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension", "visualEvidence", "transparencyMeasurement", "consentChoice", "consentClicks"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         !PUBLIC_AUDIT_SUPPORTED_REPORT_RUBRIC_VERSIONS.includes(input.rubricVersion as PublicAuditSupportedReportRubricVersion) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -329,6 +341,8 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       ...optionalLegitimateInterestOptions(input),
       ...parseOptionalPublishedConsentStageV2(input),
       ...parseOptionalPublishedConsentNoticeV2(input),
+      ...parseOptionalPublishedConsentChoiceV2(input),
+      ...parseOptionalPublishedConsentClicksV2(input),
       ...parseOptionalPublishedScoreV3V2(input, findings),
       ...parseOptionalPublishedScoreV4V2(input, findings),
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
@@ -371,8 +385,12 @@ function parseReport(
   context: PublicAuditPublishedReportV2Context | PublicAuditStoredReportV2Context,
   verifyCausality: boolean,
 ): PublicAuditPublishedReportV2 {
+  // H1: el mensaje público del rechazo no cambia; el paso y los nombres de campo (nunca valores) viajan en el error.
+  let step = "context";
+  let fields: string[] = [];
   try {
     validateContext(context, verifyCausality);
+    step = "shape";
     if (!isPlainRecord(input)) invalid();
     const v2Keys = [
       "policyVersion", "reportId", "runId", "hostname", "finalHostname", "finalScheme",
@@ -382,37 +400,66 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension", "visualEvidence", "transparencyMeasurement"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    const optionalKeys = ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension", "visualEvidence", "transparencyMeasurement", "consentChoice", "consentClicks"];
+    if (!hasExactKeys(input, v2Keys, optionalKeys)) {
+      fields = [
+        ...Object.keys(input).filter((key) => !v2Keys.includes(key) && !optionalKeys.includes(key)),
+        ...v2Keys.filter((key) => !Object.hasOwn(input, key)).map((key) => `missing:${key}`),
+      ].filter((name) => /^[A-Za-z0-9_:]{1,64}$/u.test(name)).slice(0, 8);
+      invalid();
+    }
+    step = "versions";
+    if (input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         !PUBLIC_AUDIT_SUPPORTED_REPORT_RUBRIC_VERSIONS.includes(input.rubricVersion as PublicAuditSupportedReportRubricVersion) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
 
     const run = context.run;
+    step = "cause_diagnostics";
     validateCauseDiagnostics(input.timeline, input.coverage);
     const publishedMeasurements = publishDeterministicMeasurementsV1(run.deterministicMeasurements);
-    if (input.runId !== run.runId || input.hostname !== run.hostname ||
-        input.finalHostname !== run.finalHostname || input.finalScheme !== run.finalScheme ||
-        input.profileVersion !== run.profileVersion || input.deterministicRulesVersion !== run.deterministicRulesVersion ||
-        input.startedAt !== run.startedAt || input.completedAt !== run.completedAt || input.status !== run.status ||
-        input.navigationEventsVersion !== run.navigationEventsVersion ||
-        !sameJson(input.navigationEvents, run.navigationEvents) ||
-        !sameJson(input.deterministicMeasurements, publishedMeasurements) ||
-        !sameJson(input.redirectChain, run.redirectChain) ||
-        !sameStages(input.timeline, run.stages) || !sameJson(input.consentStates, run.consentStates) ||
-        !sameCoverage(input.coverage, run.coverage) || !sameSources(input.sources, run.sources)) invalid();
+    step = "run_consistency";
+    const runChecks: ReadonlyArray<readonly [string, () => boolean]> = [
+      ["runId", () => input.runId === run.runId],
+      ["hostname", () => input.hostname === run.hostname],
+      ["finalHostname", () => input.finalHostname === run.finalHostname],
+      ["finalScheme", () => input.finalScheme === run.finalScheme],
+      ["profileVersion", () => input.profileVersion === run.profileVersion],
+      ["deterministicRulesVersion", () => input.deterministicRulesVersion === run.deterministicRulesVersion],
+      ["startedAt", () => input.startedAt === run.startedAt],
+      ["completedAt", () => input.completedAt === run.completedAt],
+      ["status", () => input.status === run.status],
+      ["navigationEventsVersion", () => input.navigationEventsVersion === run.navigationEventsVersion],
+      ["navigationEvents", () => sameJson(input.navigationEvents, run.navigationEvents)],
+      ["deterministicMeasurements", () => sameJson(input.deterministicMeasurements, publishedMeasurements)],
+      ["redirectChain", () => sameJson(input.redirectChain, run.redirectChain)],
+      ["timeline", () => sameStages(input.timeline, run.stages)],
+      ["consentStates", () => sameJson(input.consentStates, run.consentStates)],
+      ["coverage", () => sameCoverage(input.coverage, run.coverage)],
+      ["sources", () => sameSources(input.sources, run.sources)],
+    ];
+    const mismatch = runChecks.find(([, matches]) => !matches());
+    if (mismatch !== undefined) {
+      fields = [mismatch[0]];
+      invalid();
+    }
 
+    step = "v1_projection";
     const v1Input = withLegalConsequencesForV1(makeV1CompatibilityProjection(makeV1Projection(input, run)), input);
     const parsedV1 = parsePublicAuditPublishedReportV1(v1Input, { legalConsequencesOmitted: !Object.hasOwn(input, "legalConsequences") });
+    step = "model_advisories";
     const modelAdvisories = Object.hasOwn(input, "modelAdvisories")
       ? parsePublicAuditModelAdvisoriesV2(input.modelAdvisories, {
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
       sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
       })
       : [];
+    step = "findings";
     const findings = parsePublicAuditFindingsV1(input.findings, {
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
       sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
     });
+    step = "fact_groups";
     const factGroups = parsePublicAuditFactGroupsV2(input.factGroups, {
       findings: findings.map(({ findingId, status, classification, evidenceRefs }) => ({
         findingId, status, classification, evidenceRefs,
@@ -430,6 +477,7 @@ function parseReport(
         requestedUrl404Context: (context as PublicAuditPublishedReportV2Context).requestedUrl404Context,
       }),
     };
+    step = "causal_groups";
     for (const group of factGroups) {
       if (!verifyCausality) continue;
       let verified: boolean;
@@ -447,6 +495,7 @@ function parseReport(
       void causalRuleRef;
       return arithmeticGroup;
     });
+    step = "rubric";
     const rubric = calculateRubricForVersion(input.rubricVersion as PublicAuditSupportedReportRubricVersion, {
       essentialObservationStatus: parsedV1.coverage.essentialObservationStatus,
       findings,
@@ -455,6 +504,7 @@ function parseReport(
       sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
     });
     if (!sameJson(input.rubric, rubric)) invalid();
+    step = "score";
     const score = parseScoreForRubric(input, rubric, {
       essentialObservation: parsedV1.coverage.essentialObservationStatus,
       factGroups,
@@ -462,6 +512,7 @@ function parseReport(
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
     });
 
+    // Cada bloque opcional marca su paso: es la regla que el diagnóstico nombra.
     return {
       ...publishedV1Fields(parsedV1, input),
       diagnostics: keepSkippedDiagnostics(parsedV1.diagnostics, input.diagnostics),
@@ -479,21 +530,24 @@ function parseReport(
       deterministicMeasurements: publishedMeasurements,
       factGroups: factGroups,
       modelAdvisories,
-      ...optionalLegitimateInterestOptions(input),
-      ...parseOptionalPublishedConsentStageV2(input),
-      ...parseOptionalPublishedConsentNoticeV2(input),
-      ...parseOptionalPublishedScoreV3V2(input, findings),
-      ...parseOptionalPublishedScoreV4V2(input, findings),
-      ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
-      ...optionalAccessibilityMeasurements(input),
-      ...optionalVisualRecognitionMeasurements(input),
-      ...optionalTransparencyMeasurement(input),
-      ...optionalSecurityDimension(input),
-      ...optionalVisualEvidence(input, score),
+      ...((step = "legitimate_interest_options"), optionalLegitimateInterestOptions(input)),
+      ...((step = "consent_stage"), parseOptionalPublishedConsentStageV2(input)),
+      ...((step = "consent_notice"), parseOptionalPublishedConsentNoticeV2(input)),
+      ...((step = "consent_choice"), parseOptionalPublishedConsentChoiceV2(input)),
+      ...((step = "consent_clicks"), parseOptionalPublishedConsentClicksV2(input)),
+      ...((step = "score_v3"), parseOptionalPublishedScoreV3V2(input, findings)),
+      ...((step = "score_v4"), parseOptionalPublishedScoreV4V2(input, findings)),
+      ...((step = "performance"), optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef))),
+      ...((step = "accessibility"), optionalAccessibilityMeasurements(input)),
+      ...((step = "visual_recognition"), optionalVisualRecognitionMeasurements(input)),
+      ...((step = "transparency"), optionalTransparencyMeasurement(input)),
+      ...((step = "security_dimension"), optionalSecurityDimension(input)),
+      ...((step = "visual_evidence"), optionalVisualEvidence(input, score)),
       score,
     };
   } catch {
-    throw new Error("public_audit_published_report_v2_invalid");
+    throw Object.assign(new Error("public_audit_published_report_v2_invalid"),
+      { validationStep: step, ...(fields.length > 0 ? { validationFields: fields } : {}) });
   }
 }
 

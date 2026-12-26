@@ -1,3 +1,4 @@
+import { isPublicAuditV2TransparencyUnmeasuredList } from "./public-audit-v2-transparency-causes.js";
 import { parsePublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import {
   PUBLIC_AUDIT_V2_COOKIELESS_COMPLETED_PROOFS,
@@ -78,7 +79,7 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
 const OBSERVATION_OPTIONAL_KEYS = [
   "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries",
   "egressUnverified",
-  "transparency",
+  "transparency", "transparencyUnmeasured",
 ] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
@@ -266,6 +267,10 @@ function checkConsentStageCapture(
 
 /** `transparency` solo en observaciones observadas, con la forma cerrada de core: ningún campo de más puede cruzar. */
 function checkTransparency(value: Record<string, unknown>, status: unknown, requested: boolean, issues: Set<ObservationIssueCode>): void {
+  if (Object.hasOwn(value, "transparencyUnmeasured") &&
+      (!Object.hasOwn(value, "transparency") || !isPublicAuditV2TransparencyUnmeasuredList(value.transparencyUnmeasured))) {
+    issues.add("observation_transparency_invalid");
+  }
   if (!Object.hasOwn(value, "transparency")) {
     if (requested && status === "observed") issues.add("observation_transparency_invalid");
     return;
@@ -370,6 +375,13 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
   if (!isRecord(value)) return ["after_reject_shape_invalid"];
   if (!AFTER_REJECT_STATUS_VALUES.includes(value.status)) return ["after_reject_status_invalid"];
   if (value.status !== "applied") {
+    if (Object.hasOwn(value, "equivalentOption")) {
+      const { equivalentOption, ...rest } = value;
+      const allowed = value.status === "control_not_found" || value.status === "control_ambiguous";
+      return allowed && equivalentOptionIsValid(equivalentOption)
+        ? afterRejectIssues(rest, cookielessRequested, legitimateInterestRequested)
+        : ["after_reject_shape_invalid"];
+    }
     // INCREJ: el motivo del clic (`causeCode`) solo con clic no aplicado o incierto, y solo si está en el vocabulario cerrado.
     if (Object.hasOwn(value, "causeCode")) {
       const onClick = value.status === "click_not_applied" || value.status === "click_uncertain";
@@ -390,7 +402,8 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
     ...(cookielessRequested ? AFTER_REJECT_COOKIELESS_KEYS : AFTER_REJECT_APPLIED_KEYS),
     ...(legitimateInterestRequested ? ["legitimateInterestOptions"] : []),
   ];
-  if (!hasExactKeys(value, keys)) return ["after_reject_shape_invalid"];
+  if (!hasExactKeys(value, Object.hasOwn(value, "clicked") ? [...keys, "clicked"] : keys) ||
+      (Object.hasOwn(value, "clicked") && !isClickEvidence(value.clicked))) return ["after_reject_shape_invalid"];
   if (legitimateInterestRequested && legitimateInterestReadingIssues(value.legitimateInterestOptions).length > 0) {
     return ["li_options_invalid"];
   }
@@ -410,7 +423,35 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
   return [...issues];
 }
 
+const EQUIVALENT_KEYS = ["kind", "buttonLabel", "layer", "exclusionsExplained", "nonNecessaryExcluded", "cmpScope", "explanationText", "outcome"] as const;
+
+/** Opción equivalente: forma estricta, textos acotados y la lectura con las mismas reglas que tras rechazar. */
+function equivalentOptionIsValid(value: unknown): boolean {
+  if (!isRecord(value) || !hasExactKeys(value, EQUIVALENT_KEYS)) return false;
+  const { kind, buttonLabel, layer, exclusionsExplained, explanationText, nonNecessaryExcluded, cmpScope, outcome } = value;
+  if (cmpScope !== null && cmpScope !== "all_non_necessary" && cmpScope !== "includes_optional") return false;
+  if (typeof nonNecessaryExcluded !== "boolean") return false;
+  const text = (input: unknown, max: number): boolean => typeof input === "string" && input.length > 0 && input.length <= max;
+  if (!["necessary_only", "technical_only", "functional_only"].includes(kind as string) ||
+      (layer !== "first" && layer !== "second")) return false;
+  if (!text(buttonLabel, 128) || (explanationText !== null && !text(explanationText, 300))) return false;
+  if (exclusionsExplained !== "yes" && exclusionsExplained !== "no" && exclusionsExplained !== "undetermined") return false;
+  if (!isRecord(outcome)) return false;
+  if (outcome.status !== "applied") {
+    return ["click_not_applied", "click_uncertain", "reading_failed"].includes(outcome.status as string) &&
+      hasExactKeys(outcome, AFTER_REJECT_NON_APPLIED_KEYS);
+  }
+  return afterRejectIssues(outcome, false, false).length === 0;
+}
+
 /** Tras rechazar solo cabe la prueba «almacenado» (proveedor `stored`), con el estado y la coherencia de la medición. */
+function isClickEvidence(value: unknown): boolean {
+  return isRecord(value) && hasExactKeys(value, ["label", "mechanism", "cmp"]) &&
+    (value.label === null || (typeof value.label === "string" && value.label.length > 0 && value.label.length <= 128)) &&
+    ["first_layer", "second_layer", "frame"].includes(value.mechanism as string) &&
+    [null, "cookiebot", "cookieyes", "onetrust"].includes(value.cmp as string | null);
+}
+
 function afterRejectCookielessIssuesAreEmpty(value: unknown): boolean {
   if (!isRecord(value) || !hasExactKeys(value, COOKIELESS_KEYS)) return false;
   if (value.status === "not_measured_disabled" || cookielessIssues(value).length > 0) return false;

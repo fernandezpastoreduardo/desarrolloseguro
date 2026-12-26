@@ -269,6 +269,57 @@ un marco, queda `control_ambiguous` sin clic. Nunca se acepta ni se paga. Si la 
 informa como `click_not_applied` o `click_uncertain`. Con la bandera apagada no hay clic de apertura. La apertura no se busca
 en marcos ni en shadow DOM.
 
+### Opción equivalente («solo técnicas» / «solo funcionales»), tras la misma bandera
+
+Si no hay rechazo global en la primera capa ni tras «Configurar», se pulsa como mejor alternativa un único botón de las listas
+generadas `ONLY_TECHNICAL_NAMES` / `ONLY_FUNCTIONAL_NAMES` (técnicas antes que funcionales), solo dentro de un aviso de
+cookies. Nunca con un rechazo claro ni con una búsqueda no concluyente. El estado del paso no cambia (`control_not_found` o
+`control_ambiguous`) y el resultado va aparte en `afterReject.equivalentOption`: botón, capa, si el aviso explica las
+exclusiones (`yes`/`no`/`undetermined`, con la frase) y la lectura posterior. `buildPublicAuditV2EquivalentOptionFact` da el
+hecho publicable con el rastreo y la publicidad reconocidos que seguían.
+
+### Segunda carga y hecho publicado `consentChoice` (REJ2, dictámenes 44 a 47, vía central)
+
+La lectura posterior al rechazo se repite en **una segunda carga limpia** (ejecución nueva del coordinador, con
+`afterReject`) **solo** si la primera acredita persistencia de rastreo: cookie o almacenamiento web de seguimiento o
+publicidad reconocido y no necesario (mismo criterio que L2). Sin persistencia no hay segunda carga. Solo las peticiones de
+terceros no la disparan (su control, P4, no penaliza). La segunda carga no usa Luna, no publica evidencia y no cambia la
+primera: si falla, se publica `not_read` y no hay concordancia.
+
+Cómo leer `concordantRejections = 1` en un rechazo:
+
+- **Sin `consentChoice`**: la primera carga no dejó rastreo, así que no se hizo segunda carga. No es un fallo, y L2 no
+  resta por almacenamiento. Lo pulsado queda en `consentClicks`.
+- **Con `secondLoad` `not_read` o `not_reproduced`**: la primera dejó rastreo y la segunda no se pudo leer o no lo repitió.
+
+Persistencia reproducible: la segunda lectura se aplicó, es la misma elección (rechazo, o el mismo botón con la misma
+explicación del aviso) y repite al menos un par (tipo de almacenamiento, proveedor) de la primera.
+
+El botón sustituto de la primera capa se repite además para L4 (`public-audit-v2-single-score.md` §11.1); incluye
+el aceptar acotado sin «solo» (`necessary_only`, «Aceptar funcionales», «Aceptar técnicas»).
+
+Campo opcional `consentChoice` del informe V2: `{ version: 1, choice: "reject" | "technical_only" | "functional_only" | "necessary_only",
+buttonLabel, exclusionsExplained, nonNecessaryExcluded, excludedScope, loads, trackingObserved, secondLoad: "not_run" | "reproduced" | "not_reproduced" | "not_read" }`.
+
+- `reject`: solo se publica cuando hubo segunda carga; `buttonLabel` y `exclusionsExplained` son `null`.
+- Botón sustituto: se publica cuando el clic se aplicó, el paso quedó en `control_not_found` y la sonda del aviso no vio
+  una opción de rechazar (con «Rechazar» ambiguo o por finalidad no se publica: la frase «no ofrecía» no sería cierta).
+  `trackingObserved` incluye también las peticiones de terceros reconocidas.
+- La web solo muestra el texto si `trackingObserved` (NOTA «consentChoice» de `textos-a-comprobar-por-el-abogado.md`).
+  Nunca dice que se pulsara «Rechazar» cuando se pulsó otro botón.
+
+**Evidencia de lo pulsado** (decisión de la central): campo opcional `consentClicks` del informe V2, para **todos** los
+rechazos, también los limpios, y para el botón sustituto. Una entrada por carga con el clic aplicado y leído:
+`{ load: 1 | 2, text, mechanism }`.
+
+- `text`: texto visible del botón pulsado, hasta 60 caracteres; `null` si no se pudo leer.
+- `mechanism`: el CMP reconocido (`cookiebot`, `cookieyes`, `onetrust`, por su API en la página tras el clic); sin él,
+  dónde estaba el botón: `first_layer`, `second_layer` (tras «Configurar») o `frame`.
+
+No cambia la nota, la web ni `consentChoice`. Los informes guardados sin el campo se leen igual.
+
+Efecto en la nota: `public-audit-v2-single-score.md` §5.2.
+
 ### Vocabulario traducido (para revisión)
 
 Decisión de la central de 2026-12-25: traducción directa de las expresiones de botones aprobadas en castellano a

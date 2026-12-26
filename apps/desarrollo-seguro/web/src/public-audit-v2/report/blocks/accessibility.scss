@@ -195,6 +195,9 @@
     font-size: tk.$type-body - 1.5px;
 
     a {
+      display: inline-flex;
+      min-height: tk.$touch-target;
+      align-items: center;
       color: var(--ds-accent);
       font-weight: 600;
       text-underline-offset: 3px;

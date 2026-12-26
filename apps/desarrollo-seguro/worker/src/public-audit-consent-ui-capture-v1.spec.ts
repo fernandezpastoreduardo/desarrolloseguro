@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createServer } from "node:https";
 import { createRequire } from "node:module";
 import { chromium, type CDPSession, type Locator } from "playwright";
+import { repeatOnHostNetworkChange } from "./public-audit-host-network-change-fixtures.js";
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 import {
   capturePublicAuditConsentUiV1,
@@ -266,7 +267,7 @@ describe("public audit consent UI capture v1", () => {
     expect(session.methods).toEqual([]);
   });
 
-  it("captures a consent view in local Chromium with input and iframe masking", async () => {
+  it("captures a consent view in local Chromium with input and iframe masking", () => repeatOnHostNetworkChange(async () => {
     const fixture = createEphemeralHttpsFixture();
     const server = createServer({ key: fixture.privateKey, cert: fixture.certificate }, (_request, response) => {
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
@@ -307,7 +308,7 @@ describe("public audit consent UI capture v1", () => {
       await browser?.close().catch(() => undefined);
       if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
     }
-  }, 30_000);
+  }), 30_000);
 });
 
 class FakePage implements PublicAuditConsentUiPageV1 {
