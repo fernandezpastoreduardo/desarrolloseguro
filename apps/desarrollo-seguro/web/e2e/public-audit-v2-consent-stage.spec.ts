@@ -55,8 +55,8 @@ for (const item of CASES) {
         const shotsDir = process.env.DS_E2E_SHOTS_DIR;
         if (shotsDir) await prepareReportShotsPage(page);
         await page.route(`${API}/reports/${REPORT}`, (route) => route.fulfill({ json: reportForConsentMotive(item.motive) }));
-        await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
-        await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
+        await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}&audit-view=cookies`);
+        await expect(page.getByRole("heading", { level: 1, name: "Cookies y aviso" })).toBeVisible();
         await item.expectations(page);
         await expect(page.locator(".ds-consent-stage details.ds-report-tech")).toHaveCount(0);
         expect(await page.locator("a[href^='#']").count()).toBe(0);

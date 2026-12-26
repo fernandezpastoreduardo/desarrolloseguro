@@ -28,7 +28,8 @@ describe("vistas del informe (RD-5)", () => {
     expect(heading).toHaveFocus();
     expect(screen.getByRole("heading", { name: "Qué pasó antes y después de elegir" })).toBeInTheDocument();
     expect([...document.querySelectorAll(".ds-report-view-steps__label")].map((node) => node.textContent))
-      .toEqual(["Al entrar, sin tocar nada", "El aviso de cookies", "Tras rechazar"]);
+      // Sin nada observado tras rechazar no hay tercer paso.
+      .toEqual(["Al entrar, sin tocar nada", "El aviso de cookies"]);
     expect(document.querySelector("a[href^='#']")).toBeNull();
 
     act(() => { fireEvent.click(screen.getByRole("link", { name: "‹ example.org" })); });
@@ -36,13 +37,13 @@ describe("vistas del informe (RD-5)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("example.org");
   });
 
-  it("R17: la pista sobre almacenamiento va a «Cookies y aviso»; la de red sin vista se queda en el resumen", () => {
+  it("R17: la pista sobre almacenamiento va a «Cookies y aviso»; la de red, a «Con quién se conecta»", () => {
     const value = report();
     value.modelAdvisories = ["storage_after_rejection", "external_request_after_rejection"].map((summaryCode, index) => ({
       advisoryRef: `123e4567-e89b-42d3-a456-42661417420${index}`, category: "tracking_after_rejection",
       summaryCode, evidenceRefs: ["123e4567-e89b-42d3-a456-426614174202"], sourceRefs: ["auditor-measurement"],
     })) as typeof value.modelAdvisories;
     expect(selectTopicPendingFindings(value, "cookies")!.hints.map(({ title }) => title)).toEqual(["Almacenamiento tras el rechazo"]);
-    expect(selectTopicPendingFindings(value, "summary")!.hints.map(({ title }) => title)).toEqual(["Solicitud de red tras el rechazo"]);
+    expect(selectTopicPendingFindings(value, "conexiones")!.hints.map(({ title }) => title)).toEqual(["Solicitud de red tras el rechazo"]);
   });
 });

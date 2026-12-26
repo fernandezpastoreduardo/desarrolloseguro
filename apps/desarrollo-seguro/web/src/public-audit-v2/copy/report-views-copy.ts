@@ -3,6 +3,7 @@ export const REPORT_VIEWS_COPY = {
   listTitle: "Ver con detalle",
   titles: {
     cookies: "Cookies y aviso",
+    conexiones: "Con quién se conecta",
   },
   steps: {
     enter: "Al entrar, sin tocar nada",

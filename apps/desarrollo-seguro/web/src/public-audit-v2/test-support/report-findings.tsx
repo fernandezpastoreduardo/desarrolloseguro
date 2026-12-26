@@ -4,14 +4,14 @@ import { PendingFindingsBlock } from "../report/blocks/pending-findings-block.js
 import { selectTopicPendingFindings } from "../report/findings-topics.js";
 import type { PublicAuditReport } from "../report/report-block.js";
 
-/** Todos los apartados de hallazgos en su orden de lectura: los jurídicos del resumen, los demás y los de «Cookies y aviso». */
+/** Todos los apartados de hallazgos en su orden de lectura: los jurídicos del resumen, los demás y los de las vistas de tema. */
 export function ReportFindings({ report }: { report: PublicAuditReport }) {
-  const cookies = selectTopicPendingFindings(report, "cookies");
+  const topics = (["cookies", "conexiones"] as const).map((view) => ({ view, model: selectTopicPendingFindings(report, view) }));
   return (
     <>
       <PublicAuditReportLegalLead report={report} />
       <PublicAuditReportFindingsSection report={report} />
-      {cookies ? <PendingFindingsBlock model={cookies} /> : null}
+      {topics.map(({ view, model }) => model ? <PendingFindingsBlock key={view} model={model} /> : null)}
     </>
   );
 }

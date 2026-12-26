@@ -22,7 +22,7 @@ export function ReportLayout({ report, view = "summary", busy = false, lead = nu
 }) {
   return (
     <div className="ds-audit-report">
-      <main className="ds-audit-report__main" aria-label="Informe público de auditoría">
+      <main className="ds-audit-report__main" aria-label="Informe público de auditoría" data-view={view}>
         {view === "summary"
           ? <VerdictBlock model={selectVerdict(report)} lead={lead} leadPending={leadPending} />
           : <ReportViewHeader view={view} hostname={report.hostname} />}

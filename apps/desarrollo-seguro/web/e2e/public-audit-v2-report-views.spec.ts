@@ -5,7 +5,7 @@ import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public
 const REPORT = "123e4567-e89b-42d3-a456-426614174200";
 const API = `**/api/desarrollo-seguro/v1/public-audit-v2/reports/${REPORT}`;
 const URL_BASE = `/app/v2/?audit-report=${REPORT}&audit-host=example.org`;
-const VIEWS = [{ slug: "cookies", title: "Cookies y aviso" }] as const;
+const VIEWS = [{ slug: "cookies", title: "Cookies y aviso" }, { slug: "conexiones", title: "Con quién se conecta" }] as const;
 
 for (const { width, height } of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   for (const colorScheme of ["light", "dark"] as const) {
@@ -22,6 +22,8 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 1440, hei
       await page.goto(URL_BASE);
       await expect(page.locator(".ds-audit-report__columns:not([aria-busy])")).toBeVisible();
 
+      // El servidor de desarrollo monta dos veces (StrictMode): lo que importa es que cambiar de vista no vuelva a pedirlo.
+      const loaded = loads;
       for (const { slug, title } of VIEWS) {
         await page.locator(".ds-report-views").getByRole("link", { name: title }).press("Enter");
         const heading = page.getByRole("heading", { level: 1, name: title });
@@ -33,7 +35,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 1440, hei
         await page.goBack();
         await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
       }
-      expect(loads).toBe(1);
+      expect(loads).toBe(loaded);
 
       // Recargar una vista la reconstruye desde la URL; un slug desconocido muestra el resumen.
       await page.goto(`${URL_BASE}&audit-view=cookies`);

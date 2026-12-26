@@ -16,14 +16,14 @@ const HOST = "example.org";
 const REPORT = "123e4567-e89b-42d3-a456-426614174200";
 const API = "**/api/desarrollo-seguro/v1/public-audit-v2";
 
-async function openReport(browser: Browser, report: PublicAuditPublishedReportV2) {
+async function openReport(browser: Browser, report: PublicAuditPublishedReportV2, view?: "cookies" | "conexiones") {
   const context = await browser.newContext({ colorScheme: "light", viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   const hosts = new Set<string>();
   page.on("request", (request) => hosts.add(new URL(request.url()).host));
   await page.route(`${API}/reports/${REPORT}`, (route) => route.fulfill({ json: report }));
-  await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
-  await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
+  await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}${view ? `&audit-view=${view}` : ""}`);
+  await expect(page.locator("h1")).toHaveText(view ? { cookies: "Cookies y aviso", conexiones: "Con quién se conecta" }[view] : HOST);
   return { context, page, hosts };
 }
 
@@ -48,7 +48,7 @@ test("un solo criterio de observación esencial", async ({ browser }) => {
 });
 
 test("sin terceros con la red medida no dice «No evaluable»", async ({ browser }) => {
-  const { context, page } = await openReport(browser, reportAsSeenInProduction());
+  const { context, page } = await openReport(browser, reportAsSeenInProduction(), "conexiones");
   const flows = block(page, "Datos y destinatarios");
   await expect(flows).toContainText(REPORT_NOTES_COPY.noThirdPartyConnections);
   await expect(flows).not.toContainText("No evaluable");
@@ -65,7 +65,7 @@ test("el análisis asistido es un límite y no hay recuento de cero controles", 
 });
 
 test("aceptar y retirar no ejecutados no son un fallo de esta vez", async ({ browser }) => {
-  const { context, page } = await openReport(browser, reportAsSeenInProduction());
+  const { context, page } = await openReport(browser, reportAsSeenInProduction(), "cookies");
   // Una sola línea en lugar de dos tarjetas «No medido»; no son un fallo de esta vez.
   for (const phase of ["accepted", "withdrawn"]) await expect(page.locator(`.ds-consent-journey__phase[data-phase="${phase}"]`)).toHaveCount(0);
   const line = page.locator(".ds-consent-journey__not-run");
@@ -94,7 +94,7 @@ for (const [site, code] of [
   ["aviso sin opción de rechazo (caso grumphya)", "consent_reject_option_not_located"],
 ] as const) {
   test(`${site}: se dice lo que no se encontró, no que falló la prueba`, async ({ browser }) => {
-    const { context, page } = await openReport(browser, reportWithoutRejectControl(code));
+    const { context, page } = await openReport(browser, reportWithoutRejectControl(code), "cookies");
     const rejected = page.locator('.ds-consent-journey__phase[data-phase="rejected"]');
     await expect(rejected).toContainText(getLimitationLabel(code));
     await expect(rejected).not.toContainText("No pudimos probar");

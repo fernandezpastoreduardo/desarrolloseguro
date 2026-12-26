@@ -9,7 +9,7 @@ import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-a
 import { showReportView } from "../test-support/report-view-url.js";
 
 describe("PublicAuditReportView", () => {
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); showReportView("summary"); });
   it("renders a complete report with score, timeline, consent, flows, sources, coverage and limits", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
 
@@ -20,8 +20,6 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByText(/Intervalo observado: 10 dic 2026, 11:58 – 10 dic 2026, 12:00 UTC/u)).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
     expect(screen.getByText("Redirección observada: example.org → www.example.org (HTTP 301)")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Datos y destinatarios" })).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Datos y destinatarios" })).getAllByText("analytics.example.net").length).toBeGreaterThan(0);
     expect(screen.getByText("Otros hechos acreditados (1)")).toBeInTheDocument();
     expect(screen.getByText("Cómo se formó la nota")).toBeInTheDocument();
     expect(screen.getAllByText("Actividad analítica antes de la elección").length).toBeGreaterThan(0);
@@ -39,6 +37,11 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByRole("heading", { name: "Qué pasó antes y después de elegir" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "1. Antes de elegir" }).closest("li")).toHaveTextContent("Medido");
     expect(screen.getByRole("link", { name: "‹ example.org" })).toBeInTheDocument();
+    cleanup();
+
+    showReportView("conexiones");
+    render(<PublicAuditReportView report={publicAuditReportFixture()} />);
+    expect(within(screen.getByRole("region", { name: "Datos y destinatarios" })).getAllByText("analytics.example.net").length).toBeGreaterThan(0);
     showReportView("summary");
   });
 
@@ -60,6 +63,7 @@ describe("PublicAuditReportView", () => {
   });
 
   it("cites attribution sources as plain text, without anchors, and without exposing evidence payloads", () => {
+    showReportView("conexiones");
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
 
     expect(screen.getByText("Fuente: Registro de observación de red")).toBeInTheDocument();
@@ -133,6 +137,7 @@ describe("PublicAuditReportView", () => {
       evidenceRefs: ["123e4567-e89b-42d3-a456-426614174202"],
       sourceRefs: ["auditor-measurement"],
     }];
+    showReportView("conexiones");
     render(<PublicAuditReportView report={report} />);
 
     const hints = within(screen.getByRole("region", { name: "Pendiente de confirmar y pistas de revisión" }));
@@ -142,6 +147,10 @@ describe("PublicAuditReportView", () => {
     // Las fuentes se citan como texto, sin ancla (D-UI-4).
     expect(hints.queryByRole("link")).not.toBeInTheDocument();
     expect(hints.getByText(/Fuentes:/u).closest("p")).toHaveTextContent("Registro de observación de red");
+    cleanup();
+
+    showReportView("summary");
+    render(<PublicAuditReportView report={report} />);
     expect(screen.getByLabelText("Evaluación global: 92 de 100")).toBeInTheDocument();
   });
 

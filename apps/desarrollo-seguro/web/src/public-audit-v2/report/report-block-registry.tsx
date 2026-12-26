@@ -28,6 +28,7 @@ import { PERFORMANCE_BLOCK_ORDER, selectPerformance, type PerformanceModel } fro
 import { selectNoticeState, type NoticeState } from "./blocks/notice-state.js";
 import { LegitimateInterestBlock } from "./blocks/legitimate-interest-block.js";
 import { selectLegitimateInterestOptions, type LegitimateInterestModel } from "./blocks/legitimate-interest-presenter.js";
+import { buildBrowserStateModel, type BrowserStatePhase } from "./blocks/browser-state-presenter.js";
 import { PendingFindingsBlock } from "./blocks/pending-findings-block.js";
 import { selectTopicPendingFindings } from "./findings-topics.js";
 import type { PendingFindingsModel } from "./blocks/pending-findings-presenter.js";
@@ -73,6 +74,10 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
     id: "pending-cookies", order: 90, view: "cookies", select: (report) => selectTopicPendingFindings(report, "cookies"),
     Component: ({ model }) => <PendingFindingsBlock model={model} />,
   }),
+  bindReportBlock<PendingFindingsModel>({
+    id: "pending-connections", order: 91, view: "conexiones", select: (report) => selectTopicPendingFindings(report, "conexiones"),
+    Component: ({ model }) => <PendingFindingsBlock model={model} />,
+  }),
   bindReportBlock<PublicAuditReport>({
     id: "timeline", order: 150, select: (report) => report,
     Component: ({ model }) => <MethodBlock model={selectMethod(model)} />,
@@ -82,7 +87,7 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
     Component: ({ model }) => <ConsentJourneyBlock report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "data", order: 70, select: (report) => report,
+    id: "data", order: 70, view: "conexiones", select: (report) => report,
     Component: ({ model }) => <DataFlowsBlock report={model} />,
   }),
   bindReportBlock<LegitimateInterestModel>({
@@ -118,14 +123,20 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
     Component: ({ model }) => <TransparencyBlock model={model} />,
   }),
   bindReportBlock<EvidenceModel>({
-    id: "browser-state", order: 40, view: "cookies", select: selectBrowserEvidence,
+    id: "browser-state", order: 40, view: "cookies", select: (report) => selectPhaseEvidence(report, "before_consent"),
     Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} notice={model.notice} />,
   }),
   bindReportBlock<EvidenceModel>({
-    id: "browser-state-rejected", order: 61, view: "cookies", select: selectBrowserEvidence,
+    id: "browser-state-rejected", order: 61, view: "cookies", select: (report) => selectPhaseEvidence(report, "rejected"),
     Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} notice={model.notice} phase="rejected" />,
   }),
 ];
+
+/** Sin filas de la fase no hay bloque ni paso: así el recorrido no numera un paso vacío. */
+function selectPhaseEvidence(report: PublicAuditReport, phase: BrowserStatePhase): EvidenceModel | null {
+  const model = selectBrowserEvidence(report);
+  return model && buildBrowserStateModel(model.evidence, phase) ? model : null;
+}
 
 /** Bloques que van dentro del resumen, justo después de la nota. */
 export const REPORT_LEAD_BLOCKS: readonly BoundReportBlock[] = [

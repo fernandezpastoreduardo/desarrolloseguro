@@ -1,6 +1,6 @@
 # V2: rediseño del informe público (resumen y vistas por tema)
 
-Estado: **en implementación** (2026-12-26): RD-1, RD-2, RD-3, RD-4, RD-5, RD-7 y RD-15 (apagada) hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
+Estado: **en implementación** (2026-12-26): RD-1, RD-2, RD-3, RD-4, RD-5, RD-6, RD-7 y RD-15 (apagada) hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
 
 ## 1. Decisiones del usuario (2026-12-26)
 
@@ -131,6 +131,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **Aceptación:** la suma de grupos es el total; no se deduce empresa por el nombre del dominio; no se afirma qué recibió ni qué hizo cada empresa; declaraciones del CMP siempre atribuidas al sitio.
 - **Archivos:** `data-flows-{block,presenter}.ts(x)`, `data-flows.scss`, `browser-state-provider-names.ts`.
 - **Pruebas:** presentador de agrupación; fixture con 26 dominios.
+- **Hecho:** total de dominios de terceros observados, una barra por proveedor reconocido (con su categoría) y «no identificado» para el resto; el catálogo no tiene empresa, así que se agrupa por servicio. Un dominio con dos proveedores reconocidos cuenta una vez, en un grupo que los nombra. La lista dominio a dominio queda plegada. Las pistas y pendientes de peticiones pasan a esta vista.
 
 ### RD-7. «Qué puedes hacer»
 

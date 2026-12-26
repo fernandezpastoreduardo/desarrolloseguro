@@ -120,6 +120,8 @@ cuando el fallo impide concluir y el literal de la causa no la incluye ya, y «D
 
 La página del informe es un resumen; en «Ver con detalle» se abre cada tema en su propia vista, con la misma dirección más `audit-view=<tema>`. «Atrás» y recargar funcionan y no se vuelve a pedir el informe. **Cookies y aviso** (`cookies`) recorre en pasos lo observado al entrar, el aviso y lo observado tras rechazar, con las opciones de interés legítimo y los pendientes de ese tema.
 
+**Con quién se conecta** (`conexiones`) dice a cuántos dominios de terceros se conectó el navegador, los agrupa por el servicio que reconoce el catálogo (el resto figura como no identificado; no se deduce por el nombre) y deja la lista dominio a dominio plegada.
+
 Si la web declara qué datos recoge, el resumen lo destaca como Transparencia tras los hallazgos jurídicos (hoy el motor no publica ese dato y no se ve nada).
 
 ## Lo que se ve arriba

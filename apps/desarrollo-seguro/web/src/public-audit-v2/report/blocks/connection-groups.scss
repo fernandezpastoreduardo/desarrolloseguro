@@ -1,0 +1,29 @@
+@use "../../styles/report-tokens" as tk;
+
+.ds-connection-groups {
+  &__total {
+    font-size: tk.$type-lead;
+    font-weight: 700;
+  }
+
+  ul {
+    display: grid;
+    gap: tk.$space-s;
+    margin: 0 0 tk.$space-s;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: tk.$space-xs;
+    min-width: 0;
+  }
+
+  &__bar {
+    width: 100%;
+    height: 0.75rem;
+  }
+}

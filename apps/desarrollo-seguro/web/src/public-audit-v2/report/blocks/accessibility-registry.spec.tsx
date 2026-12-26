@@ -23,9 +23,7 @@ describe("bloque de accesibilidad registrado", () => {
     const ids = [...container.querySelectorAll("section[id]")].map((node) => node.id);
     expect(ids).toContain("accessibility");
     expect(ids).toContain("connection-security");
-    expect(ids).toContain("data-flows");
     expect(ids.indexOf("accessibility")).toBeLessThan(ids.indexOf("connection-security"));
-    expect(ids.indexOf("accessibility")).toBeGreaterThan(ids.indexOf("data-flows"));
   });
 
   it("sin accessibilityMeasurements, o con la lista vacía, el bloque no se pinta ni deja hueco", () => {

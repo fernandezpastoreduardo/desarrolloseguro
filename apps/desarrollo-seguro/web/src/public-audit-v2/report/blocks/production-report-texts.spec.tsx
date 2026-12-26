@@ -36,6 +36,7 @@ describe("textos de informes reales (LOTE4B)", () => {
   });
 
   it("sin terceros con la captura observada: lo dice, no «No evaluable»", () => {
+    showReportView("conexiones");
     show(reportAsSeenInProduction());
     const block = region("Datos y destinatarios");
     expect(block).toHaveTextContent("No se observaron conexiones a terceros.");

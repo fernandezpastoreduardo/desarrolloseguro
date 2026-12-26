@@ -26,6 +26,7 @@ export function lighthouseTargets({ staticSiteGate = resolveStaticSiteGate() } =
     { label: "v2-report", path: `/app/v2/?audit-report=${LIGHTHOUSE_REPORT_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}`, gate: GATE_BLOCKING },
     // Vistas de tema del informe (RD-5 en adelante).
     { label: "v2-report-cookies", path: `/app/v2/?audit-report=${LIGHTHOUSE_REPORT_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}&audit-view=cookies`, gate: GATE_BLOCKING },
+    { label: "v2-report-conexiones", path: `/app/v2/?audit-report=${LIGHTHOUSE_REPORT_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}&audit-view=conexiones`, gate: GATE_BLOCKING },
     // Vista de progreso con URL propia (UI-9a).
     { label: "v2-progress", path: `/app/v2/?audit-job=${LIGHTHOUSE_JOB_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}`, gate: GATE_BLOCKING },
     { label: "home", path: "/desarrollo-seguro/", gate: staticSiteGate },
