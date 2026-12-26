@@ -80,7 +80,7 @@ export type VerdictModel = {
   /** Nota única: título y texto del hallazgo con el aviso ya visible (dictamen 44, B). */
   readonly firstLayerNote: { readonly title: string | null; readonly text: string } | null;
   readonly installedBeforeChoiceNote: { readonly title: string | null; readonly text: string } | null;
-  /** «Lo más importante»: hasta tres puntos con qué pasa y qué hacer; `null` si la cifra está oculta por el aviso provisional. */
+  /** «Lo que debes saber»: hechos cortos tras los jurídicos; `null` si no hay nada o la cifra está oculta por el aviso provisional. */
   readonly keyPoints: KeyPointsModel | null;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
   readonly dimensions: PublishedDimensions | null;
@@ -252,7 +252,7 @@ function selectRubricNotice(report: PublicAuditReport): string | null {
  * análisis asistido omitido, con las observaciones esenciales completas, no dicen que falte alguna.
  */
 function selectSummary(report: PublicAuditReport): VerdictModel["summary"] {
-  // «accredited_findings» solo decía «Hallazgos acreditados / hechos respaldados»: lo sustituye «Lo más importante».
+  // «accredited_findings» solo decía «Hallazgos acreditados / hechos respaldados»: lo sustituye «Lo que debes saber».
   if (report.summaryCode === "confirmed_legal_violation" || report.summaryCode === "accredited_findings") return null;
   const code = report.summaryCode === "audit_incomplete" && report.coverage.essentialObservationStatus === "complete"
     ? "audit_complete"
@@ -283,12 +283,11 @@ function selectPresentedDimensions(report: PublicAuditReport, inconclusive: bool
 }
 
 /** Sin otros hechos, «no hemos acreditado ningún problema» contradiría la comprobación que quedó sin concluir. */
-function selectPresentedKeyPoints(report: PublicAuditReport, inconclusive: boolean): VerdictModel["keyPoints"] {
-  const keyPoints = selectKeyPoints(report);
-  if (keyPoints.points.length > 0) return keyPoints;
-  // Sin puntos, sin frase de «nada» y sin notas, el apartado no tiene qué decir.
-  const empty = keyPoints.nothing === null && keyPoints.notes.length === 0;
-  return inconclusive || empty ? null : keyPoints;
+function selectPresentedKeyPoints(report: PublicAuditReport, inconclusive: boolean, firstLayerShown: boolean): VerdictModel["keyPoints"] {
+  const selected = selectKeyPoints(report, firstLayerShown);
+  const keyPoints = inconclusive ? { ...selected, nothing: null } : selected;
+  const empty = keyPoints.points.length === 0 && keyPoints.nothing === null;
+  return empty ? null : keyPoints;
 }
 
 /**
@@ -366,7 +365,8 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     rubricNotice: inconclusive ? null : selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
     ...selectUnscoredCards(report),
-    keyPoints: provisionalHttpNoteApplies ? null : selectPresentedKeyPoints(presented, inconclusive),
+    keyPoints: provisionalHttpNoteApplies ? null
+      : selectPresentedKeyPoints(presented, inconclusive, selectFirstLayerNote(report, single) !== null),
   };
 }
 

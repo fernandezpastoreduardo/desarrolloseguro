@@ -103,13 +103,13 @@ describe("Cabecera y veredicto del informe", () => {
     expect(container.querySelector(".ds-verdict__text h3")).not.toBeNull();
   });
 
-  it("«accredited_findings» no pinta la frase vacía «Hallazgos acreditados»: lo sustituye «Lo más importante»", () => {
+  it("«accredited_findings» no pinta la frase vacía «Hallazgos acreditados»: lo sustituye «Lo que debes saber»", () => {
     const report = publicAuditReportV2Fixture("complete");
     expect(report.summaryCode).toBe("accredited_findings");
     expect(selectVerdict(report).summary).toBeNull();
     render(<PublicAuditReportView report={report} />);
     expect(screen.queryByText("El informe incluye hechos respaldados por la evidencia publicada.")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Lo más importante" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Lo que debes saber" })).toBeInTheDocument();
   });
 
   // Todos los informes publicados (V1 y V2, con o sin nota) analizaron solo la portada: el aviso no depende de ningún dato.

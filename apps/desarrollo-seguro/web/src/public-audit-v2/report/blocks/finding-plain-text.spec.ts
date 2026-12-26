@@ -22,20 +22,17 @@ describe("frase llana de un hallazgo jurídico: depende de lo observado sobre el
   const withNotice = (consentNotice: object | undefined): Report =>
     ({ ...withFindings([before]), ...(consentNotice === undefined ? {} : { consentNotice }) }) as Report;
 
-  it("sin aviso acreditado no habla de un aviso que no existe", () => {
-    const point = plainOf(withNotice({ visible: "no", observedMs: 5000 })).plain;
-    expect(point!.happens).toBe("Al entrar, la web ya guardaba en el navegador tecnologías de seguimiento, como analítica o publicidad, y no mostró ningún aviso para elegir durante la observación.");
-    expect(point!.todo).toBe("No cargar nada de seguimiento hasta tener el consentimiento, y pedirlo con un aviso que permita aceptar y rechazar.");
-  });
-  it("con aviso visible conserva el texto con aviso", () => {
-    const point = plainOf(withNotice({ visible: "yes", options: [] })).plain;
-    expect(point!.happens).toMatch(/en el aviso de cookies/u);
-  });
-  it("sin saber si había aviso no menciona ninguno", () => {
-    for (const notice of [undefined, { visible: "undetermined", loadsAgree: false }]) {
-      const point = plainOf(withNotice(notice)).plain;
-      expect(point!.happens).toBe("Al entrar, antes de que realizaras ninguna elección, se observaron tecnologías de seguimiento en el navegador. El análisis no pudo determinar si había un aviso visible en ese momento.");
+  it("R12: las variantes sin aviso y sin saberlo (SA-1, SA-2) quedan en la frase llana, sin «Qué hacer»", () => {
+    for (const notice of [{ visible: "no", observedMs: 5000 }, { visible: "undetermined", loadsAgree: false }, undefined]) {
+      const { plain, approved } = plainOf(withNotice(notice));
+      expect(plain).toEqual({ title: "La web guarda seguimiento antes de que elijas" });
+      expect(approved).toBeUndefined();
     }
+  });
+  it("con aviso visible conserva el literal aprobado entero", () => {
+    const { approved } = plainOf(withNotice({ visible: "yes", options: [] }));
+    expect(approved!.happens).toMatch(/en el aviso de cookies/u);
+    expect(approved!.todo).toBe("Configurar el aviso para que esas tecnologías no se carguen antes de una elección válida.");
   });
   const persisting = (types: readonly ("cookie" | "web_storage")[]) => {
     const found = finding("tracking_storage_persists_after_reject", "grave", "legal", 2);

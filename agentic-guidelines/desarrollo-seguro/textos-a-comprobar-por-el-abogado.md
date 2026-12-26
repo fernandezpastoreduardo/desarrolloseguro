@@ -520,7 +520,13 @@ Textos RS-1 a RS-15 en [`public-audit-v2-report-redesign.md`](public-audit-v2-re
 | RS-1 | Encima del dominio, si se observó la portada; sustituye a SP-1 | «Analizamos solo la portada de esta web, el {fecha} a las {hora} UTC.» | Publicable tras revisión (RD-1). |
 | RS-2 | Bajo la nota, cuando una parte falta solo porque no se pudo probar el rechazo (sin alternativa de pago como motivo) | «Falta la parte de {Parte}: no pudimos comprobar qué ocurre después de rechazar.» | Publicable tras revisión (RD-1). |
 | RD-3a | Encabezado del bloque de hallazgos jurídicos, con un solo hallazgo | «1 hallazgo jurídico acreditado» (el plural «N hallazgos jurídicos acreditados» ya estaba en el recuento) | Publicable tras revisión (RD-3). |
+| RS-3 | Encabezado del bloque de hechos del resumen; sustituye a «Lo más importante» | «Lo que debes saber» | Publicable tras revisión (RD-2). |
+| RS-5 | Peticiones a terceros antes de elegir (variante «intentó hacer» si alguna no se completó; «1 petición») | «Antes de elegir, el navegador de prueba hizo {n} peticiones a terceros.» | Publicable tras revisión (RD-2). |
+| RS-6 | Proveedores de catálogo de esas peticiones (la segunda frase solo si quedan otras) | «Identificamos el proveedor de {k}: {nombres} ({categorías}). Del resto no indicamos proveedor ni finalidad.» | Publicable tras revisión (RD-2). |
+| RS-7 | Contenido principal en móvil, solo con valoración «Mala» (pregunta P8) | «En un móvil de prueba, lo principal de la página tardó {x} segundos en verse.» | Publicable tras revisión (RD-2). |
 | RS-8 | «Notas por partes», encabezado del grupo de filas que no mueven la nota | «Aún no puntúan: no cambian la nota» | Publicable tras revisión (RD-4). |
 | RS-9 | Encabezado del consejo a quien visita | «Qué puedes hacer» | Publicable tras revisión (RD-7). |
 | RS-10 | Aviso con aceptar, pagar y «Configurar», sin hallazgo acreditado | «Además de aceptar o pagar, el aviso tenía la opción «Configurar». No comprobamos qué ocurre al usarla.» | Publicable tras revisión (RD-7). |
 | RS-15 | Hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar; enlace a `https://sedeaepd.gob.es/` | «Puedes reclamar ante la Agencia Española de Protección de Datos (AEPD).» | Publicable tras revisión (RD-7, R13). |
+
+Con RD-2 (R12) ya no se publican los «Qué hacer» dirigidos al titular ni las frases «Qué pasa» de hallazgos sin literal del dictamen 43 §12 (cabeceras, TLS, DNS, HTTP, SA-1 y SA-2, incluidas las frases del dictamen 52 sobre HSTS, certificado no verificable y DNS): de esos hallazgos queda el título llano arriba y el detalle en «Otros hechos acreditados». Las filas anteriores de esta lista que los citan quedan sin uso.

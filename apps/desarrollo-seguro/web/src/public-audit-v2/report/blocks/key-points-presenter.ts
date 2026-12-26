@@ -1,76 +1,27 @@
-import { FALLBACK_TODO, KEY_POINTS_COPY, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
-import { TRANSPARENCY_COPY, TRANSPARENCY_SIGNAL_TEXTS } from "../../copy/transparency-copy.js";
+import { KEY_POINTS_COPY } from "../../copy/key-points-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
-import { selectPlainFindingText } from "./finding-plain-text.js";
-import { rejectRequiresPayment } from "./notice-state.js";
-import { securityHeaderFindingDescription } from "./security-header-state.js";
-import { getFindingTitle } from "./findings-shared.js";
-
-export type KeyPoint = {
-  readonly id: string;
-  readonly severity: "critical" | "grave" | "moderate" | "low";
-  readonly tag: string;
-  readonly title: string;
-  readonly happens: string;
-  readonly todo: string;
-};
-
-export type KeyPointNote = { readonly id: string; readonly title: string; readonly text: string };
+import type { KeyFact } from "./facts/key-fact.js";
+import { selectKeyFacts } from "./facts/select-key-facts.js";
 
 export type KeyPointsModel = {
-  /** Hechos de Transparencia: informativos, no son hallazgos ni cambian la nota. */
-  readonly notes: readonly KeyPointNote[];
-  readonly points: readonly KeyPoint[];
-  /** Hechos acreditados que no caben en los tres primeros. */
+  readonly points: readonly KeyFact[];
+  /** Hallazgos técnicos acreditados que no caben. */
   readonly omitted: number;
-  /** Sin hechos acreditados: la frase que lo dice (completo o con partes sin comprobar). */
+  /** Sin hallazgos acreditados: la frase que lo dice (completo o con partes sin comprobar). */
   readonly nothing: string | null;
 };
 
-const MAX_POINTS = 3;
 const WEIGHTED_DIMENSIONS = ["privacy", "legal", "performance", "security"] as const;
-const RANK = { critical: 0, grave: 1, moderate: 2, low: 3 } as const;
 
-type Finding = PublicAuditReport["findings"][number];
-
-/** Hasta tres puntos, del más grave al menos: los hechos acreditados con su «qué pasa» y «qué hacer» en llano. */
-export function selectKeyPoints(report: PublicAuditReport): KeyPointsModel {
-  // Los jurídicos acreditados van arriba, en su tarjeta completa: aquí no se repiten.
-  const legal = report.findings.some(({ status, classification }) => status === "accredited" && classification === "legal");
-  const accredited = report.findings.filter(({ status, classification }) => status === "accredited" && classification !== "legal");
-  const headers = accredited.filter(({ findingCode }) => findingCode in SECURITY_HEADER_COPY);
-  const others = accredited.filter(({ findingCode }) => !(findingCode in SECURITY_HEADER_COPY));
-  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, report)), ...(headers.length > 0 ? [headersPoint(report, headers)] : [])];
-  points.sort((left, right) => RANK[left.severity] - RANK[right.severity]);
-  if (points.length === 0) {
-    // Con hallazgos jurídicos arriba, «Sin hallazgos acreditados» sería falso.
-    return { points: [], omitted: 0, nothing: legal ? null : nothingSentence(report), notes: transparencyNotes(report) };
-  }
-  const shown = points.slice(0, MAX_POINTS);
-  const omitted = points.slice(MAX_POINTS).reduce((total, point) => total + (point.id === "security-headers" ? headerCount(headers) : 1), 0);
-  return { points: shown, omitted, nothing: null, notes: transparencyNotes(report) };
-}
-
-/** Desde qué número de socios se sube arriba: el primer tramo del criterio interno de `TR-C1`. */
-const MANY_PARTNERS = 251;
-
-function transparencyNotes(report: PublicAuditReport): KeyPointNote[] {
-  const notes: KeyPointNote[] = [];
-  if (rejectRequiresPayment(report)) {
-    notes.push({ id: "paid-reject", title: KEY_POINTS_COPY.paidRejectTitle, text: TRANSPARENCY_SIGNAL_TEXTS["TR-B4"] });
-  }
-  const partners = shownPartners(report);
-  if (partners !== null && partners >= MANY_PARTNERS) {
-    notes.push({ id: "partners", title: KEY_POINTS_COPY.partnersTitle, text: TRANSPARENCY_COPY.partnerStatement(partners) });
-  }
-  return notes;
-}
-
-/** Manda la cifra que el aviso enseña a la persona; la cadena TC solo si no enseña ninguna. */
-function shownPartners(report: PublicAuditReport): number | null {
-  if (report.policyVersion !== "public-audit-published-report-v2") return null;
-  const counts = report.transparencyMeasurement?.declaration?.partnerCounts;
-  return report.consentNotice?.declaredPartners ?? counts?.panel ?? counts?.tcfString ?? null;
+/** «Lo que debes saber». Los jurídicos acreditados van justo encima, en su tarjeta completa: aquí no se repiten. */
+export function selectKeyPoints(report: PublicAuditReport, rejectStatedByScore = false): KeyPointsModel {
+  const { facts, omittedTechnical } = selectKeyFacts(report, rejectStatedByScore);
+  const accredited = report.findings.some(({ status }) => status === "accredited");
+  return {
+    points: facts,
+    omitted: omittedTechnical,
+    nothing: accredited ? null : nothingSentence(report),
+  };
 }
 
 /** «Nada que corregir» solo con observación completa y sin partes pendientes (sin nota, provisional o dimensión sin evaluar). */
@@ -84,49 +35,4 @@ function hasPendingParts(report: PublicAuditReport): boolean {
   if (score.state === "not_evaluable" || score.provisional === true) return true;
   // Solo las dimensiones con peso: Transparencia y Accesibilidad sin evaluar no vuelven incompleto un informe.
   return WEIGHTED_DIMENSIONS.some((key) => score.dimensions?.[key]?.status === "not_evaluated");
-}
-
-function headerCount(headers: readonly Finding[]): number {
-  return headers.length;
-}
-
-function pointOf(finding: Finding, report: PublicAuditReport): KeyPoint {
-  const text = selectPlainFindingText(finding, report);
-  return {
-    id: finding.findingId,
-    severity: finding.severity,
-    tag: KEY_POINTS_COPY.technicalTag,
-    title: text?.title ?? getFindingTitle(finding),
-    happens: text?.happens ?? getFindingTitle(finding),
-    todo: text?.todo ?? FALLBACK_TODO.technical,
-  };
-}
-
-function headersPoint(report: PublicAuditReport, headers: readonly Finding[]): KeyPoint {
-  const worst = headers.map(({ severity }) => severity).sort((left, right) => RANK[left] - RANK[right])[0]!;
-  // H2: una cabecera que existe pero no protege no «falta por enviar»; se explica con el mismo texto que su detalle.
-  const absent: string[] = [];
-  const insufficient: string[] = [];
-  for (const finding of headers) {
-    const present = securityHeaderFindingDescription(report, finding, "").trim();
-    if (present === "") absent.push(SECURITY_HEADER_COPY[finding.findingCode]!);
-    else insufficient.push(present);
-  }
-  return {
-    id: "security-headers",
-    severity: worst,
-    tag: KEY_POINTS_COPY.technicalTag,
-    ...headerWording(absent.length, insufficient.length),
-    happens: [...(absent.length > 0 ? [SECURITY_HEADERS_POINT.happens(absent)] : []), ...insufficient].join(" "),
-  };
-}
-
-/** Título y acción según si las cabeceras faltan, existen sin proteger lo suficiente, o hay de las dos. */
-function headerWording(absent: number, insufficient: number): { title: string; todo: string } {
-  const copy = SECURITY_HEADERS_POINT;
-  if (insufficient === 0) return { title: absent === 1 ? copy.titleOne : copy.titleMany(absent), todo: copy.todo };
-  if (absent === 0) {
-    return { title: insufficient === 1 ? copy.insufficientTitleOne : copy.insufficientTitleMany(insufficient), todo: copy.insufficientTodo };
-  }
-  return { title: copy.mixedTitle(absent + insufficient), todo: copy.mixedTodo };
 }

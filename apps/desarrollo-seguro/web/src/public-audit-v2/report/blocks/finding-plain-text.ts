@@ -1,4 +1,4 @@
-import { KEY_POINT_BY_FINDING_CODE, PERSISTS_AFTER_REJECT, TRACKING_BEFORE_CHOICE_BY_NOTICE, type KeyPointText } from "../../copy/key-points-copy.js";
+import { KEY_POINT_BY_FINDING_CODE, PERSISTS_AFTER_REJECT, TRACKING_BEFORE_CHOICE_BY_NOTICE, type ApprovedKeyPointText, type KeyPointText } from "../../copy/key-points-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { quoteRejectButton } from "./after-reject-wording.js";
 import { selectNoticeState } from "./notice-state.js";
@@ -25,8 +25,9 @@ export function selectPlainFindingText(finding: Finding, report: PublicAuditRepo
  * Frase completa que el dictamen 43 §12 aprobó con su «Qué hacer» incluido y que no se recorta: seguimiento antes de
  * elegir con el aviso visible y seguimiento que sigue tras rechazar. El resto de hallazgos solo llevan el título.
  */
-export function selectApprovedPlainDetail(finding: Finding, report: PublicAuditReport): KeyPointText | undefined {
+export function selectApprovedPlainDetail(finding: Finding, report: PublicAuditReport): ApprovedKeyPointText | undefined {
   const approved = finding.findingCode === "tracking_storage_persists_after_reject" ||
     (finding.findingCode === "tracking_storage_before_choice" && selectNoticeState(report) === "visible");
-  return approved ? selectPlainFindingText(finding, report) : undefined;
+  // Las dos aprobadas son justo las que llevan `happens` y `todo`.
+  return approved ? selectPlainFindingText(finding, report) as ApprovedKeyPointText : undefined;
 }
