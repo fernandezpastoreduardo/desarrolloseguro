@@ -22,11 +22,11 @@ describe("tarjeta «Accesibilidad» del resumen «Notas por partes»", () => {
     expect(resolveAccessibilityCardState([])).toBeUndefined();
   });
 
-  it("con los dos perfiles medidos es «Medida»", () => {
+  it("con los dos perfiles medidos el estado es «measured»", () => {
     expect(resolveAccessibilityCardState([row("mobile", "measured"), row("desktop", "measured")])).toBe("measured");
   });
 
-  it("si algún perfil no está medido o falta un perfil es «No evaluada»", () => {
+  it("si algún perfil no está medido o falta un perfil el estado es «not_evaluated»", () => {
     expect(resolveAccessibilityCardState([row("mobile", "measured"), row("desktop", "not_measured_failed")])).toBe("not_evaluated");
     expect(resolveAccessibilityCardState([row("mobile", "not_measured_failed"), row("desktop", "not_measured_failed")])).toBe("not_evaluated");
     expect(resolveAccessibilityCardState([row("mobile", "measured")])).toBe("not_evaluated");
@@ -42,16 +42,12 @@ describe("tarjeta «Accesibilidad» del resumen «Notas por partes»", () => {
     expect(resolveDimensionRowState(accessibilityItem, null)).toEqual({ kind: "soon" });
   });
 
-  it("el bloque pinta «Medida», «No evaluada» o «No aplica» sin número ni anillo de nota", () => {
-    const cases = [
-      ["measured", "Medida"],
-      ["not_evaluated", "No evaluada"],
-      ["not_applicable", "No aplica"],
-    ] as const;
-    for (const [state, label] of cases) {
+  it("el bloque dice «No puntúa en esta versión» en cualquier estado medido, sin número ni anillo", () => {
+    for (const state of ["measured", "not_evaluated", "not_applicable"] as const) {
       const { container, unmount } = render(<DimensionSummaryBlock accessibility={state} />);
       const item = container.querySelector('[data-dimension="accessibility"]') as HTMLElement;
-      expect(item.querySelector(".ds-dimension-summary__state")?.textContent).toBe(label);
+      expect(item.querySelector(".ds-dimension-summary__state")?.textContent).toBe("No puntúa en esta versión");
+      expect(item.querySelector(".ds-dimension-summary__ring")).toBeNull();
       expect(within(item).queryByRole("img")).toBeNull();
       expect(item.textContent ?? "").not.toMatch(/\d/u);
       expect(item.textContent ?? "").not.toMatch(/Accesibilidad: \d/u);

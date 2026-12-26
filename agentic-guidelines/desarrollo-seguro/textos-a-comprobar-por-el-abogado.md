@@ -432,3 +432,16 @@ No se ha cambiado ningún literal publicado.
 - **Custodia de evidencias.** Un informe citado por el registro de custodia o por sus eventos se conserva sin plazo. La política de privacidad no lo dice: afirma que los informes se eliminan tras superar 90 días. Pregunta: ¿qué plazo debe tener esa conservación y cómo se informa de ella?
 - **Copias de la base de datos.** Las copias cifradas se conservan 30 días y la política de privacidad no las menciona. Pregunta: ¿debe mencionarlas, junto con su plazo?
 - **Enlace «privado» o «público».** Las condiciones de uso (`desarrollo-seguro/condiciones-de-uso.html`) dicen «un enlace privado»; la política de privacidad (`desarrollo-seguro/politica-de-privacidad.html`) dice «el enlace público» y que los informes son públicos. Pregunta: ¿cuál es el literal correcto?
+
+## Informe V2: tarjetas que no puntúan en «Notas por partes» (NOPUNTUA, 2026-12-26)
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| NP-1 | Estado de las filas «Accesibilidad» y «Transparencia» cuando el informe las midió | «No puntúa en esta versión» | Provisional; sustituye a «Medida» (ACC-1) y, en estas dos filas, a «No evaluada». |
+| NP-2 | Accesibilidad, con incidencias confirmadas | «Incidencias en {K} de {N} comprobaciones» (singular: «Incidencia en la única comprobación hecha») | Provisional. |
+| NP-3 | Accesibilidad, sin incidencias publicadas | «Sin incidencias publicadas en {N} comprobaciones» (singular: «… en 1 comprobación») | Provisional. |
+| NP-4 | Accesibilidad, debajo de NP-2 o NP-3 si quedó algo sin evaluar | «Alguna comprobación quedó sin hacer» | Provisional. |
+| NP-5 | Accesibilidad, ninguna comprobación evaluada | «No se pudo comprobar» | Provisional. |
+| NP-6 | Fila sin nada que comprobar | «No aplica» | Reutiliza DS-3. |
+| NP-7 | Transparencia con nota en su apartado | «Detalle en su apartado» | Provisional. |
+| NP-8 | Transparencia sin nota por falta de medición | «No se pudo comprobar lo suficiente» | Provisional. |

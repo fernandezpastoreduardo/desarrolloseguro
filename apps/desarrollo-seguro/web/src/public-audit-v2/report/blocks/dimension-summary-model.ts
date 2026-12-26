@@ -10,6 +10,8 @@ export interface DimensionSummaryItem {
   readonly name: string;
   /** Clave en `scoreV3.dimensions` cuando la dimensión ya se calcula en el backend; ausente si no. */
   readonly publishedKey?: "privacy" | "legal" | "performance";
+  /** No puntúa en esta versión: con medición en el informe, su tarjeta lo dice. */
+  readonly zeroWeight?: true;
   /** «planned»: sin metodología definida (dictamen #15, B.4); «soon»: con metodología en curso. */
   readonly status: "planned" | "soon";
 }
@@ -18,9 +20,9 @@ export const DIMENSION_SUMMARY_ITEMS: readonly DimensionSummaryItem[] = [
   { key: "privacy", status: "soon", name: "Privacidad", publishedKey: "privacy" },
   { key: "legal-compliance", status: "soon", name: "Cumplimiento legal", publishedKey: "legal" },
   { key: "performance", status: "soon", name: "Rendimiento", publishedKey: "performance" },
-  { key: "accessibility", status: "soon", name: "Accesibilidad" },
+  { key: "accessibility", status: "soon", name: "Accesibilidad", zeroWeight: true },
   { key: "security", status: "planned", name: "Seguridad" },
-  { key: "transparency", status: "planned", name: "Transparencia" },
+  { key: "transparency", status: "planned", name: "Transparencia", zeroWeight: true },
 ];
 
 /** Estado publicado de una dimensión (mismo vocabulario cerrado que `scoreV3.dimensions`). */

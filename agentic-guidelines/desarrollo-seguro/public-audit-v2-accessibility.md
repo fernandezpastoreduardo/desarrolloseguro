@@ -306,12 +306,13 @@ Decisión del desarrollador (2026-12-24): la dimensión Accesibilidad entra ya e
 
 - **Medida:** el informe trae una medición por perfil (móvil y escritorio) y las dos tienen `status: measured`.
 - **No evaluada:** el informe trae mediciones, pero alguna no es `measured` (p. ej. `not_measured_failed`), o solo trae un perfil.
-- Sin `accessibilityMeasurements` (informes anteriores o bandera apagada), la fila conserva «Próximamente» y la salida no cambia.
+- Sin `accessibilityMeasurements` (informes anteriores o bandera apagada), la fila conserva «Próximamente», con su anillo, y la salida no cambia.
 
 Reglas:
 
-- La tarjeta nunca lleva cifra ni anillo de nota; el anillo es decorativo, como en las filas sin nota.
-- Textos: «Medida» y «No evaluada». **Ninguno está aprobado** como estado de esta fila: «Medida» es provisional (ACC-1 en `textos-a-comprobar-por-el-abogado.md`) y «No evaluada» reutiliza la etiqueta de DS-3, cuyo uso aquí tampoco está comprobado. Decisión del usuario (2026-12-25): los textos provisionales no frenan.
+- La tarjeta nunca lleva cifra de nota ni anillo (ni lleno ni discontinuo: el círculo discontinuo se lee como «a medias»). Su borde es continuo.
+- **Dice que no puntúa (2026-12-26, petición del usuario):** con mediciones en el informe, el estado visible es «No puntúa en esta versión» (NP-1) en lugar de «Medida» o «No evaluada», y debajo consta qué salió en las comprobaciones (NP-2 a NP-6). Los recuentos salen de `accessibilityMeasurements`: cada una de las seis comprobaciones cuenta una vez, con incidencia si algún perfil medido la confirma y como evaluada si algún perfil medido la evaluó. Si falta un perfil, uno no está medido o queda alguna comprobación «No evaluada», se añade que quedó alguna sin hacer. Los estados internos, las notas y el informe publicado no cambian.
+- Textos: NP-1 a NP-6 de `textos-a-comprobar-por-el-abogado.md`, todos provisionales; sustituyen a «Medida» (ACC-1) en esta fila. Decisión del usuario (2026-12-25): los textos provisionales no frenan.
 - Sin cambio de versión de informe ni de migración: el parser V2 ya acepta `accessibilityMeasurements`.
 
 ## Preguntas abiertas
