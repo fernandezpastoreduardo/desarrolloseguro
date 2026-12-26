@@ -26,7 +26,7 @@ test("shows the first-entry notice once and stores only its acknowledgement", as
   await expect(notice).toBeVisible();
   await expect(notice.getByRole("img", { name: "DesarrolloSeguro.org" })).toBeVisible();
   await expect(notice).toContainText(
-    "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.",
+    "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales. Responsable: Eduardo Fernández Pastor (contacto@desarrolloseguro.org).",
   );
   await expect(notice.getByRole("link", { name: "Política de privacidad" })).toHaveAttribute(
     "href",

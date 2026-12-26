@@ -42,7 +42,7 @@ function createNotice() {
   const copy = document.createElement("p");
   copy.id = "ds-first-entry-copy";
   copy.className = "ds-first-entry-notice__copy";
-  copy.textContent = "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.";
+  copy.textContent = "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales. Responsable: Eduardo Fernández Pastor (contacto@desarrolloseguro.org).";
 
   const policyLink = document.createElement("a");
   policyLink.className = "ds-first-entry-notice__policy-link";

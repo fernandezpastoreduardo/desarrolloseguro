@@ -59,7 +59,7 @@ describe("FirstEntryNotice", () => {
     const dialog = screen.getByRole("dialog", { name: "Aviso informativo sobre cookies" });
     expect(dialog).toHaveAttribute("open");
     expect(dialog).toHaveAccessibleDescription(
-      "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.",
+      "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales. Responsable: Eduardo Fernández Pastor (contacto@desarrolloseguro.org).",
     );
     expect(screen.getByRole("img", { name: "DesarrolloSeguro.org" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Política de privacidad" })).toHaveAttribute(

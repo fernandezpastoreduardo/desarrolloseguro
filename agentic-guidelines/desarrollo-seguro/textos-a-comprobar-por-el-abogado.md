@@ -2,6 +2,12 @@
 
 Lista única de textos provisionales publicados o preparados en la interfaz sin aprobación jurídica previa. Por decisión del usuario (2026-12-22), un texto sin aprobar no bloquea una tarea: se redacta en lenguaje llano (o técnico si va en un desplegable o detalle técnico), se evita el vocabulario prohibido y se anota aquí. Cuando el abogado lo apruebe o lo sustituya, se aplica el texto del dictamen y se retira de esta lista.
 
+## Responsable en el aviso de entrada (MEJORA-transparencia, 2026-12-26)
+
+| Id | Ubicación | Texto | Estado |
+|---|---|---|---|
+| AV-R1 | Aviso informativo de entrada (`desarrollo-seguro/first-entry-notice.js` y `web/src/first-entry-notice/first-entry-notice.tsx`), al final del texto | Responsable: Eduardo Fernández Pastor (contacto@desarrolloseguro.org). | Provisional. Nombre y correo tal como figuran en la política de privacidad. |
+
 ## Bloque «Cuánto tarda en cargar» (F1/F1b)
 
 Los textos del dictamen n.º 18 están aplicados. Pendientes los de la medición parcial (PERF3, corte por tiempo).
