@@ -14,6 +14,7 @@ export * from "./public-audit-accessibility-score-v1.js";
 export * from "./public-audit-transparency-v1.js";
 export * from "./public-audit-transparency-aggregate-v1.js";
 export * from "./public-audit-transparency-counted-v1.js";
+export * from "./public-audit-transparency-caps-v1.js";
 export * from "./public-audit-luna-vision-captures-v1.js";
 export * from "./public-audit-luna-vision-reasons-v1.js";
 export * from "./public-audit-luna-vision-limits-v1.js";
