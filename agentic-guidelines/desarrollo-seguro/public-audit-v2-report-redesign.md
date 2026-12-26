@@ -19,6 +19,9 @@ Estado: **especificación, sin implementar** (2026-12-26). Lámina aprobada: «i
 | R11 | Solo se conservan el logotipo y el turquesa oscuro. SCSS, sin dependencias nuevas, SOLID, Lighthouse ≥ 96. |
 | R12 | (Respuesta a P3) El informe se dirige a quien visita: se quitan los «Qué hacer» dirigidos al titular en los hallazgos, salvo las dos frases que forman parte de literales del dictamen 43 §12 (ver RD-2 y P12). |
 | R13 | (Respuesta a P9) Ante envíos antes de elegir o tras rechazar, el único consejo al visitante es reclamar ante la AEPD, con enlace a su sede y sin hablar de sanciones. Ni protección del navegador ni ejercicio de derechos. |
+| R14 | (P10) Una vista única «Evidencias técnicas» reúne cookies, peticiones, dominios, cabeceras, huellas y horas hoy dispersas. |
+| R15 | (P11) Aprobado el orden de los otros hechos de RD-2. |
+| R16 | (P13) El consejo de la AEPD solo con incumplimiento acreditado. |
 
 ## 2. Qué sustituye de `public-audit-v2-report-ui.md`
 
@@ -36,7 +39,7 @@ Siguen vigentes: D-UI-2, D-UI-3, D-UI-6, D-UI-7, D-UI-8, §5 (textos literales y
 
 ## 3. Modelo de vistas
 
-- **Ruta:** la actual `/app/v2/?audit-report=<id>&audit-host=<dominio>` es el resumen. Una vista de tema añade `audit-view=<slug>`. Slugs: `cookies`, `conexiones`, `seguridad`, `velocidad`, `accesibilidad`, `transparencia`, `metodo`. Un slug desconocido muestra el resumen.
+- **Ruta:** la actual `/app/v2/?audit-report=<id>&audit-host=<dominio>` es el resumen. Una vista de tema añade `audit-view=<slug>`. Slugs: `cookies`, `conexiones`, `seguridad`, `velocidad`, `accesibilidad`, `transparencia`, `metodo`, `evidencias`. Un slug desconocido muestra el resumen.
 - Cambiar de vista usa `pushState` sin recargar ni volver a pedir el informe; «Atrás» vuelve a la anterior. Recargar una vista la reconstruye desde la URL. No se guarda nada en el navegador.
 - Cada vista tiene un único `h1`, que recibe el foco al abrirse, y un enlace «‹ <dominio>» al resumen. La cabecera y el pie son los del sitio.
 - Cada vista abre con su resultado en llano y un recurso visual (norma 29); lo técnico va en plegables cerrados.
@@ -46,7 +49,7 @@ Siguen vigentes: D-UI-2, D-UI-3, D-UI-6, D-UI-7, D-UI-8, §5 (textos literales y
 
 ## 4. Unidades, por orden de valor visible
 
-Orden y dependencias: RD-1 a RD-4 son independientes entre sí. RD-5 crea las vistas; RD-6 y RD-8 a RD-12 dependen de RD-5 (RD-12, además, de RD-3). RD-7 es independiente. RD-13 va al final.
+Orden y dependencias: RD-1 a RD-4 son independientes entre sí. RD-5 crea las vistas; RD-6 y RD-8 a RD-12 dependen de RD-5 (RD-12, además, de RD-3). RD-14 depende de RD-5 y va antes de RD-13. RD-7 es independiente. RD-13 va al final.
 
 Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 
@@ -112,7 +115,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 
 ### RD-7. «Qué puedes hacer»
 
-- **Alcance:** bloque del resumen para quien visita (R3). Dos consejos, excluyentes y en este orden: (1) con un hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar, **solo** RS-15 (R13), con enlace a la sede de la AEPD (`https://sedeaepd.gob.es/`, comprobarlo en un navegador al implementar); (2) si no lo hay, RS-10, cuando el aviso ofrecía aceptar y pagar y además «Configurar». Sin consejo aplicable, no se pinta el bloque. Las peticiones a terceros sin hallazgo acreditado no activan RS-15 (P13).
+- **Alcance:** bloque del resumen para quien visita (R3). Dos consejos, excluyentes y en este orden: (1) con un hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar, **solo** RS-15 (R13), con enlace a la sede de la AEPD (`https://sedeaepd.gob.es/`, comprobarlo en un navegador al implementar); (2) si no lo hay, RS-10, cuando el aviso ofrecía aceptar y pagar y además «Configurar». Sin consejo aplicable, no se pinta el bloque. Las peticiones a terceros sin hallazgo acreditado no activan RS-15 (R16).
 - Este bloque no usa los «Qué hacer» del titular (R12).
 - **Archivos:** nuevos `…/report/blocks/visitor-advice-{presenter,block}.ts(x)` y `…/copy/visitor-advice-copy.ts`.
 - **Aceptación:** cada consejo declara la observación que lo activa; prueba negativa sin ella; ningún consejo afirma el efecto de una opción no probada; con RS-15 no sale ningún otro consejo, y el texto no menciona sanciones, multas, protección del navegador ni ejercicio de derechos; el enlace es un `a` normal, sin parámetros con datos del informe.
@@ -149,10 +152,18 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **Aceptación:** la columna «No medido o incompleto» sigue apareciendo cuando hay huecos; reconocimiento visual asistido y su descargo breve se muestran junto a la observación que sustentan, no solo aquí; el resumen enlaza siempre a esta vista.
 - **Archivos:** `method-*`, `coverage-*`, `sources-*`, `score-basis-*`.
 
+### RD-14. Vista «Evidencias técnicas»
+
+- **Alcance:** una sola vista (R14) para quien quiere comprobar o reproducir: cookies y claves de almacenamiento, peticiones y dominios, cabeceras y TLS, huellas y referencias de evidencia, y horas de observación, por fase. Las tablas plegadas en las vistas de tema pasan aquí y cada tema enlaza a esta vista; hasta que exista, se quedan donde estén.
+- **No cambia:** solo se muestra lo que el informe ya publica (nunca valores, URLs completas ni nombres de claves no reconocidas). La fecha y las condiciones de medición siguen además junto a cada hallazgo y cada dato, y las referencias de evidencia siguen en «Normativa y procedimiento».
+- **Archivos:** nueva `…/report/views/evidence-*`, `public-audit-v2-routes.ts`, `browser-state-table.tsx`, `connection-security-evidence.ts`, `ui/responsive-table.*`, `scripts/lighthouse-targets.mjs`.
+- **Aceptación:** cada fila de `evidence` del informe aparece una vez; tablas sin desbordamiento a 390 px; secciones plegadas por tipo; sin datos, la vista no aparece en «Ver con detalle».
+- **Pruebas:** presentador (completitud y privacidad), componente y e2e de navegación.
+
 ### RD-13. Cierre visual y jerga
 
 - **Alcance:** retirar estilos y componentes sin uso, aplicar la identidad nueva a lo que quede (R11), revisar las fuentes en inglés (se muestran marcadas con `lang="en"` si son título oficial) y actualizar `doc/`.
-- **Aceptación:** sin SCSS ni componentes huérfanos; sin literales de color; recorrido completo de las ocho pantallas en 390 y 1440; Sonar local.
+- **Aceptación:** sin SCSS ni componentes huérfanos; sin literales de color; recorrido completo del resumen y las ocho vistas en 390 y 1440; Sonar local.
 
 ## 5. Dónde queda cada bloque actual
 
@@ -180,6 +191,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 | Seguridad de la conexión y otros hechos acreditados | Seguridad | RD-10 |
 | Accesibilidad | Accesibilidad | RD-11 |
 | Cómo se formó la nota, cobertura, método, fuentes | Cómo lo medimos | RD-12 |
+| Tablas de evidencias, dominios uno a uno, cabeceras y TLS, huellas y horas | Evidencias técnicas | RD-14 |
 | «Analizar otra web», «Volver a analizar esta», aviso de informe existente | Resumen | — |
 | «Solicitar revisión o rectificación» | Pie del resumen y donde hoy figura | RD-1 |
 
@@ -198,7 +210,7 @@ Se copian a `textos-a-comprobar-por-el-abogado.md` con estos identificadores al 
 | RS-8 | Aún no puntúan: no cambian la nota |
 | RS-9 | Qué puedes hacer |
 | RS-10 | Además de aceptar o pagar, el aviso tenía la opción «Configurar». No comprobamos qué ocurre al usarla. |
-| RS-11 | Ver con detalle · Cookies y aviso · Con quién se conecta · Seguridad · Velocidad · Accesibilidad · Transparencia · Cómo lo medimos y sus límites |
+| RS-11 | Ver con detalle · Cookies y aviso · Con quién se conecta · Seguridad · Velocidad · Accesibilidad · Transparencia · Cómo lo medimos y sus límites · Evidencias técnicas |
 | RS-12 | Al entrar, sin tocar nada · A los {s} segundos apareció el aviso · Quién aparece antes de elegir |
 | RS-13 | Lo que restaría cuando esta parte puntúe (aún no cuenta) |
 | RS-14 | Todavía no puntúa |
@@ -227,16 +239,11 @@ Para el abogado:
 - **P4.** Un literal que pasa de la vista única a una vista de tema, sin plegar, ¿sigue contando como visible (dictámenes 18 y 43 §4)?
 - **P7.** El tope tras rechazar dice «continuaron instalándose o transmitiéndose», pero en talentoypersonas.com el hallazgo solo acredita que seguían presentes; además dice «Rechazar» y el botón era «Rechazar no esenciales». ¿Qué literal corresponde?
 - **P8.** ¿Puede ir RS-7 en el resumen sin el texto de condiciones de prueba de rendimiento (dictamen 18)?
+- **P12.** ¿Pueden quitarse las dos frases «Qué hacer» de los literales del dictamen 43 §12, puesto que el informe se dirige a quien visita?
 
 Para el usuario:
 
-- **P12.** ¿Pueden quitarse las dos frases «Qué hacer» de los literales del dictamen 43 §12, puesto que el informe se dirige a quien visita? (para el abogado)
-
-(P3 quedó respondida: R12.)
 - **P5.** Los pendientes de confirmar y las pistas de revisión, ¿se quedan en el resumen o pasan a una vista?
 - **P6.** ¿En qué vista va el interés legítimo?
-- **P13.** ¿Activan también RS-15 los envíos observados que no son un hallazgo acreditado (por ejemplo, peticiones a terceros antes de elegir)?
 
-(P9 quedó respondida: R13.)
-- **P10.** La lámina lista una vista «Evidencias técnicas» sin decir qué contiene. ¿Se crea, y con qué, o las evidencias quedan plegadas en cada tema?
-- **P11.** ¿Vale el orden de los hechos no jurídicos de RD-2 y que la velocidad entre solo con valoración «Mala»?
+Respondidas: P3 = R12, P9 = R13, P10 = R14, P11 = R15, P13 = R16.
