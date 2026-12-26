@@ -2,7 +2,7 @@
 # Purga de copias de la BD (volcado cifrado y manifiesto) más antiguas que el plazo OPS_BACKUP_RETENTION_DAYS (lib-ops.sh).
 # La edad sale del nombre db-AAAAMMDDTHHMMSSZ, no de la fecha del fichero.
 # Conserva TODAS las copias (verificadas o no, varias del mismo día incluidas) dentro del plazo; borra las que lo superan.
-# Excepción (dictamen 48 §2.1): la última verificada, si no hay otra verificada más reciente, puede superar los 30 días hasta
+# Excepción (dictamen 48 §2.1): la última verificada, si no hay otra verificada más reciente, puede superar el plazo hasta
 # OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS (90) desde su fecha; pasados, se borra también. Mientras la excepción está activa se
 # anota en $DS_OPS_BACKUP_DIR/RETENTION_EXCEPTION (copia, inicio, caducidad; solo marcas y fechas, sin datos personales) y
 # la salida indica los días que faltan; db-backup-status.sh y ALERT lo muestran. Sin excepción activa el registro se borra.
@@ -78,7 +78,7 @@ for mk in $marks; do
     exception="active copy=$mk expires_in_days=$days_left"
     started=$(date -u -d "@$((e + OPS_BACKUP_RETENTION_DAYS * 86400))" +%Y-%m-%d)
     expires=$(date -u -d "@$((e + OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS * 86400))" +%Y-%m-%d)
-    # El inicio es el día en que la copia superó los 30 días (determinista: se reescribe igual cada día).
+    # El inicio es el día en que la copia superó el plazo (determinista: se reescribe igual cada día).
     umask 077
     printf 'copy=%s\nstarted=%s\nexpires=%s\n' "$mk" "$started" "$expires" > "$BK/RETENTION_EXCEPTION" || ops_die "backup_purge=failed reason=exception_record" 1
     continue
