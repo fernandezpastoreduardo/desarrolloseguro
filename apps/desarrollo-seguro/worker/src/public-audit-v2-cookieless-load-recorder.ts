@@ -130,6 +130,12 @@ export class CookielessLoadRecorder {
     }));
   }
 
+  /** Huellas de las peticiones respondidas, incluidas las de cookies de medición: dicen qué llegó a enviarse. */
+  answeredFingerprintsByProvider(entries: readonly PublicAuditV2BrowserThirdPartyRequest[]): Map<string, string[]> {
+    return groupByProvider(this.validRecords(entries)
+      .map((record) => ({ ...record, fingerprints: [...record.fingerprints, ...record.measured] })));
+  }
+
   private validRecords(entries: readonly PublicAuditV2BrowserThirdPartyRequest[]): LoadRecord[] {
     const valid: LoadRecord[] = [];
     for (const entry of entries) {

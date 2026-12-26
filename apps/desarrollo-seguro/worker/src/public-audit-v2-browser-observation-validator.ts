@@ -420,7 +420,7 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
     ...(cookielessRequested ? AFTER_REJECT_COOKIELESS_KEYS : AFTER_REJECT_APPLIED_KEYS),
     ...(legitimateInterestRequested ? ["legitimateInterestOptions"] : []),
   ];
-  const optional = ["clicked", ...(cookielessRequested ? ["cookielessAttemptedProviders"] : [])]
+  const optional = ["clicked", ...(cookielessRequested ? ["cookielessAttemptedProviders", "cookielessBlockedProviders"] : [])]
     .filter((key) => Object.hasOwn(value, key));
   if (!hasExactKeys(value, [...keys, ...optional]) ||
       (Object.hasOwn(value, "clicked") && !isClickEvidence(value.clicked))) return ["after_reject_shape_invalid"];
@@ -429,7 +429,9 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
   }
   if (cookielessRequested && (!afterRejectCookielessIssuesAreEmpty(value.cookielessIdentifier) ||
       (Object.hasOwn(value, "cookielessAttemptedProviders") &&
-        !attemptedProvidersAreValid(value.cookielessAttemptedProviders)))) {
+        !attemptedProvidersAreValid(value.cookielessAttemptedProviders)) ||
+      (Object.hasOwn(value, "cookielessBlockedProviders") &&
+        !attemptedProvidersAreValid(value.cookielessBlockedProviders)))) {
     return ["after_reject_cookieless_invalid"];
   }
   if (!Array.isArray(value.cookies) || !Array.isArray(value.webStorage) || !Array.isArray(value.thirdPartyRequests)) {

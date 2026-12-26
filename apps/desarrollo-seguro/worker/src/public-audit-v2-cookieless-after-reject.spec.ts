@@ -345,6 +345,7 @@ describe("intento bloqueado tras rechazar", () => {
   it("anota aparte el proveedor cuyo POST bloqueado lleva un valor ya guardado", async () => {
     expect(await reloadWith({ method: "POST", blocked: true })).toEqual({
       status: "measured", completedProofs: ["stored"], providers: [], attemptedProviders: ["google-analytics"],
+      blockedProviders: ["google-analytics"],
     });
   });
 
@@ -393,6 +394,7 @@ describe("identificador de una cookie de medición enviado tras rechazar", () =>
     "queda pendiente de confirmar en otra carga (%s)", async (_name, blocked) => {
       expect(await reloadWith({ measured: true, blocked })).toEqual({
         status: "measured", completedProofs: ["stored"], providers: [], attemptedProviders: ["google-analytics"],
+        ...(blocked ? { blockedProviders: ["google-analytics"] } : {}),
       });
     });
 

@@ -97,6 +97,7 @@ Reglas de agrupación:
 10c. Un nombre ambiguo con valor vacío no cambia el resultado de los demás parámetros: `?id=&uid=` da `false`.
 11. Una petición con identificador bloqueada tras rechazar produce este hallazgo si el proveedor no tiene ninguna completada; una fallida o pendiente no lo produce (el del paso 4 sí puede existir, con código de intento).
 12. Un proveedor con una petición con identificador completada y otra bloqueada cita solo la completada.
+13. Si todas las filas citadas son bloqueadas, el texto publicado dice que la web intentó transmitir y que el análisis bloqueó el envío (provisional, INT-2).
 
 ## Límites
 

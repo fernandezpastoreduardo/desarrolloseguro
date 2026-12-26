@@ -115,9 +115,18 @@ export const FALLBACK_TODO = {
   technical: "Consultar el detalle más abajo y trasladarlo a quien administre la web.",
 } as const;
 
-/** Textos provisionales (lista del abogado, GA-1 y GA-2): lo acreditado es la petición, no su recepción. */
-export const IDENTIFIER_AFTER_REJECT = (recipients: readonly string[]): KeyPointText => ({
-  title: "Se sigue enviando un identificador después de rechazar",
-  happens: `Después de seleccionar «Rechazar», la página generó peticiones dirigidas a ${recipients.length === 0 ? "un proveedor de seguimiento" : recipients.join(" y ")} que contenían un identificador ya guardado en el navegador.`,
-  todo: "Revisar que el rechazo detenga esos envíos.",
-});
+/** Textos provisionales (lista del abogado, GA-1 a GA-3): transmisión acreditada solo si la petición se completó. */
+export const IDENTIFIER_AFTER_REJECT = (recipients: readonly string[], attempted: boolean): KeyPointText => {
+  const to = recipients.length === 0 ? "un proveedor de seguimiento" : recipients.join(" y ");
+  return attempted
+    ? {
+      title: "La web intenta seguir enviando un identificador después de rechazar",
+      happens: `Después de seleccionar «Rechazar», la página intentó transmitir a ${to} un identificador ya guardado en el navegador. El análisis bloqueó el envío antes de su entrega.`,
+      todo: "Revisar que el rechazo detenga esos envíos.",
+    }
+    : {
+      title: "Se sigue enviando un identificador después de rechazar",
+      happens: `Después de seleccionar «Rechazar», se acreditó la transmisión a ${to} de un identificador ya guardado en el navegador.`,
+      todo: "Revisar que el rechazo detenga esos envíos.",
+    };
+};

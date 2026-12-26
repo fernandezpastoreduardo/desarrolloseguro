@@ -192,7 +192,7 @@ function assessDimension(
 ): PublicAuditSingleScoreDimensionV1 {
   const controls = input.controls.filter(({ controlId }) => PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1[controlId] === key);
   const relevant = controls.filter(({ status }) => status !== "not_applicable");
-  // «Pagar o aceptar»: Privacidad se puntúa con lo observado antes de elegir; el rechazo sin probar no la anula.
+  // «Pagar o aceptar»: el rechazo no se puede probar, así que Privacidad solo tiene cifra si hay algo que restar.
   const beforeChoiceOnly = key === "privacy" && rejectionRequiresPaymentV5(input.controls);
   const applicable = beforeChoiceOnly
     ? relevant.filter((control) => !(AFTER_REJECT_PRIVACY.has(control.controlId) && control.status === "not_evaluated"))
@@ -205,7 +205,7 @@ function assessDimension(
   const accreditedFailure = applicable.some(({ status }) => status === "failed");
   const scored = key === "legal"
     ? input.consentResolved && enoughControls && evaluated.length >= MIN_LEGAL_CONTROLS
-    : enoughControls || accreditedFailure || (beforeChoiceOnly && evaluated.length > 0);
+    : beforeChoiceOnly ? accreditedFailure : enoughControls || accreditedFailure;
   if (!scored) return { status: "not_evaluated" };
   const deductions = evaluated.reduce((sum, control) => sum + control.deduction, 0);
   return { status: "scored", score: Math.max(0, 100 - deductions) };

@@ -431,10 +431,11 @@ async function withCookielessAfterReject(
   result: PublicAuditV2AfterReject,
 ): Promise<PublicAuditV2AfterReject> {
   if (result.status !== "applied" || context.measureCookielessAfterReject === undefined) return result;
-  const { attemptedProviders, ...cookielessIdentifier } = await context.measureCookielessAfterReject();
+  const { attemptedProviders, blockedProviders, ...cookielessIdentifier } = await context.measureCookielessAfterReject();
   return {
     ...result, cookielessIdentifier,
     ...(attemptedProviders === undefined ? {} : { cookielessAttemptedProviders: attemptedProviders }),
+    ...(blockedProviders === undefined ? {} : { cookielessBlockedProviders: blockedProviders }),
   };
 }
 

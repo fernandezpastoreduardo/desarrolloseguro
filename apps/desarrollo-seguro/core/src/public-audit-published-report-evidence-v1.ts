@@ -79,7 +79,7 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "consent"; hostname: string; action: "reject_optional" | "accept_all" | "withdraw"; outcome: "performed" | "not_found" | "ambiguous" }
   | { type: "entity_attribution"; hostname: string; attribute: "service" | "organization" | "jurisdiction"; value: string; sourceRefs: string[] }
   | { type: "identifier_measurement"; status: PublicAuditIdentifierMeasurementStatusV1; completedProofs: PublicAuditIdentifierCompletedProofV1[] }
-  | { type: "identifier_transmission"; providerId: string; proof: PublicAuditIdentifierProofV1 }
+  | { type: "identifier_transmission"; providerId: string; proof: PublicAuditIdentifierProofV1; attempted?: true }
   /** Referencia de la fila `performance_measurement` de un perfil (solo números, perfil y estado; sin URLs ni valores de página). */
   | { type: "performance_measurement"; profile: PublicAuditPerformanceProfileV1; status: PublicAuditPerformanceStatusV1 }
   /** Respuesta de la portada por `http://` (hecho `transport_http_homepage`): host, esquema y código. Sin cuerpo ni cabeceras. */
@@ -237,9 +237,11 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     return { ...base, type: "identifier_measurement", status, completedProofs };
   }
   if (input.type === "identifier_transmission") {
-    exact(input, ["evidenceRef", "type", "phase", "observedAt", "providerId", "proof"]);
+    const attempted = Object.hasOwn(input, "attempted");
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "providerId", "proof", ...(attempted ? ["attempted"] : [])]);
+    if (attempted && (input.attempted !== true || base.phase !== "rejected")) invalid();
     if (!isIdentifierPhase(base.phase) || typeof input.providerId !== "string" || !IDENTIFIER_PROVIDER_ID.test(input.providerId)) invalid();
-    return { ...base, type: "identifier_transmission", providerId: input.providerId, proof: enumValue(input.proof, PUBLIC_AUDIT_IDENTIFIER_PROOFS_V1) };
+    return { ...base, type: "identifier_transmission", providerId: input.providerId, proof: enumValue(input.proof, PUBLIC_AUDIT_IDENTIFIER_PROOFS_V1), ...(attempted ? { attempted: true as const } : {}) };
   }
   if (input.type === "performance_measurement") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "profile", "status"]);

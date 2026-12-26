@@ -212,7 +212,8 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           consent?.consentNotice);
         // Un proveedor visto solo por un intento bloqueado exige otra carga que lo confirme.
         const confirmed = browser.attemptedProviders === undefined
-          ? browser.capture : withConfirmedAttempts(browser.capture, browser.attemptedProviders, await loadRejectionAgain());
+          ? browser.capture : withConfirmedAttempts(
+            browser.capture, browser.attemptedProviders, browser.blockedProviders ?? [], await loadRejectionAgain());
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
         // La medición de accesibilidad (ACC1) también es independiente: su presupuesto de tiempo nunca cambia el resultado del análisis.
@@ -547,6 +548,8 @@ type BrowserOutcome = {
   click?: PublicAuditV2ClickEvidence;
   /** Proveedores que tras rechazar solo se vieron por un intento bloqueado: esperan confirmación. */
   attemptedProviders?: readonly string[];
+  /** De ellos, los que en esa carga no tuvieron ninguna petición respondida. */
+  blockedProviders?: readonly string[];
 };
 
 /** Fases de navegador ya publicadas durante la observación. */
@@ -698,7 +701,8 @@ async function withBrowserObservation(
       consentCode: unverified ? "partial" : "completed", lastObservedAt: afterReject.observedAt, rejectControlLocated: true, ...unverified, ...unmeasured,
       ...(unverified ? {} : choiceReading),
       ...(unverified || dependencies.afterReject !== true || afterReject.cookielessAttemptedProviders === undefined
-        ? {} : { attemptedProviders: afterReject.cookielessAttemptedProviders }),
+        ? {} : { attemptedProviders: afterReject.cookielessAttemptedProviders,
+          blockedProviders: afterReject.cookielessBlockedProviders ?? [] }),
     };
   }
   // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
@@ -797,11 +801,13 @@ async function observeConsentChoice(
 
 /**
  * Suma a la transmisión tras rechazar los proveedores que la primera carga solo vio por un intento bloqueado y que otra
- * carga con rechazo aplicado vuelve a ver, por intento o con respuesta. Sin esa concordancia no entran.
+ * carga con rechazo aplicado vuelve a ver, por intento o con respuesta. Sin esa concordancia no entran. Quedan marcados
+ * como intento (`attempted`) los que ninguna de las dos cargas llegó a enviar.
  */
 function withConfirmedAttempts(
   capture: PublicAuditBaselineCaptureInputV2,
   attempted: readonly string[],
+  blocked: readonly string[],
   second: PublicAuditV2AfterReject | undefined,
 ): PublicAuditBaselineCaptureInputV2 {
   const first = capture.browserAfterReject;
@@ -814,7 +820,15 @@ function withConfirmedAttempts(
   ]);
   const confirmed = attempted.filter((providerId) => seenAgain.has(providerId));
   if (confirmed.length === 0) return capture;
-  const providers = [...measured.providers, ...confirmed.map((providerId) => ({ providerId, proof: "stored" as const }))]
+  const sentAgain = new Set([
+    ...second.cookielessIdentifier.providers.map(({ providerId }) => providerId),
+    ...(second.cookielessAttemptedProviders ?? [])
+      .filter((providerId) => !(second.cookielessBlockedProviders ?? []).includes(providerId)),
+  ]);
+  const providers = [...measured.providers, ...confirmed.map((providerId) => ({
+    providerId, proof: "stored" as const,
+    ...(blocked.includes(providerId) && !sentAgain.has(providerId) ? { attempted: true as const } : {}),
+  }))]
     .sort((left, right) => (left.providerId < right.providerId ? -1 : 1));
   return {
     ...capture,

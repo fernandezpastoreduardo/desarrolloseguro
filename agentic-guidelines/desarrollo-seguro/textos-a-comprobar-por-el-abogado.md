@@ -488,9 +488,20 @@ Constantes en `before-choice-connections-copy.ts`: `RECAPTCHA_NOT_CONFIRMED`; `O
 
 | Id | Dónde | Texto | Estado |
 | --- | --- | --- | --- |
-| GA-1 | `web/src/public-audit-v2/copy/key-points-copy.ts`, «Lo más importante», hallazgo `tracking_identifier_after_reject` | «Se sigue enviando un identificador después de rechazar» | Provisional. |
-| GA-2 | Ídem, qué pasa y qué hacer | «Después de seleccionar «Rechazar», la página generó peticiones dirigidas a {proveedor o «un proveedor de seguimiento»} que contenían un identificador ya guardado en el navegador.» / «Revisar que el rechazo detenga esos envíos.» | Provisional. |
+| GA-1 | `web/src/public-audit-v2/copy/key-points-copy.ts`, hallazgo `tracking_identifier_after_reject` | «Se sigue enviando un identificador después de rechazar» / «La web intenta seguir enviando un identificador después de rechazar» (bloqueado) | Provisional. |
+| GA-2 | Ídem, petición completada | «Después de seleccionar «Rechazar», se acreditó la transmisión a {proveedor o «un proveedor de seguimiento»} de un identificador ya guardado en el navegador.» | Provisional. |
+| GA-3 | Ídem, envío bloqueado | «Después de seleccionar «Rechazar», la página intentó transmitir a {proveedor} un identificador ya guardado en el navegador. El análisis bloqueó el envío antes de su entrega.» | Provisional. |
 
-- **Por confirmar:** el texto publicado del hallazgo `tracking_identifier_after_reject` dice «se acreditó … la transmisión de un identificador a un proveedor». Desde V4 ese hallazgo puede apoyarse en peticiones que el análisis bloqueó antes de su entrega (dos cargas), y entonces solo está acreditado el intento. No se ha cambiado.
+## Intento bloqueado tras rechazar: texto publicado (V4, 2026-12-26; provisionales)
+
+| Id | Dónde | Texto |
+| --- | --- | --- |
+| INT-1 | `core/src/public-audit-published-copy-v1.ts`, `tracking_identifier_after_reject` bloqueado | «… se acreditó el acceso a información del equipo terminal y que la web intentó transmitir un identificador a un proveedor … El análisis bloqueó el envío antes de su entrega.» |
+| INT-2 | Ídem, `tracking_identifier_request_after_reject` bloqueado | «…, la web intentó transmitir a proveedores … peticiones con parámetros …; el análisis bloqueó los envíos antes de su entrega. …» |
+| INT-3 | Conducta del hallazgo jurídico | «Acceso a información del equipo terminal e intento de transmisión de un identificador de seguimiento tras rechazar el consentimiento» |
+| INT-4 | Tipo de evidencia | «Identificador que la web intentó transmitir a un proveedor (envío bloqueado)» |
+| PAGO-2 | «Pagar o aceptar» sin nada que restar | «Privacidad: Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.» |
+
+- **Por confirmar:** el hallazgo jurídico con solo intento conserva título («acceso a identificadores»), cita y bloque de consecuencias del completado.
 
 - **Por confirmar (intentos bloqueados tras rechazar):** `tracking_identifier_request_after_reject` («se observaron peticiones … que incluían parámetros…») y `tracking_request_attempt_after_reject` pueden apoyarse solo en intentos que el análisis bloqueó. El literal del dictamen 52 para el intento dice «Antes de cualquier interacción…»; no hay variante para después de rechazar y no se ha inventado.

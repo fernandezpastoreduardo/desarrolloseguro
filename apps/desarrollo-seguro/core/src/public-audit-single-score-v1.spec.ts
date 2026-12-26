@@ -192,10 +192,16 @@ describe("«pagar o aceptar»: Privacidad se puntúa con lo observado antes de e
     });
   }
 
-  it("da nota de Privacidad, cubre el peso y deja la global provisional", () => {
+  it("sin nada que restar no hay nota de Privacidad y la global queda provisional", () => {
     const result = paid();
-    expect(result.dimensions.privacy).toEqual({ status: "scored", score: 100 });
-    expect(result).toMatchObject({ coverage: 100, provisional: true, resolvedChecks: 4, totalChecks: 4 });
+    expect(result.dimensions.privacy).toEqual({ status: "not_evaluated" });
+    expect(result).toMatchObject({ coverage: 65, provisional: true });
+  });
+
+  it("con algo que restar da nota, cubre el peso y deja la global provisional", () => {
+    const result = paid({ P6: "failed" }, { P6: 50 });
+    expect(result.dimensions.privacy).toEqual({ status: "scored", score: 50 });
+    expect(result).toMatchObject({ coverage: 100, provisional: true });
   });
 
   it("resta lo acreditado antes de elegir", () => {

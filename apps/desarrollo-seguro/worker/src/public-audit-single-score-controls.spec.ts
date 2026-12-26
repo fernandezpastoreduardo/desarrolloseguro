@@ -232,12 +232,19 @@ describe("L1 nunca se supera porque una carga sin verificar no viera cookies de 
 });
 
 describe("heraldo.es: aviso «pagar o aceptar»", () => {
-  it("Privacidad alcanza la cobertura mínima con lo observado antes de elegir y la nota es provisional", () => {
-    const result = scoreOf(build([], {
-      afterRejectObserved: false, concordantRejections: 0,
-      consentNotice: { visible: "yes", options: ["accept", "configure", "pay"], loadsAgree: true, trackingOrder: "no_tracking_cookies" },
-    }));
-    expect(result.dimensions.privacy).toEqual({ status: "scored", score: 100 });
+  const heraldo = (groups: ReturnType<typeof group>[]) => scoreOf(build(groups, {
+    afterRejectObserved: false, concordantRejections: 0,
+    consentNotice: { visible: "yes", options: ["accept", "configure", "pay"], loadsAgree: true, trackingOrder: "no_tracking_cookies" },
+  }));
+
+  it("sin nada que restar antes de elegir, Privacidad queda sin nota", () => {
+    const result = heraldo([]);
+    expect(result.dimensions.privacy).toEqual({ status: "not_evaluated" });
+  });
+
+  it("con un envío acreditado antes de elegir, Privacidad tiene nota y es provisional", () => {
+    const result = heraldo([group("a", "tracker_identifier_before_choice_v1", 50)]);
+    expect(result.dimensions.privacy).toEqual({ status: "scored", score: 50 });
     expect(result.provisional).toBe(true);
     expect(result.reasonCode).toBeNull();
   });

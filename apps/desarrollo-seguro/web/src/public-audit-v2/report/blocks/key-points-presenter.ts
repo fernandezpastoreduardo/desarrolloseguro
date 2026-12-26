@@ -1,3 +1,4 @@
+import { isPublicAuditAttemptedOnlyFindingV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, PERSISTS_AFTER_REJECT, IDENTIFIER_AFTER_REJECT, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
 import type { KeyPointText } from "../../copy/key-points-copy.js";
 import { TRANSPARENCY_COPY, TRANSPARENCY_SIGNAL_TEXTS } from "../../copy/transparency-copy.js";
@@ -102,7 +103,7 @@ function pointOf(finding: Finding, report: PublicAuditReport): KeyPoint {
 function textOf(finding: Finding, report: PublicAuditReport): KeyPointText | undefined {
   if (finding.findingCode === "tracking_storage_before_choice") return TRACKING_BEFORE_CHOICE_BY_NOTICE[selectNoticeState(report)];
   if (finding.findingCode === "tracking_storage_persists_after_reject") return PERSISTS_AFTER_REJECT(storageNoun(finding, report));
-  if (finding.findingCode === "tracking_identifier_after_reject") return IDENTIFIER_AFTER_REJECT(recipientsOf(finding, report));
+  if (finding.findingCode === "tracking_identifier_after_reject") return IDENTIFIER_AFTER_REJECT(recipientsOf(finding, report), isPublicAuditAttemptedOnlyFindingV1(finding, report.evidence));
   return KEY_POINT_BY_FINDING_CODE[finding.findingCode];
 }
 

@@ -32,6 +32,8 @@ export type StoredProofOutcome =
     status: "completed"; providerIds: readonly string[]; fingerprintsByProvider: ProofFingerprintsByProvider;
     /** Solo tras rechazar: proveedores vistos únicamente por un intento que el análisis bloqueó. */
     attemptedProviderIds?: readonly string[];
+    /** De esos, los que no tienen ninguna petición respondida con el valor: solo intento. */
+    blockedProviderIds?: readonly string[];
   }
   | { status: "budget" }
   | { status: "failed" };

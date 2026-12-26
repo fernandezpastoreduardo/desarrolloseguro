@@ -127,11 +127,16 @@ async function runAfterRejectSteps(
   const attempted = storedProofFromReload(snapshot, recorder.attemptedFingerprintsByProvider(entries));
   if (attempted.status !== "completed") return proof;
   const attemptedProviderIds = attempted.providerIds.filter((providerId) => !proof.providerIds.includes(providerId));
-  return attemptedProviderIds.length === 0 ? proof : { ...proof, attemptedProviderIds };
+  if (attemptedProviderIds.length === 0) return proof;
+  const answered = storedProofFromReload(snapshot, recorder.answeredFingerprintsByProvider(entries));
+  if (answered.status !== "completed") return proof;
+  const blockedProviderIds = attemptedProviderIds.filter((providerId) => !answered.providerIds.includes(providerId));
+  return { ...proof, attemptedProviderIds, ...(blockedProviderIds.length === 0 ? {} : { blockedProviderIds }) };
 }
 
 /** La medición publicable y, aparte, los proveedores vistos solo por un intento bloqueado (sin confirmar). */
-export type PublicAuditV2AfterRejectMeasurement = PublicAuditV2CookielessIdentifier & { attemptedProviders?: string[] };
+export type PublicAuditV2AfterRejectMeasurement =
+  PublicAuditV2CookielessIdentifier & { attemptedProviders?: string[]; blockedProviders?: string[] };
 
 /**
  * Traduce la prueba tras rechazar a la medición publicable: solo proveedores `stored`. `measured` significa que la prueba
@@ -142,6 +147,7 @@ export function afterRejectCookielessIdentifier(outcome: StoredProofOutcome): Pu
   if (outcome.status === "completed") {
     return {
       ...(outcome.attemptedProviderIds === undefined ? {} : { attemptedProviders: [...outcome.attemptedProviderIds] }),
+      ...(outcome.blockedProviderIds === undefined ? {} : { blockedProviders: [...outcome.blockedProviderIds] }),
       status: "measured",
       completedProofs: ["stored"],
       providers: outcome.providerIds.map((providerId) => ({ providerId, proof: "stored" as const })),

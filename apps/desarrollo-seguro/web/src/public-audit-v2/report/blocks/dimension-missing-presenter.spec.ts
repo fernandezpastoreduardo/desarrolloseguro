@@ -48,3 +48,19 @@ describe("«pagar o aceptar» con nota de Privacidad", () => {
     expect(selectDimensionMissingReasons(score([controls[1]!], "scored"))).toEqual([]);
   });
 });
+
+describe("«pagar o aceptar» sin nada que restar", () => {
+  const unscored = {
+    dimensions: { privacy: { status: "not_evaluated" }, legal: { status: "scored", score: 100 }, performance: { status: "scored", score: 90 } },
+    controls: [
+      { controlId: "P2", status: "not_evaluated" },
+      { controlId: "L2", status: "not_evaluated", observation: "consent_conditioned_to_paid_alternative" },
+    ],
+  } as unknown as PublicAuditPublishedSingleScoreV1;
+
+  it("dice «Sin nota» y que el rechazo no se pudo probar", () => {
+    expect(selectDimensionMissingReasons(unscored)).toEqual([
+      "Privacidad: Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.",
+    ]);
+  });
+});

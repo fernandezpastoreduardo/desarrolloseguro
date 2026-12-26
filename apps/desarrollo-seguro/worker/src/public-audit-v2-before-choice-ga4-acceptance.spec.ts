@@ -107,7 +107,7 @@ async function sealOnly(withSeal: boolean) {
 async function observe(number: number) {
   const of = visit(number);
   const { connections, stored } = await beforeChoice(of);
-  const { attemptedProviders, ...identifier } = await afterReject(of);
+  const { attemptedProviders, blockedProviders, ...identifier } = await afterReject(of);
   const cookies = cookiesOf(of).map(({ name }) => ({
     name, domain: HOST, secure: false, httpOnly: false, sameSite: "lax", session: false, setBy: "unknown",
   }));
@@ -118,7 +118,7 @@ async function observe(number: number) {
     afterReject: {
       status: "applied", observedAt: "2026-12-16T10:00:05.000Z", cookies, webStorage: [], thirdPartyRequests: [],
       pageLoad: "complete", pendingRequestCount: 0, cookielessIdentifier: identifier,
-      cookielessAttemptedProviders: attemptedProviders,
+      cookielessAttemptedProviders: attemptedProviders, cookielessBlockedProviders: blockedProviders,
     },
     consentStageCapture: {
       snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] }, controlNodes: [],
@@ -177,6 +177,9 @@ describe("GA4 antes de elegir y tras rechazar", () => {
     expect(published.score.dimensions.privacy).toEqual({ status: "scored", score: 0 });
     expect(published.findings.filter(({ findingCode }) => findingCode === "tracking_identifier_after_reject"))
       .toHaveLength(1);
+    const { evidence } = published as unknown as { evidence: { type: string; phase: string; attempted?: true }[] };
+    expect(evidence.filter((row) => row.type === "identifier_transmission" && row.phase === "rejected"))
+      .toEqual([expect.objectContaining({ attempted: true })]);
   });
 });
 

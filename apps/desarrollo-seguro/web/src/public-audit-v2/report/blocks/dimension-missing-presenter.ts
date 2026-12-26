@@ -20,6 +20,10 @@ export function selectDimensionMissingReasons(score: PublicAuditPublishedSingleS
       out.push(`${COPY.names.privacy}: ${COPY.paidRejectUntested}`);
     }
     if (score.dimensions[dimension].status !== "not_evaluated") continue;
+    if (dimension === "privacy" && paidRejectionUntested(score)) {
+      out.push(`${COPY.names.privacy}: ${COPY.paidRejectNoScore}`);
+      continue;
+    }
     const missing = score.controls.filter((c) => c.status === "not_evaluated" && CONTROL_DIMENSION[c.controlId] === dimension);
     if (missing.length === 0) continue;
     const parts = missing.map((c) => {

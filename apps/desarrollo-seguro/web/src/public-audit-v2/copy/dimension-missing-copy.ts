@@ -16,6 +16,8 @@ export const DIMENSION_MISSING_COPY = {
   paidReject: "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior. No se pudo comprobar",
   /** Literal del dictamen 53, punto 12, junto a una Privacidad puntuada solo con lo anterior a la elección. */
   paidRejectUntested: "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.",
+  /** Provisional (PAGO-2): «pagar o aceptar» sin nada que restar antes de elegir. */
+  paidRejectNoScore: "Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.",
   generic: "No se pudo comprobar",
   sentence: (name: string, what: string) => `${name}: ${what}.`,
 } as const;
