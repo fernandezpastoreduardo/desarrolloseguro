@@ -52,7 +52,7 @@ function bootChunk(chunks: BundleChunk[], facade: string, base: string): BootChu
 
 // Tras escribir el paquete: genera el guion de arranque con los nombres con hash y las integridades
 // reales y lo coloca en el index.html en lugar de la etiqueta del módulo de entrada. Después,
-// build-public-site-assets le calcula la integridad y añade su hash a la CSP, igual que a theme.js.
+// build-public-site-assets lo incrusta en el HTML y añade su hash a la CSP, igual que a theme.js.
 export function spaBoot(): Plugin {
   let base = "/";
   return {
