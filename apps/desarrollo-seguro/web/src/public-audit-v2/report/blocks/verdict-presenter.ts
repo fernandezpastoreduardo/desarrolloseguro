@@ -1,4 +1,4 @@
-import { countNotEvaluatedControls, selectDimensionMissingReasons } from "./dimension-missing-presenter.js";
+import { countNotEvaluatedControls, selectDimensionMissing } from "./dimension-missing-presenter.js";
 import { CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION } from "./current-rubric.js";
 import { resolveTransparencyCardState } from "./transparency-presenter.js";
 import { selectAccessibilityCardResult, selectTransparencyCardResult } from "./unscored-card-result.js";
@@ -10,7 +10,7 @@ import {
   evaluatePublicAuditProvisionalHttpNoteForReportV1,
 } from "@desarrolloseguro/core/public-audit-provisional-http-note-v1";
 import { SCORE_V3_COPY, isScoreCapValue, scoreCapSentence, type ScoreCapValue } from "../../copy/score-v3-copy.js";
-import { FINDING_SEVERITY_LABEL, formatAuditDate, getCauseLabel, getStageLabel } from "../public-audit-report-copy.js";
+import { FINDING_SEVERITY_LABEL, formatAuditDateParts, getCauseLabel, getStageLabel } from "../public-audit-report-copy.js";
 import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
@@ -43,15 +43,16 @@ export type CapFindingTarget = { readonly kind: "legal" | "technical"; readonly 
 
 export type VerdictModel = {
   readonly hostname: string;
-  /** Destino final distinto del dominio solicitado, o `null` si no hay nada que añadir. */
-  readonly destination: { readonly kind: "final"; readonly hostname: string } | { readonly kind: "unknown" } | null;
-  readonly observedAt: string;
+  /** Fecha y hora (UTC) de la observación, por separado para la frase de alcance. */
+  readonly observedAt: { readonly date: string; readonly time: string };
   readonly status: PublicAuditReport["status"];
   /** Resumen por nivel; `null` con `confirmed_legal_violation`: no va junto a la nota (dictamen 16, D3; T6-1e). */
   readonly summary: { readonly title: string; readonly description: string } | null;
   /** Explicación de las dos restas por almacenamiento; `null` si no hay ambos hechos o no hay cifra. */
   readonly twoStorageFactsNote: string | null;
-  /** Por qué cada parte «No evaluada» lo está (lista vacía si el informe no lo permite explicar). */
+  /** Primera pantalla: qué parte falta para la nota (RS-2 o la frase completa); solo con cifra visible. */
+  readonly missingHeadline: readonly string[];
+  /** En «Notas por partes», por qué cada parte «No evaluada» lo está y no se ha dicho ya arriba. */
   readonly missingReasons: readonly string[];
   readonly score: VerdictScore;
   /** Dictamen 43 §2: informe antiguo sin medición del aviso; sin cifra global y con «Metodología anterior». */
@@ -93,10 +94,11 @@ export type VerdictModel = {
   readonly unscoredResults: Readonly<Partial<Record<"accessibility" | "transparency", readonly string[]>>>;
 };
 
-function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
-  if (report.finalHostname !== null && report.finalHostname !== report.hostname) return { kind: "final", hostname: report.finalHostname };
-  if (report.policyVersion === "public-audit-published-report-v2" && report.finalHostname === null) return { kind: "unknown" };
-  return null;
+/** Lo que se dice arriba y lo que queda en «Notas por partes»: cada frase sale una sola vez. */
+function selectMissingSentences(report: PublicAuditReport, headlineShown: boolean): Pick<VerdictModel, "missingHeadline" | "missingReasons"> {
+  const missing = selectDimensionMissing(selectSingleScore(report));
+  const missingHeadline = headlineShown ? missing.map(({ headline }) => headline) : [];
+  return { missingHeadline, missingReasons: missing.map(({ reason }) => reason).filter((reason) => !missingHeadline.includes(reason)) };
 }
 
 function selectUnavailable(report: PublicAuditReport, reason: string): VerdictScore {
@@ -324,8 +326,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const provisionalHttpNoteApplies = scoreV4 === undefined && evaluatePublicAuditProvisionalHttpNoteForReportV1(report);
   return {
     hostname: report.hostname,
-    destination: selectDestination(report),
-    observedAt: formatAuditDate(report.completedAt),
+    observedAt: formatAuditDateParts(report.completedAt),
     status: report.status,
     summary: selectSummary(report),
     score,
@@ -354,7 +355,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     firstLayerNote: selectFirstLayerNote(report, single),
     dimensions: provisionalHttpNoteApplies ? null : selectPresentedDimensions(report, inconclusive),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
-    missingReasons: selectDimensionMissingReasons(selectSingleScore(report)),
+    ...selectMissingSentences(report, score.kind === "scored" && !provisionalHttpNoteApplies),
     rubricNotice: inconclusive ? null : selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
     ...selectUnscoredCards(report),

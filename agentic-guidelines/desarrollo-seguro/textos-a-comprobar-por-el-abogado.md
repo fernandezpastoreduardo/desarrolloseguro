@@ -514,3 +514,8 @@ Provisionales, sin comprobar.
 ## Rediseño del informe (2026-12-26, provisional, sin publicar)
 
 Textos RS-1 a RS-15 en [`public-audit-v2-report-redesign.md`](public-audit-v2-report-redesign.md) §6, y preguntas jurídicas P1, P2, P4, P7, P8 y P12 en su §8. Ninguno está publicado: cada uno se copia aquí al implementar su unidad.
+
+| Id | Dónde | Literal | Estado |
+|---|---|---|---|
+| RS-1 | Encima del dominio, si se observó la portada; sustituye a SP-1 | «Analizamos solo la portada de esta web, el {fecha} a las {hora} UTC.» | Publicable tras revisión (RD-1). |
+| RS-2 | Bajo la nota, cuando una parte falta solo porque no se pudo probar el rechazo (sin alternativa de pago como motivo) | «Falta la parte de {Parte}: no pudimos comprobar qué ocurre después de rechazar.» | Publicable tras revisión (RD-1). |

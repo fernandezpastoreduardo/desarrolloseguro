@@ -37,6 +37,17 @@
     overflow-wrap: anywhere;
   }
 
+  &__scope {
+    display: flex;
+    gap: tk.$space-2xs;
+    margin: 0 0 tk.$space-xs;
+    padding: tk.$space-2xs tk.$space-xs;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control;
+    font-size: tk.$type-note;
+    font-weight: 600;
+  }
+
   &__dest {
     margin: 0;
     color: var(--ds-text-muted);
@@ -45,24 +56,40 @@
   }
 
   &__body {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: tk.$space-xl;
-    align-items: center;
-    margin-top: tk.$space-l;
+    margin-top: tk.$space-m;
 
     @media (max-width: tk.$breakpoint-mobile) {
-      grid-template-columns: 1fr;
-      gap: tk.$space-m;
+      margin-top: tk.$space-s;
     }
   }
 
-  &__text {
+  // Anillo compacto junto a la cifra; sin cifra, el motivo necesita todo el ancho.
+  &__figure {
+    display: flex;
+    align-items: center;
+    gap: tk.$space-s;
+    margin-bottom: tk.$space-2xs;
+
+    &[data-ring="none"] {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+
+  &__headline {
     min-width: 0;
 
     h2 {
       margin: tk.$space-3xs 0 tk.$space-2xs;
     }
+  }
+
+  &__missing {
+    font-weight: 600;
+  }
+
+  &__text {
+    min-width: 0;
 
     h3 {
       margin: tk.$space-xs 0 tk.$space-3xs;
@@ -71,10 +98,6 @@
     p {
       margin: 0 0 tk.$space-2xs;
     }
-  }
-
-  &__scope {
-    font-weight: 600;
   }
 
   &__score-footnote {

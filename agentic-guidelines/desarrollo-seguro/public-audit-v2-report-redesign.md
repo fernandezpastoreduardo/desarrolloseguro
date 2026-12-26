@@ -1,6 +1,6 @@
 # V2: rediseño del informe público (resumen y vistas por tema)
 
-Estado: **especificación, sin implementar** (2026-12-26). Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
+Estado: **en implementación** (2026-12-26): RD-1 hecha. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
 
 ## 1. Decisiones del usuario (2026-12-26)
 
@@ -65,6 +65,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **Archivos:** `…/report/blocks/verdict-{header,block,score-notes,presenter}.ts(x)`, `verdict.scss`, `dimension-missing-presenter.ts`, `method-block.tsx`, `…/copy/verdict-copy.ts`.
 - **Aceptación:** (1) a 390×844 se ven sin desplazarse el aviso de portada, el dominio, la cifra, «Provisional» y la frase de lo que falta; (2) RS-2 sale solo si el único motivo de la parte que falta es que no se pudo probar el rechazo; con otro motivo se muestran las frases actuales de `missingReasons` sin reescribirlas; (3) siguen íntegros y a la vista: tope D3 entero con su enlace, notas NOTA-1 a NOTA-4 y L4, aviso HTTP T1, D4, D5, D6, «Rúbrica anterior», lista de observaciones que bloquean la nota (P-5) y «No es una certificación ni un sello.»; (4) sin cifra no se pinta anillo numérico.
 - **Pruebas:** specs `verdict-*` actualizadas; e2e `public-audit-v2-verdict-score` y `report-mobile` con medida del pliegue.
+- **Hecho:** cada frase de lo que falta sale una sola vez: la que se dice bajo la nota no se repite en «Notas por partes». La alternativa de pago cuenta como motivo propio y conserva su frase (no se sustituye por RS-2).
 
 ### RD-2. «Lo que debes saber»
 

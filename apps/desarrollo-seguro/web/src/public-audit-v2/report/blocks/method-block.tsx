@@ -1,5 +1,6 @@
 import { LUNA_VISION_BRIEF_DISCLAIMER } from "../../copy/luna-vision-copy.js";
 import { METHOD_COPY } from "../../copy/method-copy.js";
+import { VERDICT_COPY } from "../../copy/verdict-copy.js";
 import { Pictogram } from "../../ui/pictogram.js";
 import { ReportBlock } from "../../ui/report-block.js";
 import { TechnicalDetails } from "../../ui/technical-details.js";
@@ -33,6 +34,11 @@ export function MethodBlock({ model }: { model: MethodModel }) {
         </TechnicalDetails>
       )}
     >
+      {model.destination?.kind === "final" && (
+        <p>Destino final observado: <strong>{model.destination.hostname}</strong>. Pertenece a este mismo informe.</p>
+      )}
+      {model.destination?.kind === "unknown" && <p>No se pudo determinar el destino final de forma suficiente.</p>}
+      <p>{VERDICT_COPY.unmeasuredSentence}</p>
       {model.twoStorageFactsNote === null ? null : <p>{model.twoStorageFactsNote}</p>}
       {model.visualRecognition ? <p className="ds-method__brief-disclaimer">{LUNA_VISION_BRIEF_DISCLAIMER}</p> : null}
     </ReportBlock>

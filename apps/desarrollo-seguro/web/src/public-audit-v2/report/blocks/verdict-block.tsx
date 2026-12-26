@@ -22,14 +22,18 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
     <article className="ds-verdict" aria-label="Resumen del informe">
       <VerdictHeader model={model} />
       <div className="ds-verdict__body">
-        {score.kind === "scored" && showNumber
-          ? <ScoreRing score={score.value} />
-          : <ScoreRing score={null} reason={ringReason} />}
+        <div className="ds-verdict__figure" data-ring={score.kind === "scored" && showNumber ? "compact" : "none"}>
+          {score.kind === "scored" && showNumber
+            ? <ScoreRing score={score.value} size="md" />
+            : <ScoreRing score={null} reason={ringReason} size="md" />}
+          <div className="ds-verdict__headline">
+            <p className="ds-verdict__eyebrow">{VERDICT_COPY.verdictEyebrow}</p>
+            <h2>{score.kind === "scored" && showNumber ? `${VERDICT_COPY.scoreName}: ${score.value} de 100` : VERDICT_COPY.noScoreTitle}</h2>
+            <VerdictScoreChips model={model} />
+          </div>
+        </div>
         <div className="ds-verdict__text">
-          <p className="ds-verdict__eyebrow">{VERDICT_COPY.verdictEyebrow}</p>
-          <h2>{score.kind === "scored" && showNumber ? `${VERDICT_COPY.scoreName}: ${score.value} de 100` : VERDICT_COPY.noScoreTitle}</h2>
-          {model.homePageObserved && <p className="ds-verdict__scope">{VERDICT_COPY.singlePageScope}</p>}
-          <VerdictScoreChips model={model} />
+          {model.missingHeadline.map((sentence) => <p key={sentence} className="ds-verdict__missing">{sentence}</p>)}
           {score.kind === "scored" && showNumber && <p className="ds-verdict__score-footnote">{VERDICT_COPY.scoreFootnote}</p>}
           <VerdictScoreNotes model={model} />
           {score.kind === "unavailable" && <VerdictBlockingObservations items={score.blocking} />}
@@ -46,7 +50,6 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
             </>
           )}
           <p className="ds-verdict__strong">{VERDICT_COPY.scoreExplanation}</p>
-          <p>{VERDICT_COPY.unmeasuredSentence}</p>
         </div>
       </div>
       {model.keyPoints !== null && <KeyPointsBlock model={model.keyPoints} />}
