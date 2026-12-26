@@ -432,3 +432,11 @@ No se ha cambiado ningún literal publicado.
 - **Custodia de evidencias.** Un informe citado por el registro de custodia o por sus eventos se conserva sin plazo. La política de privacidad no lo dice: afirma que los informes se eliminan tras superar 90 días. Pregunta: ¿qué plazo debe tener esa conservación y cómo se informa de ella?
 - **Copias de la base de datos.** Las copias cifradas se conservan 30 días y la política de privacidad no las menciona. Pregunta: ¿debe mencionarlas, junto con su plazo?
 - **Enlace «privado» o «público».** Las condiciones de uso (`desarrollo-seguro/condiciones-de-uso.html`) dicen «un enlace privado»; la política de privacidad (`desarrollo-seguro/politica-de-privacidad.html`) dice «el enlace público» y que los informes son públicos. Pregunta: ¿cuál es el literal correcto?
+
+## Alcance junto a la nota (2026-12-26, provisional)
+
+| ID | Dónde | Texto |
+|---|---|---|
+| SP-1 | Veredicto del informe, bajo el título de la nota (informes nuevos y antiguos, con y sin cifra) | «Solo se ha analizado la página de inicio.» |
+
+Por confirmar: el análisis abre además el documento enlazado de la política de privacidad y, si está activada, una única página de política de cookies para leerla. Pregunta: ¿la frase debe mencionarlo? También sale en informes sin nota porque no se pudo observar la portada: ¿conviene otra frase ahí?
