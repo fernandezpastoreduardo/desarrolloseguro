@@ -26,8 +26,8 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
    para los registros de los contenedores propios (dictámenes 29 y 34; comprobado en el VPS el
    2026-12-26: journald 21 días con fichero diario, syslog semanal con 3 rotaciones) y que ese plazo
    no se aplica al proxy de entrada Caddy. La política declara además (decisión del usuario,
-   2026-12-26) que ese proxy registra la IP del visitante cuando hay un error y que esos registros
-   se borran por tamaño, sin plazo fijo (comprobado: sin access log; `http.log.error`; driver
+   2026-12-26) que, cuando hay un error, ese proxy registra la IP, la fecha y hora, la
+   dirección solicitada y las cabeceras que envía el navegador, y que esos registros se borran por tamaño, sin plazo fijo (comprobado: sin access log; `http.log.error`; driver
    `local`, 5 × 20 MB). El proxy no se gestiona desde este repositorio. No atribuirles una retención de una hora.
 2. **Solicitud de auditoría:** el visitante entrega una URL HTTPS completa con
    ruta y query. La ruta y query quedan ligadas al informe público; el destino

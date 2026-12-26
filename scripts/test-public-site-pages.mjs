@@ -436,7 +436,7 @@ assert.match(privacyPolicy, /ds-first-entry-notice-dismissed/u);
 assert.match(privacyPolicy, /60 minutos/u);
 assert.match(privacyPolicy, /90 días/u);
 assert.match(privacyPolicy, /contenedores de DesarrolloSeguro\.org, [^<]*se eliminan dentro de los 30 días, salvo que exista una incidencia, reclamación, investigación o deber legal documentado/u);
-assert.match(privacyPolicy, /proxy de entrada Caddy: cuando se produce un error, registra la dirección IP del visitante, y esos registros se borran por tamaño, sin un plazo fijo/u);
+assert.match(privacyPolicy, /cuando hay un error, el proxy de entrada registra la dirección IP, la fecha y hora, la dirección solicitada y datos que envía el navegador \(cabeceras\)\. Esos registros se borran por tamaño, sin un plazo fijo/u);
 assert.doesNotMatch(privacyPolicy, /no hay rotación ni plazo de borrado automático/u, "the policy does not keep the superseded log statement");
 assert.match(privacyPolicy, /artículo 6\.1\.f del RGPD/u);
 assert.match(privacyPolicy, /Según la configuración actual del servicio, confirmada por el responsable, los datos de usuarios alojados no se transfieren fuera del Espacio Económico Europeo/u);

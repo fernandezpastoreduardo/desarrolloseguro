@@ -17,7 +17,7 @@ Los textos del dictamen n.º 18 están aplicados. Pendientes los de la medición
 | Id | Ubicación | Texto | Estado |
 |---|---|---|---|
 | LOG-P1 | `desarrollo-seguro/politica-de-privacidad.html`, apartado 04 | Los registros técnicos de los contenedores de DesarrolloSeguro.org, tanto los ficheros activos como los rotados y sus copias en el registro del sistema, se eliminan dentro de los 30 días, salvo que exista una incidencia, reclamación, investigación o deber legal documentado que justifique una conservación más larga. | Provisional. Adapta la redacción de los dictámenes 29 (E.2) y 34 (A2) a los contenedores propios; «eliminan o anonimizan» queda en «eliminan». |
-| LOG-P2 | Ídem | Ese plazo no se aplica al proxy de entrada Caddy: cuando se produce un error, registra la dirección IP del visitante, y esos registros se borran por tamaño, sin un plazo fijo. | Provisional (decisión del usuario: declararlo). Preguntas: ¿es admisible un borrado por tamaño, sin plazo por edad (dictámenes 29 y 34)? ¿Deben declararse también los demás datos de la petición que acompañan al error y la base jurídica de este registro? |
+| LOG-P2 | Ídem | Ese plazo no se aplica al proxy de entrada Caddy: cuando hay un error, el proxy de entrada registra la dirección IP, la fecha y hora, la dirección solicitada y datos que envía el navegador (cabeceras). Esos registros se borran por tamaño, sin un plazo fijo. | Provisional (decisión del usuario: declararlo; campos comprobados por la central). Preguntas: ¿es admisible un borrado por tamaño, sin plazo por edad (dictámenes 29 y 34)? ¿Qué base jurídica debe declararse para este registro? |
 
 ## Bloque «Accesibilidad» (F2)
 

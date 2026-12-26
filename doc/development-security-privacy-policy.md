@@ -27,7 +27,7 @@ clientes.
   fichero diario) y el VPS copia a syslog (rotación semanal, 3 copias): como mucho
   28 días (comprobado el 26 de diciembre de 2026). La política declara un máximo de
   30 días. El proxy Caddy de entrada no tiene access log, pero sus errores registran
-  la IP del visitante y se borran por tamaño (5 × 20 MB), sin plazo por edad; la política
+  la IP, la fecha y hora, la dirección solicitada y las cabeceras del navegador, y se borran por tamaño (5 × 20 MB), sin plazo por edad; la política
   lo declara. No se gestiona desde este repositorio.
 - IONOS presta el VPS para la web, API y base de datos y trata allí los datos
   alojados para suministrar la infraestructura. El responsable confirma que la
