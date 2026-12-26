@@ -723,9 +723,11 @@ describePostgres.sequential("PostgresScanStore", () => {
       await insert("www.grumphya.com", "2".repeat(64));
       await insert("desarrolloseguro.org", "3".repeat(64));
       const hostnames = ["grumphya.com", "www.grumphya.com"];
+      // issued_at lleva microsegundos de la base y Date solo milisegundos: en el mismo instante quedaría anterior.
+      const at = new Date(Date.now() + 1_000);
 
-      await expect(store.revokeReportBadgesByHostnames({ hostnames, at: new Date() })).resolves.toBe(2);
-      await expect(store.revokeReportBadgesByHostnames({ hostnames, at: new Date() })).resolves.toBe(0);
+      await expect(store.revokeReportBadgesByHostnames({ hostnames, at })).resolves.toBe(2);
+      await expect(store.revokeReportBadgesByHostnames({ hostnames, at })).resolves.toBe(0);
       await expect(
         pool.query("SELECT hostname FROM ds_report_badges WHERE revoked_at IS NULL"),
       ).resolves.toMatchObject({ rows: [{ hostname: "desarrolloseguro.org" }] });
