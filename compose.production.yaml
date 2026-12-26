@@ -1,3 +1,9 @@
+# Registros en journald (agentic-guidelines/desarrollo-seguro/ops-compose-log-limits.md): su límite de edad es el del
+# journal del host. La BD no lo referencia: la pasa la ventana manual (docker/log-rotation), para que ningún despliegue la
+# recree. DEVELOPMENT_SECURITY_LOG_DRIVER solo existe para laboratorios sin journald; el despliegue la fija.
+x-ds-logging: &ds-logging
+  driver: ${DEVELOPMENT_SECURITY_LOG_DRIVER:-journald}
+
 services:
   development-security-database:
     image: ${DEVELOPMENT_SECURITY_DATABASE_IMAGE:-desarrolloseguro-postgres:local}
@@ -52,6 +58,7 @@ services:
 
   development-security-migrate:
     image: ${DEVELOPMENT_SECURITY_IMAGE:-desarrolloseguro-api:local}
+    logging: *ds-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -104,6 +111,7 @@ services:
 
   development-security-api:
     image: ${DEVELOPMENT_SECURITY_IMAGE:-desarrolloseguro-api:local}
+    logging: *ds-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -178,6 +186,7 @@ services:
 
   development-security-runtime-coordinator:
     image: ${DEVELOPMENT_SECURITY_RUNTIME_IMAGE:-desarrolloseguro-runtime:local}
+    logging: *ds-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -240,6 +249,7 @@ services:
 
   development-security-worker:
     image: ${DEVELOPMENT_SECURITY_WORKER_IMAGE:-desarrolloseguro-worker:local}
+    logging: *ds-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -320,6 +330,7 @@ services:
   # The worker can request one fixed processor inventory over a protected local socket.
   development-security-processor-auditor:
     image: ${DEVELOPMENT_SECURITY_WORKER_IMAGE:-desarrolloseguro-worker:local}
+    logging: *ds-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -380,6 +391,7 @@ services:
   development-security-internal-audit:
     profiles: [internal-audit]
     image: ${DEVELOPMENT_SECURITY_WORKER_IMAGE:-desarrolloseguro-worker:local}
+    logging: *ds-logging
     restart: "no"
     user: "0:0"
     privileged: false
@@ -423,6 +435,7 @@ services:
 
   development-security-retention-scheduler:
     image: ${DEVELOPMENT_SECURITY_IMAGE:-desarrolloseguro-api:local}
+    logging: *ds-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -467,6 +480,7 @@ services:
 
   development-security-certification-scheduler:
     image: ${DEVELOPMENT_SECURITY_IMAGE:-desarrolloseguro-api:local}
+    logging: *ds-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -511,6 +525,7 @@ services:
 
   development-security-web:
     image: ${DEVELOPMENT_SECURITY_WEB_IMAGE:-desarrolloseguro-web:local}
+    logging: *ds-logging
     build:
       context: .
       dockerfile: Dockerfile
