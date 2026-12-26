@@ -86,9 +86,14 @@ describe("tracker identifier request after reject rule (tracker_identifier_after
     ))).toEqual([]);
   });
 
-  it("ignores identifier rows whose request was not completed, since no identifier is transmitted", () => {
-    expect(evaluatePublicAuditTrackerIdentifierAfterRejectFindingsV1(run(
+  it("cuenta el intento que bloqueó el análisis cuando no hubo ninguna petición completada", () => {
+    expect(collectPublicAuditTrackerIdentifierAfterRejectGroupsV1(run(
       request("ev-blocked", { outcome: "blocked", statusCode: null }),
+    ))).toEqual([{ providerId: "example-analytics", evidenceRefs: ["ev-blocked"] }]);
+  });
+
+  it("ignores failed or pending identifier rows: they are not an attempt stopped by the analysis", () => {
+    expect(evaluatePublicAuditTrackerIdentifierAfterRejectFindingsV1(run(
       request("ev-failed", { outcome: "failed", statusCode: null }),
       request("ev-pending", { outcome: "pending", statusCode: null }),
     ), idFor)).toEqual([]);

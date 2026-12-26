@@ -479,3 +479,7 @@ Aplazado por decisión del desarrollador. Ya está hecho el vocabulario para lee
 ## Avisos caseros con Luna (2026-12-25)
 
 Aplazado por decisión del desarrollador. La detección de avisos caseros con señales fijas se queda. Luna, en el futuro, se usará solo como respaldo para lo que esas señales no resuelven: avisos dentro de marcos o en árbol cerrado, avisos no superpuestos y casos dudosos. Luna sigue apagada.
+
+## Transparencia: lo declarado frente a lo observado en muros de pago (2026-12-25)
+
+Transparencia: comparar lo que el sitio declara que comparte con lo observado antes de elegir y, sumado a ello, con lo observado tras pulsar «Aceptar» las cookies en el muro de pago (dominio de ejemplo: heraldo.es). Requiere que el analizador pulse Aceptar, hoy retirado de la V2. Requisitos sin tomar.

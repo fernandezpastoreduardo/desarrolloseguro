@@ -1,9 +1,12 @@
+import type { PublicAuditPublishedBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
 import type { PublishedConsentClickV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import { publicAuditSingleScoreSubstituteInputsV1 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 import {
   publicAuditConsentChoiceRejectionReproducedV2,
   type PublicAuditPublishedConsentChoiceV2,
 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
+import type { PublicAuditPublishedClarityBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
+import { clarityP5VerdictV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
 import {
   accreditsVisualAbsenceV1,
   type PublicAuditVisualAbsenceEvidenceV1,
@@ -44,7 +47,7 @@ const INPUT_KEYS = [
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "consentChoice", "consentClicks", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
-  "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore",
+  "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore", "clarityBeforeChoice", "beforeChoiceConnections",
   "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement", "pageLoadCauseCode",
 ];
 
@@ -85,6 +88,9 @@ export type PublicAuditReportComposerV2Input = {
   /** Hubo instalación previa a la elección que no se publica como hallazgo (dictamen 44). */
   installedBeforeChoiceWithheld?: boolean;
   noticeOrderDiscordantBefore?: boolean;
+  /** Lo leído de Microsoft Clarity en las cargas limpias (dictamen 49). Ausente: ninguna carga lo vio. */
+  clarityBeforeChoice?: PublicAuditPublishedClarityBeforeChoiceV1;
+  beforeChoiceConnections?: PublicAuditPublishedBeforeChoiceV1;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -137,6 +143,8 @@ export function composePublicAuditReportV2(
       ...(securityDimension === undefined ? {} : { securityDimension }),
       ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
       ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
+      ...(input.clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice: input.clarityBeforeChoice }),
+      ...(input.beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections: input.beforeChoiceConnections }),
       ...(input.pageLoadCauseCode === undefined ? {} : { pageLoadCauseCode: input.pageLoadCauseCode }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
@@ -172,6 +180,11 @@ function scoreSignalsFor(
     afterRejectObserved: input.afterRejectObserved === true,
     ...(input.installedBeforeChoiceWithheld === true ? { installedBeforeChoiceWithheld: true } : {}),
     ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
+    clarity: clarityP5VerdictV1(input.clarityBeforeChoice, evidence),
+    beforeChoice: {
+      ...(input.beforeChoiceConnections === undefined ? {} : { published: input.beforeChoiceConnections }),
+      evidence,
+    },
     // Imagen de cada carga, sin capas equivalentes y sin controles localizados (dictamen 44 §3).
     noticeVisualEvidencePerLoad: input.consentStage?.motive !== "consent_control_located" &&
       accreditsVisualAbsenceV1(input.visualAbsenceEvidence),

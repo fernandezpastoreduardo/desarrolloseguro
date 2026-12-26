@@ -113,6 +113,82 @@ describe.skipIf(!chromiumAvailable)("public audit V2 consent reject step Chromiu
     expectLabelOnlyAsClicked(result, "Rechazar");
   });
 
+  it("conserva como intento los POST bloqueados antes de elegir (sendBeacon y fetch keepalive)", { timeout: 60_000 }, async () => {
+    const fixture = createServer((request, response) => {
+      if (request.url !== "/beacons") {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(page(`<script>
+navigator.sendBeacon("http://${TRACKER_HOST}/beacon?uid=${SECRET_QUERY}", "en=page_view");
+fetch("http://keepalive.example.org/collect", { method: "POST", mode: "no-cors", keepalive: true, body: "en=page_view" })
+  .catch(() => undefined);
+</script>`));
+    });
+    const { proxyUrl, proxiedHostnames } = await startFixtureAndProxy(fixture);
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/beacons`,
+      proxyUrl,
+      signal: new AbortController().signal,
+      launcher: (options) => chromium.launch(options),
+      timeoutMs: 30_000,
+      consentStage: true,
+    });
+
+    expect(result.status).toBe("observed");
+    expect([...result.thirdPartyRequests].sort((a, b) => a.hostname.localeCompare(b.hostname))).toEqual([
+      expect.objectContaining({ hostname: "keepalive.example.org", outcome: "blocked", statusCode: null }),
+      expect.objectContaining({ hostname: TRACKER_HOST, resourceType: "other", outcome: "blocked", statusCode: null, hasIdentifierParam: true }),
+    ]);
+    expect(proxiedHostnames).not.toContain(TRACKER_HOST);
+    expect(proxiedHostnames).not.toContain("keepalive.example.org");
+    expect(observationIssues(result, { afterRejectRequested: false, consentStageRequested: true })).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain(SECRET_QUERY);
+  });
+
+  it("lists the blocked GA4 POST after rejecting and marks it when it carries a stored identifier", { timeout: 60_000 }, async () => {
+    const stored = "1234567890.1700000000";
+    const fixture = createServer((request, response) => {
+      if (request.url !== "/blocked") {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(page(`<button type="button">Rechazar</button><script>
+const cid = () => (/_ga=GA1\\.1\\.([0-9.]+)/.exec(document.cookie) || [])[1];
+const send = () => fetch("https://www.google-analytics.com/g/collect?cid=" + cid(),
+  { method: "POST", mode: "no-cors", body: "en=page_view" }).catch(() => undefined);
+if (cid()) send();
+document.querySelector("button").addEventListener("click", () => { document.cookie = "_ga=GA1.1.${stored}; Path=/"; send(); });
+</script>`));
+    });
+    const { proxyUrl, proxiedHostnames } = await startFixtureAndProxy(fixture);
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/blocked`,
+      proxyUrl,
+      signal: new AbortController().signal,
+      launcher: (options) => chromium.launch(options),
+      timeoutMs: 30_000,
+      cookieless: { catalog: createDefaultPublicAuditTrackerCatalogV2() },
+      afterObserve: createPublicAuditV2RejectAfterObserve(),
+    });
+
+    if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
+    expect(result.afterReject.thirdPartyRequests).toEqual([
+      expect.objectContaining({ hostname: "www.google-analytics.com", outcome: "blocked", statusCode: null }),
+    ]);
+    expect(result.afterReject.cookielessIdentifier).toEqual({ status: "measured", completedProofs: ["stored"], providers: [] });
+    expect(result.afterReject.cookielessAttemptedProviders).toEqual(["google-analytics"]);
+    expect(proxiedHostnames).not.toContain("www.google-analytics.com");
+    expect(observationIssues(result, { afterRejectRequested: true, cookielessRequested: true })).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain(stored);
+  });
+
   it("reports control_not_found and no reads when the page has no reject control", { timeout: 60_000 }, async () => {
     const fixture = createServer((request, response) => {
       if (request.url !== "/plain") {

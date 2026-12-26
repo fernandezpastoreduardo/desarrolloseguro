@@ -10,13 +10,16 @@ import {
 import { performanceDimensionV3 } from "./public-audit-performance-dimension-v3.js";
 import type { PublicAuditPerformanceMeasurementV1 } from "./public-audit-performance-measurement-v1.js";
 import { PRIVACY_LEGAL_CONTROLS_V3, PRIVACY_LEGAL_CONTROL_IDS_V3, type PrivacyLegalControlIdV3 } from "./public-audit-privacy-legal-controls-v3.js";
+import type { PublicAuditBeforeChoiceVerdictsV1 } from "./public-audit-before-choice-published-v1.js";
+import type { PublicAuditClarityP5VerdictV1 } from "./public-audit-clarity-before-choice-v1.js";
 import type { PublicAuditRubricGroupResultV2 } from "./public-audit-rubric-v2.js";
 import {
   PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1,
-  PUBLIC_AUDIT_SINGLE_SCORE_METHODOLOGY,
-  PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION,
+  PUBLIC_AUDIT_SINGLE_SCORE_IDENTITIES,
   PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION_WITHOUT_L4,
-  PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION,
+  PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION_V4,
+  publicAuditSingleScoreRubricVersionOf,
+  type PublicAuditSingleScoreRubricVersion,
   assessPublicAuditSingleScoreV1,
   PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1,
   type PublicAuditSingleScoreAppliedCapV1,
@@ -29,15 +32,16 @@ import {
 
 /** Rúbrica de un informe nuevo: solo los grupos y sus penalizaciones. Sin nota ni topes propios. */
 export type PublicAuditRubricResultV4 = {
-  rubricVersion: typeof PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION;
+  rubricVersion: PublicAuditSingleScoreRubricVersion;
   groups: PublicAuditRubricGroupResultV2[];
 };
 
 /** La única cifra global de un informe nuevo, en `report.score`. */
 export type PublicAuditPublishedSingleScoreV1 = {
-  policyVersion: typeof PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION | typeof PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION_WITHOUT_L4;
-  rubricVersion: typeof PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION;
-  methodology: typeof PUBLIC_AUDIT_SINGLE_SCORE_METHODOLOGY;
+  policyVersion: (typeof PUBLIC_AUDIT_SINGLE_SCORE_IDENTITIES)[PublicAuditSingleScoreRubricVersion]["policyVersion"] |
+    typeof PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION_WITHOUT_L4;
+  rubricVersion: PublicAuditSingleScoreRubricVersion;
+  methodology: (typeof PUBLIC_AUDIT_SINGLE_SCORE_IDENTITIES)[PublicAuditSingleScoreRubricVersion]["methodology"];
   state: "scored" | "not_evaluable";
   value: number | null;
   reasonCodes: PublicAuditSingleScoreUnavailableReasonV1[];
@@ -56,11 +60,13 @@ export function publishPublicAuditSingleScoreV1(
   consentInputs: PublicAuditSingleScoreConsentInputsV1,
 ): PublicAuditPublishedSingleScoreV1 {
   const result = assessPublicAuditSingleScoreV1(input);
+  const rubricVersion = publicAuditSingleScoreRubricVersionOf(input.controls);
+  const { policyVersion, methodology } = PUBLIC_AUDIT_SINGLE_SCORE_IDENTITIES[rubricVersion];
   return {
-    policyVersion: input.controls.some(({ controlId }) => controlId === "L4")
-      ? PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION : PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION_WITHOUT_L4,
-    rubricVersion: PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION,
-    methodology: PUBLIC_AUDIT_SINGLE_SCORE_METHODOLOGY,
+    policyVersion: rubricVersion === PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION_V4 && !input.controls.some(({ controlId }) => controlId === "L4")
+      ? PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION_WITHOUT_L4 : policyVersion,
+    rubricVersion,
+    methodology,
     state: result.score === null ? "not_evaluable" : "scored",
     value: result.score,
     reasonCodes: result.reasonCode === null ? [] : [result.reasonCode],
@@ -323,6 +329,12 @@ export function publicAuditSingleScoreRejectionRequiresPaymentV1(
 }
 
 export type PublicAuditSingleScoreReportContextV1 = {
+  /** Rúbrica escrita en el informe: la lista de controles tiene que ser la suya. */
+  readonly rubricVersion: PublicAuditSingleScoreRubricVersion;
+  /** Estado y resta de P5 reproducidos desde el informe; ausente en la V4. */
+  readonly clarity?: PublicAuditClarityP5VerdictV1;
+  /** P6 y P7 reproducidos desde el informe; ausente en la V4. */
+  readonly beforeChoice?: PublicAuditBeforeChoiceVerdictsV1;
   readonly consentNotice?: PublicAuditSingleScoreNoticeFactV1;
   readonly consentChoice?: PublicAuditPublishedConsentChoiceV2;
   readonly essentialObservation: "complete" | "incomplete" | "failed";
@@ -342,6 +354,7 @@ export function parsePublicAuditPublishedSingleScoreV1(
   if (!isRecord(input) || !Array.isArray(input.controls) || input.controls.some((control) => !isRecord(control) ||
       Object.keys(control).some((key) => !["controlId", "status", "deduction", "observation"].includes(key)))) invalid();
   const controls = input.controls as PublicAuditSingleScoreControlV1[];
+  if (publicAuditSingleScoreRubricVersionOf(controls) !== context.rubricVersion) invalid();
   const cap = input.appliedCap;
   if (cap !== null && (!isRecord(cap) || typeof cap.findingRef !== "string" || typeof cap.reason !== "string")) invalid();
   const appliedCap = cap as PublicAuditSingleScoreAppliedCapV1 | null;
@@ -433,6 +446,13 @@ function validateDeductions(
         invalid();
       }
     }
+    if (control.controlId === "P5" &&
+        (control.status !== context.clarity?.status || control.deduction !== context.clarity.deduction ||
+          control.observation !== context.clarity.observation)) invalid();
+    if ((control.controlId === "P6" || control.controlId === "P7") &&
+        (control.status !== context.beforeChoice?.[control.controlId].status ||
+          control.deduction !== context.beforeChoice[control.controlId].deduction ||
+          control.observation !== context.beforeChoice[control.controlId].observation)) invalid();
     if (control.controlId === "R1" && (control.status === "passed" || control.status === "failed") &&
         (performance?.status !== "scored" || performance.score !== 100 - control.deduction)) invalid();
   }

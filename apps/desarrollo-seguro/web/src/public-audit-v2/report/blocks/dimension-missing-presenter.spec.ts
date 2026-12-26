@@ -34,6 +34,43 @@ describe("countNotEvaluatedControls", () => {
   });
 });
 
+describe("«pagar o aceptar» con nota de Privacidad", () => {
+  const controls = [
+    { controlId: "P2", status: "not_evaluated" },
+    { controlId: "L2", status: "not_evaluated", observation: "consent_conditioned_to_paid_alternative" },
+  ];
+
+  it("dice que el rechazo no se pudo probar, con el literal del dictamen 53 (punto 12)", () => {
+    expect(reasons(score(controls, "scored"))).toEqual([
+      "Privacidad: En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.",
+    ]);
+  });
+
+  it("no lo dice si el rechazo de Privacidad no quedó sin probar", () => {
+    expect(reasons(score([controls[1]!], "scored"))).toEqual([]);
+  });
+});
+
+describe("«pagar o aceptar» sin nada que restar", () => {
+  const unscored = {
+    dimensions: { privacy: { status: "not_evaluated" }, legal: { status: "scored", score: 100 }, performance: { status: "scored", score: 90 } },
+    controls: [
+      { controlId: "P2", status: "not_evaluated" },
+      { controlId: "L2", status: "not_evaluated", observation: "consent_conditioned_to_paid_alternative" },
+    ],
+  } as unknown as PublicAuditPublishedSingleScoreV1;
+
+  it("arriba conserva la frase de la primera pantalla", () => {
+    expect(selectDimensionMissing(unscored).map(({ headline }) => headline)).toEqual(["Falta la parte de Privacidad: no pudimos comprobar qué ocurre después de rechazar."]);
+  });
+
+  it("dice «Sin nota» y que el rechazo no se pudo probar", () => {
+    expect(reasons(unscored)).toEqual([
+      "Privacidad: Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.",
+    ]);
+  });
+});
+
 describe("frase de la primera pantalla (RS-2)", () => {
   const rejectOnly = "Falta la parte de Cumplimiento legal: no pudimos comprobar qué ocurre después de rechazar.";
   const headlines = (controls: object[]) => selectDimensionMissing(score(controls, "not_evaluated")).map(({ headline }) => headline);

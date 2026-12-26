@@ -224,7 +224,7 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
     expect(candidates).toEqual([expect.objectContaining({
       findingCode: "tracking_request_attempt_after_reject", classification: "legal", phase: "rejected",
       certainty: "possible", sourceRefs: [], legalBasisRefs: [],
-    })]);
+    }), expect.objectContaining({ findingCode: "tracking_identifier_request_after_reject", certainty: "possible" })]);
     expect(blockedOnly.evidence.filter((row) => row.type === "third_party_request" && row.phase === "rejected")).toEqual([
       expect.objectContaining({ outcome: "blocked", statusCode: null }),
     ]);

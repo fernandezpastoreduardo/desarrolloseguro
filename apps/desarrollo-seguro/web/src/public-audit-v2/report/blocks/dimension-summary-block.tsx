@@ -1,3 +1,4 @@
+import { DIMENSION_MISSING_COPY } from "../../copy/dimension-missing-copy.js";
 import { useId } from "react";
 import { DIMENSION_SUMMARY_COPY } from "../../copy/dimension-summary-copy.js";
 import { DimensionSummaryRow } from "./dimension-summary-item.js";
@@ -44,10 +45,12 @@ export function DimensionSummaryBlock({ dimensions = null, note = null, missingR
   });
   type Row = (typeof rows)[number];
   const privacyScored = dimensions?.privacy.status === "scored";
+  const unscoredPaid = missingReasons.find((reason) => reason.endsWith(DIMENSION_MISSING_COPY.paidRejectNoScore));
+  const privacyNote = privacyScored ? DIMENSION_SUMMARY_COPY.published.privacyScope : unscoredPaid ?? null;
   const render = ({ item, state }: Row) => (item.key === "security" && security !== null
     ? <SecurityDimensionRow key={item.key} item={item} state={security} />
     : <DimensionSummaryRow key={item.key} item={item} state={state} details={results[item.key]}
-        note={item.key === "privacy" && privacyScored ? DIMENSION_SUMMARY_COPY.published.privacyScope : null} />);
+        note={item.key === "privacy" ? privacyNote : null} />);
   const grouped = published && grouping !== null;
   const scoring = grouped ? rows.filter(({ item }) => grouping.scoring.has(item.key)) : rows;
   const rest = grouped ? rows.filter(({ item }) => !grouping.scoring.has(item.key)) : [];
@@ -67,7 +70,7 @@ export function DimensionSummaryBlock({ dimensions = null, note = null, missingR
           <ul className="ds-dimension-summary__list" aria-label={DIMENSION_SUMMARY_COPY.notScoringHeading}>{rest.map(render)}</ul>
         </>
       )}
-      {missingReasons.map((reason) => <p key={reason} className="ds-dimension-summary__sentence">{reason}</p>)}
+      {missingReasons.filter((reason) => reason !== unscoredPaid).map((reason) => <p key={reason} className="ds-dimension-summary__sentence">{reason}</p>)}
       {published && note !== null ? <p className="ds-dimension-summary__sentence">{note}</p> : null}
     </section>
   );
