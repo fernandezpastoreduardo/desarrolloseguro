@@ -1,6 +1,7 @@
 import {
   PUBLIC_AUDIT_PRUDENT_QUALIFICATION_V1,
   removePublicAuditLegalConsequenceBlockV1,
+  isPublicAuditAttemptedOnlyFindingV1,
   resolvePublicAuditFindingCopyV1,
 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import {
@@ -93,7 +94,8 @@ function lawTitle(report: PublicAuditReport, lawCode: string): string {
 }
 
 function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFindingCardModel {
-  const copy = resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions);
+  const attempted = "evidence" in report && isPublicAuditAttemptedOnlyFindingV1(finding, report.evidence);
+  const copy = resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions, attempted);
   const consequence = (report.legalConsequences ?? []).find(({ findingId }) => findingId === finding.findingId);
   const approved = selectApprovedPlainDetail(finding, report);
   return {
@@ -112,7 +114,7 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
     phaseLabel: getPhaseLabel(finding.phase),
     observedAt: findingObservedAt(report, finding),
     conditions: measurementConditions(report, finding),
-    conductLabel: consequence ? getLegalConductLabel(consequence.conductCode) : null,
+    conductLabel: consequence ? getLegalConductLabel(consequence.conductCode, attempted) : null,
     provisions: (consequence?.provisions ?? []).flatMap((provision) => {
       const article = requirementArticle(provision);
       return article === undefined ? [] : [{

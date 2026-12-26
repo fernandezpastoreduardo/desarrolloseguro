@@ -91,8 +91,8 @@ Con `prefers-reduced-motion: reduce`:
   del navegador. El menú móvil y el aviso de primera visita siguen por encima.
 - `body` reserva `padding-bottom: 96px` para que el final del contenido nunca
   quede tapado por la hierba.
-- Excepción en el informe público V2 (`.ds-audit-v2-report-page`, o `.ds-audit-v2--loading` mientras carga, para que no
-  salte al llegar el informe): la
+- Excepción en el informe público V2 (`.ds-audit-v2-report-page` presente, y
+  mientras carga, con `.ds-audit-v2--loading`, para que no salte al llegar): la
   capa no es fija. Va en el flujo (`position: relative`) como remate al final de
   la página y `body` no reserva espacio, para que no tape el texto del informe al
   desplazarse, a ningún ancho. Las demás vistas no cambian. La regla vive en la

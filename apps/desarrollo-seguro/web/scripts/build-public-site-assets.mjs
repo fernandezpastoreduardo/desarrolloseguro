@@ -109,12 +109,14 @@ export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirec
     const target = join(publicSiteDirectory, page);
     await writeFile(target, await addScriptIntegrity(await readFile(target, "utf8"), outputDirectory));
   }));
-  // /app/ referencia theme.js de la web pública: debe existir antes de calcular su integridad.
+  // /app/ lleva incrustados theme.js de la web pública (debe existir ya) y el guion de arranque: como
+  // peticiones aparte bloqueaban el primer pintado.
   const appIndexPath = join(outputDirectory, "index.html");
-  let appIndex = null;
+  let appScriptHashes = [];
   try {
-    appIndex = await readFile(appIndexPath, "utf8");
-    await writeFile(appIndexPath, await addScriptIntegrity(appIndex, outputDirectory));
+    const inlined = await inlineScripts(await readFile(appIndexPath, "utf8"), outputDirectory);
+    await writeFile(appIndexPath, inlined.html);
+    appScriptHashes = inlined.hashes;
   } catch (error) {
     if (!isFileMissing(error)) throw error;
   }
@@ -124,10 +126,11 @@ export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirec
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, source);
   }));
-  const scriptHashes = await collectScriptHashes([
-    ...(appIndex === null ? [] : [await readFile(appIndexPath, "utf8")]),
-    ...await Promise.all(htmlPages.map((page) => readFile(join(publicSiteDirectory, page), "utf8"))),
-  ], outputDirectory);
+  const scriptHashes = await collectScriptHashes(
+    await Promise.all(htmlPages.map((page) => readFile(join(publicSiteDirectory, page), "utf8"))),
+    outputDirectory,
+  );
+  for (const hash of appScriptHashes) scriptHashes.add(hash);
   const csp = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -159,6 +162,21 @@ async function addScriptIntegrity(html, outputDirectory) {
     html = `${html.slice(0, match.index)}<script${attributes} src=${quote}${source}${quote} integrity="${integrity}"${crossOrigin}>${html.slice(match.index + tag.length)}`;
   }
   return html;
+}
+
+// Sustituye cada <script src> clásico por su contenido y devuelve el resumen que la CSP debe admitir.
+async function inlineScripts(html, outputDirectory) {
+  const tags = [...html.matchAll(/<script\b[^>]*?\bsrc=(['"])([^'"]+)\1[^>]*><\/script>/giu)];
+  const hashes = [];
+  for (const match of tags.reverse()) {
+    const [tag, , source] = match;
+    // El navegador normaliza los saltos de línea antes de calcular el resumen del guion incrustado.
+    const content = (await readFile(resolveScriptPath(source, outputDirectory), "utf8")).replace(/\r\n?/gu, "\n");
+    if (/\btype=/iu.test(tag) || /<\/script|<!--/iu.test(content)) throw new Error("app_script_not_inlinable");
+    hashes.push(`'sha256-${createHash("sha256").update(content).digest("base64")}'`);
+    html = `${html.slice(0, match.index)}<script>${content}</script>${html.slice(match.index + tag.length)}`;
+  }
+  return { html, hashes };
 }
 
 async function bundleVerifierModule(source) {

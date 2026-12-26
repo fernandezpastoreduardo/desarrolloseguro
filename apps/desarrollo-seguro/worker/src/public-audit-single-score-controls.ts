@@ -3,6 +3,13 @@
  * se observó a «superado», «fallado», «no evaluado» o «no aplica», con su resta, y reúne los topes acreditados. No calcula
  * ninguna nota: eso es `assessPublicAuditSingleScoreV1` (core), que recibe directamente lo que devuelve este módulo.
  */
+import { clarityP5WithoutDoubleV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
+import {
+  beforeChoiceCoveredKeysV1,
+  beforeChoiceVerdictsV1,
+  type PublicAuditPublishedBeforeChoiceV1,
+} from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
+import type { PublicAuditClarityP5VerdictV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
 import type { PublicAuditFindingV1 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentChoiceV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
@@ -72,6 +79,10 @@ export type PublicAuditSingleScoreControlsInput = {
   readonly rejectBehindConfigure: boolean;
   readonly substituteExclusionExplained: boolean;
   readonly substituteExclusionScope: PublicAuditSingleScoreSubstituteScopeV1;
+  /** Control P5 (dictamen 49), decidido por la misma regla que aplica el lector. */
+  readonly clarity: PublicAuditClarityP5VerdictV1;
+  /** Controles P6 y P7: lo publicado de las cargas y la evidencia con la que se descarta restar dos veces. */
+  readonly beforeChoice?: { readonly published?: PublicAuditPublishedBeforeChoiceV1; readonly evidence: readonly unknown[] };
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Resultado de la dimensión de seguridad. Ausente (bandera apagada o sin medición): C1 a C6 no evaluados. */
   readonly security?: Pick<SecurityDimensionResultV1, "evaluation" | "controls" | "tlsCap">;
@@ -97,11 +108,15 @@ export function buildPublicAuditSingleScoreControls(
 ): PublicAuditSingleScoreInputV1 {
   const failedObservation = input.essentialObservation === "failed";
   const deductions = publicAuditSingleScoreRuleDeductionsV1(input.factGroups, input.rubricGroups, input);
+  const covered = beforeChoiceCoveredKeysV1(input.factGroups, input.rubricGroups, input.beforeChoice?.evidence ?? []);
   const verdicts = failedObservation ? new Map<PublicAuditSingleScoreControlIdV1, Verdict>() : new Map<PublicAuditSingleScoreControlIdV1, Verdict>([
     ...PRIVACY_LEGAL_CONTROL_IDS_V3.map((id) => [id, privacyLegalVerdict(id, input, deductions.get(id))] as const),
     ["L4", publicAuditSingleScoreFirstLayerVerdictV1({
       ...input, consentStageStatus: input.consentStage?.status, l2Failed: deductions.has("L2"),
     })],
+    ["P5", clarityP5WithoutDoubleV1(input.clarity, covered)],
+    ...Object.entries(beforeChoiceVerdictsV1(input.beforeChoice?.published, covered)) as
+      [PublicAuditSingleScoreControlIdV1, Verdict][],
     ...securityVerdicts(input),
     ["R1", performanceVerdict(input.performanceMeasurements)],
   ]);

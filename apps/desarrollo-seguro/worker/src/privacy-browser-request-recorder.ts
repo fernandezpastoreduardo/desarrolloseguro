@@ -1,5 +1,5 @@
 import type { BrowserContext, Request } from "playwright";
-import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
+import { type PrivacyBrowserRequestDecision, PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
 
 export type PrivacyBrowserRequestLedger = {
   requestCount: number;
@@ -14,7 +14,7 @@ export async function installRequestGate(
   context: BrowserContext,
   gate: PrivacyBrowserRequestGate,
   ledger: PrivacyBrowserRequestLedger,
-  markRequestBlocked?: (request: Request) => void,
+  markRequestBlocked?: (request: Request, reason: PrivacyBrowserRequestDecision["reason"]) => void,
 ): Promise<Set<string>> {
   const flowHosts = new Set<string>();
   await context.route("**/*", async (route) => {
@@ -27,7 +27,7 @@ export async function installRequestGate(
       if (decision.thirdParty) ledger.thirdPartyRequestHosts.add(decision.hostname);
     }
     if (!decision.allowed) {
-      markRequestBlocked?.(request);
+      markRequestBlocked?.(request, decision.reason);
       ledger.blockedRequestCount += 1;
       if (decision.reason === "request_budget_exceeded") ledger.overflow = true;
       await route.abort("blockedbyclient").catch(() => undefined);

@@ -1,4 +1,4 @@
-import { removePublicAuditLegalConsequenceBlockV1, resolvePublicAuditFindingCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
+import { removePublicAuditLegalConsequenceBlockV1, resolvePublicAuditFindingCopyV1, isPublicAuditAttemptedOnlyFindingV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import type { PublicAuditReport } from "../report-block.js";
 import { resolvePublicAuditModelAdvisoryCopyV2 } from "../public-audit-model-advisory-copy-v2.js";
 import { getCertaintyLabel, getIdentifierProofLabel, getPhaseLabel } from "../public-audit-report-copy.js";
@@ -39,7 +39,8 @@ export function selectPendingFindings(
   const candidates = report.findings
     .filter((finding) => finding.status === "candidate" && include({ findingCode: finding.findingCode }))
     .map((finding): PendingCandidateModel => {
-      const copy = resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions);
+      const copy = resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions,
+        "evidence" in report && isPublicAuditAttemptedOnlyFindingV1(finding, report.evidence));
       return {
         findingId: finding.findingId,
         title: copy.title,
