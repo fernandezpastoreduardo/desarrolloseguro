@@ -117,14 +117,14 @@ describe("runtime egress lifecycle", () => {
       .mockResolvedValueOnce("stopped\n")
       .mockResolvedValueOnce([
         "not-json",
-        '{"event":"privacy_proxy_stats","openedConnections":4,"receivedBytes":321,"budgetExceeded":false}',
+        '{"event":"privacy_proxy_stats","openedConnections":4,"receivedBytes":321,"budgetExceeded":false,"rejectedConnections":2}',
         "",
       ].join("\n"));
 
     await expect(stopPrivacyProxyAndReadStats({
       dockerBinary: "docker", dockerSocketPath: "/run/docker.sock", containerName: "proxy-1", signal,
     }, runDocker as unknown as RuntimeEgressDockerCommand)).resolves.toEqual({
-      openedConnections: 4, receivedBytes: 321, budgetExceeded: false,
+      openedConnections: 4, receivedBytes: 321, budgetExceeded: false, rejectedConnections: 2,
     });
     expect(runDocker).toHaveBeenNthCalledWith(1, "docker", ["stop", "--time", "3", "proxy-1"], undefined,
       signal, MAX_BROKER_STARTUP_OUTPUT_BYTES, false, 10_000, "/run/docker.sock");
@@ -149,7 +149,7 @@ describe("runtime egress lifecycle", () => {
 
   // Caso real (25/12): el proxy paró en 544 ms y había volcado, pero `docker logs` tardó más del segundo concedido.
   it("reads the stats of a stopped proxy when the Docker daemon is slow", async () => {
-    const stats = '{"event":"privacy_proxy_stats","openedConnections":4,"receivedBytes":321,"budgetExceeded":false}';
+    const stats = '{"event":"privacy_proxy_stats","openedConnections":4,"receivedBytes":321,"budgetExceeded":false,"rejectedConnections":2}';
     const slowDaemon = vi.fn(async (...input: Parameters<RuntimeEgressDockerCommand>) => {
       const [, args, , , , , timeoutMs] = input;
       const tookMs = args[0] === "stop" ? 6_000 : 4_000;
@@ -158,7 +158,7 @@ describe("runtime egress lifecycle", () => {
     });
     await expect(stopPrivacyProxyAndReadStats({
       dockerBinary: "docker", dockerSocketPath: "/run/docker.sock", containerName: "proxy-1", signal: new AbortController().signal,
-    }, slowDaemon)).resolves.toEqual({ openedConnections: 4, receivedBytes: 321, budgetExceeded: false });
+    }, slowDaemon)).resolves.toEqual({ openedConnections: 4, receivedBytes: 321, budgetExceeded: false, rejectedConnections: 2 });
   });
 
   // Sin esta línea, "proxy_stats_unavailable" no dice si falló la parada, la lectura o si el proxy murió sin volcar.

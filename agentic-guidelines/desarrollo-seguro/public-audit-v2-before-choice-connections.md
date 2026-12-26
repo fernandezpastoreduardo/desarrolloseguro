@@ -114,3 +114,12 @@ Ante la duda no se resta ni se afirma una ausencia.
 - **Dos cookies en una petición propia.** La fila anota todos los proveedores cuyo valor viaja (`measurementProvider` y `otherMeasurementProviders`): ninguno vuelve a restar como guardado. P6 solo deja de restar si P1 ya puntúa a todos.
 - **Proveedor del catálogo sin finalidad no necesaria.** No se le llama «no identificado por nuestro catálogo».
 - **Muestra de Clarity.** No se guarda el título. De la ruta solo se conservan segmentos de una lista cerrada de palabras genéricas; el resto es `recortado`.
+
+## Carga sin comprobar por el proxy de egreso
+
+Con conexiones que el proxy rechazó, o sin sus estadísticas, la carga lleva `unverified: true` y se publica aunque no se viera nada. Lo observado sigue valiendo, también para restar. No se afirma ninguna ausencia:
+
+- P5, P6 y P7 no quedan «no aplica»: quedan «no evaluado».
+- reCAPTCHA sin formularios ni campos a la vista pasa a `unknown`: no resta por «nada que proteger».
+- Las filas no llevan `cookieless` ni `notPersisted`.
+

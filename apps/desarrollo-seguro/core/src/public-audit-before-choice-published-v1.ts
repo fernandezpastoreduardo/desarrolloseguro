@@ -38,6 +38,8 @@ export type PublicAuditBeforeChoiceLoadV1 = {
   readonly truncated?: true;
   readonly stored: readonly PublicAuditBeforeChoiceStoredV1[];
   readonly recaptcha?: PublicAuditBeforeChoiceRecaptchaV1;
+  /** El proxy de egreso no permite dar la carga por entera: lo no visto en ella no se afirma ausente. */
+  readonly unverified?: true;
 };
 
 export type PublicAuditPublishedBeforeChoiceV1 = {
@@ -126,7 +128,15 @@ export function beforeChoiceVerdictsV1(
   const P7: PublicAuditBeforeChoiceVerdictV1 = accreditedStored.length > 0 || unprotected
     ? { status: "failed", deduction: unprotected || newStored ? DEDUCTION : 0 }
     : { status: unresolved ? "not_evaluated" : "not_applicable", deduction: 0 };
-  return published?.evidence === "stored" ? { P6, P7 } : { P6: withoutEvidence(P6), P7: withoutEvidence(P7) };
+  const settled = (verdict: PublicAuditBeforeChoiceVerdictV1): PublicAuditBeforeChoiceVerdictV1 =>
+    verdict.status === "not_applicable" && hasUnverifiedBeforeChoiceLoadV1(published)
+      ? { status: "not_evaluated", deduction: 0 } : verdict;
+  return published?.evidence === "stored" ? { P6: settled(P6), P7: settled(P7) }
+    : { P6: settled(withoutEvidence(P6)), P7: settled(withoutEvidence(P7)) };
+}
+
+export function hasUnverifiedBeforeChoiceLoadV1(published: PublicAuditPublishedBeforeChoiceV1 | undefined): boolean {
+  return published?.loads.some(({ unverified }) => unverified === true) === true;
 }
 
 function withoutEvidence(verdict: PublicAuditBeforeChoiceVerdictV1): PublicAuditBeforeChoiceVerdictV1 {
@@ -176,10 +186,11 @@ export function parseOptionalPublishedBeforeChoiceV1(
 }
 
 function isLoad(load: unknown): boolean {
-  return isRecord(load) && hasKeys(load, ["rows", "stored"], ["truncated", "recaptcha"]) &&
+  return isRecord(load) && hasKeys(load, ["rows", "stored"], ["truncated", "recaptcha", "unverified"]) &&
     Array.isArray(load.rows) && load.rows.length <= PUBLIC_AUDIT_MAX_BEFORE_CHOICE_ROWS_V1 && load.rows.every(isRow) &&
     Array.isArray(load.stored) && load.stored.length <= MAX_STORED && load.stored.every(isStored) &&
     (!Object.hasOwn(load, "truncated") || load.truncated === true) &&
+    (!Object.hasOwn(load, "unverified") || load.unverified === true) &&
     (!Object.hasOwn(load, "recaptcha") || isRecaptcha(load.recaptcha));
 }
 

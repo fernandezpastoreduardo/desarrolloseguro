@@ -39,6 +39,7 @@ export const PUBLIC_AUDIT_V2_COORDINATOR_DIAGNOSTIC_CODES = [
   "contract_violation",
   "observation_unexpected_error",
   "network_baseline_missing",
+  "proxy_connections_rejected",
 ] as const;
 
 /**
@@ -166,8 +167,8 @@ export function diagnoseUnexpectedObservation(): PublicAuditV2BrowserDiagnostic 
 }
 
 /** La observación entra en el informe sin las estadísticas del proxy de egreso (ver `withUnverifiedEgress`). */
-export function diagnoseEgressUnverified(): PublicAuditV2BrowserDiagnostic {
-  return { codes: ["proxy_stats_unavailable"] };
+export function diagnoseEgressUnverified(rejected: boolean): PublicAuditV2BrowserDiagnostic {
+  return { codes: [rejected ? "proxy_connections_rejected" : "proxy_stats_unavailable"] };
 }
 
 /** Diagnóstico de la ausencia de la línea base de red, cuando el navegador observó pero no hubo checkpoint de red. */

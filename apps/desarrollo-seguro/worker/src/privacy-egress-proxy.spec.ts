@@ -30,12 +30,14 @@ describe("privacy egress proxy", () => {
     proxies.push(proxy);
     const proxyAddress = await proxy.listen();
 
-    const tunnels = await Promise.all(Array.from({ length: 32 }, (_, index) =>
+    const tunnels = await Promise.all(Array.from({ length: 128 }, (_, index) =>
       openTunnel(proxyAddress, `parallel-${index}.example.net:443`)));
     expect(tunnels.every(({ statusCode }) => statusCode === 200)).toBe(true);
 
     const overLimit = await openTunnel(proxyAddress, "over-limit.example.net:443");
     expect(overLimit.statusCode).toBe(509);
+    // El rechazo queda contado: con alguno, nadie puede dar la carga por entera.
+    expect(proxy.stats().rejectedConnections).toBe(1);
     overLimit.socket.destroy();
 
     const firstTunnel = tunnels[0]!;

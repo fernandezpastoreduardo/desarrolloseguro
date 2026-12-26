@@ -50,6 +50,7 @@ const behavior = {
   browserSpawnError: false,
   proxyStatsLine: true,
   proxyBudgetExceeded: false,
+  proxyRejectedConnections: 0,
   proxyReceivedBytes: 321,
   failRemove: new Set<string>(),
   failNetworkCreate: false,
@@ -70,6 +71,7 @@ function resetBehavior(): void {
     browserSpawnError: false,
     proxyStatsLine: true,
     proxyBudgetExceeded: false,
+    proxyRejectedConnections: 0,
     proxyReceivedBytes: 321,
     failRemove: new Set<string>(),
     failNetworkCreate: false,
@@ -133,7 +135,7 @@ function respond(args: string[], child: FakeDockerChild): void {
     child.finish(0, "proxy-id\n");
   } else if (args[0] === "logs") {
     const ready = '{"event":"privacy_proxy_ready","port":3128}\n';
-    const stats = `{"event":"privacy_proxy_stats","openedConnections":4,"receivedBytes":${behavior.proxyReceivedBytes},"budgetExceeded":${behavior.proxyBudgetExceeded}}\n`;
+    const stats = `{"event":"privacy_proxy_stats","openedConnections":4,"receivedBytes":${behavior.proxyReceivedBytes},"budgetExceeded":${behavior.proxyBudgetExceeded},"rejectedConnections":${behavior.proxyRejectedConnections}}\n`;
     child.finish(0, behavior.proxyStopped ? (behavior.proxyStatsLine ? stats : "") : ready);
   } else if (args[0] === "stop") {
     behavior.proxyStopped = true;
@@ -344,6 +346,16 @@ describe("runPublicAuditV2BrowserObservation", () => {
     const result = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
 
     expect(result).toEqual({ ...observation, pageLoad: "incomplete", egressUnverified: true });
+    expect(removals()).toHaveLength(3);
+  });
+
+  // Una conexión rechazada es una parte de la carga que no llegó: tampoco entonces se afirma ninguna ausencia.
+  it("marks the observation as not egress verified when the proxy rejected connections", async () => {
+    behavior.proxyRejectedConnections = 48;
+
+    const result = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
+
+    expect(result).toEqual({ ...observation, pageLoad: "incomplete", egressUnverified: true, egressRejected: true });
     expect(removals()).toHaveLength(3);
   });
 

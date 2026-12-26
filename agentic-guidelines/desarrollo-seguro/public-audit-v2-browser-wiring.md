@@ -121,7 +121,9 @@ Estado: implementado y probado en el worker. Nada lo invoca todavía: ni `observ
 - `close()` del proxy corta toda conexión aceptada, también las peticiones a medias y los sockets rechazados que el cliente no cierra; si no, `docker stop` lo mata antes de volcar.
 - Si aun así faltan las estadísticas, el coordinador escribe en stderr `privacy_proxy_stats_unavailable` con `step` (`stop`, `logs` o `stats_line`), `code`, duraciones y, en `stats_line`, `containerExitCode`, `oomKilled` y `logLines`. Sin URLs, nombres ni contenido.
 
-#### Regla sin estadísticas del proxy
+#### Regla sin estadísticas del proxy o con conexiones rechazadas
+
+El proxy cuenta en `rejectedConnections` las conexiones que no admite por sus topes (128 túneles a la vez, 300 en total). Con alguna, una observación se trata igual que sin estadísticas: la parte rechazada de la carga no llegó. El diagnóstico interno es `proxy_connections_rejected` y el coordinador anota en stderr `privacy_proxy_connections_rejected` con el número y el tipo de petición. Rendimiento y accesibilidad solo quedan anotados: sus filas no cambian.
 
 Si el navegador observó la página, el informe no se tira; no consta que el proxy no cortara la carga, así que nada que dependa de ello se da por verificado.
 

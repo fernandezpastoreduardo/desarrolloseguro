@@ -9,6 +9,10 @@ import {
   PUBLIC_AUDIT_ATTEMPTED_CATEGORIES_V1,
   type PublicAuditAttemptedCategoryV1,
 } from "./public-audit-browser-before-choice-facts-v2.js";
+import {
+  hasUnverifiedBeforeChoiceLoadV1,
+  type PublicAuditPublishedBeforeChoiceV1,
+} from "./public-audit-before-choice-published-v1.js";
 
 export type PublicAuditClarityLoadV1 = {
   /** La carga vio alguna petición a Clarity, completada o bloqueada. */
@@ -49,6 +53,7 @@ export function clarityP5VerdictV1(
   clarity: PublicAuditPublishedClarityBeforeChoiceV1 | undefined,
   evidence: readonly unknown[],
   covered: ReadonlySet<string> = new Set(),
+  beforeChoice?: PublicAuditPublishedBeforeChoiceV1,
 ): PublicAuditClarityP5VerdictV1 {
   const loads = clarity?.loads ?? [];
   const accredited = loads.length === CLEAN_LOADS_TO_DEDUCT &&
@@ -58,7 +63,8 @@ export function clarityP5VerdictV1(
       : { status: "not_evaluated", deduction: 0, observation: "evidence_not_stored" };
   }
   const observed = loads.some(({ requestObserved }) => requestObserved) || publicAuditClarityRequestBeforeChoiceV1(evidence);
-  return { status: observed ? "not_evaluated" : "not_applicable", deduction: 0 };
+  // Con una carga sin comprobar, no haber visto Clarity no acredita que no se le llame.
+  return { status: observed || hasUnverifiedBeforeChoiceLoadV1(beforeChoice) ? "not_evaluated" : "not_applicable", deduction: 0 };
 }
 
 /** Si P1 ya puntúa a Clarity, el mismo hecho no resta otra vez en Privacidad. */

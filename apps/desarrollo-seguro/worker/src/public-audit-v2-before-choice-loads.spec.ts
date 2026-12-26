@@ -36,3 +36,25 @@ describe("finalidad por dominio antes de elegir", () => {
     expect(beforeChoiceOfLoads([load([])], classifier)).toBeUndefined();
   });
 });
+
+describe("carga sin comprobar (proxy de egreso)", () => {
+  const unverified = (rows: unknown[], extra: Record<string, unknown> = {}) =>
+    ({ ...load(rows), ...extra, egressUnverified: true }) as PublicAuditV2BrowserObservation;
+
+  it("se publica marcada aunque no se viera nada: no se afirma la ausencia", () => {
+    expect(beforeChoiceOfLoads([unverified([])], classifier)).toEqual({
+      version: 1, loads: [{ rows: [], stored: [], unverified: true }],
+    });
+  });
+
+  it("no afirma «sin cookies», «no persistente» ni «sin nada que proteger»", () => {
+    const sent = { ...row("example.net", ["user"]), cookieless: true, notPersisted: true };
+    const [published] = beforeChoiceOfLoads([unverified([sent], {
+      beforeChoiceStored: { stored: [], recaptcha: { persistentCookie: true, protectedAction: "absent" } },
+    })], classifier)!.loads;
+    expect(published!.rows[0]).not.toHaveProperty("cookieless");
+    expect(published!.rows[0]).not.toHaveProperty("notPersisted");
+    expect(published!.recaptcha).toEqual({ persistentCookie: true, protectedAction: "unknown" });
+  });
+});
+

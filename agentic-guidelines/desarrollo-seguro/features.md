@@ -8,8 +8,16 @@ sockets que forman cada túnel (navegador y destino). La contabilidad de sockets
 para cierre y la cuota total de conexiones y bytes recibidos se mantienen
 independientes.
 
-La puerta de aceptación es que 32 túneles simultáneos puedan establecerse y
-que el siguiente sea rechazado de forma controlada. Al cerrarse un túnel se
+La puerta de aceptación es que 128 túneles simultáneos puedan establecerse y
+que el siguiente sea rechazado de forma controlada y quede contado.
+
+Una observación que quede incompleta por un tope nuestro es un defecto del
+motor, no del sitio. Con 32 túneles, una portada con mucha publicidad
+(heraldo.es, 2026-12-26) perdía 38 conexiones por carga; con 64, 22; con 96 y
+128, ninguna, con 37-39 MiB de 128 MiB de memoria del proxy. Las otras seis
+portadas de laboratorio no tuvieron rechazos con 32. Si aun así se rechaza
+alguna conexión, la observación queda sin verificar y no se afirma ninguna
+ausencia. Al cerrarse un túnel se
 libera su plaza. El proxy conserva el pinning DNS a IPv4 pública, los puertos y
 métodos permitidos, los límites totales por análisis y el aislamiento de cada
 ejecución. La carga simultánea de recursos de una página pública no debe

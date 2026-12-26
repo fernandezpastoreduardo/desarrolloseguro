@@ -1,3 +1,4 @@
+import type { PrivacyProxyStats } from "./runtime-egress-lifecycle.js";
 import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
 import type { RuntimeDiagnosticCode } from "./runtime-diagnostics.js";
 
@@ -45,7 +46,7 @@ export function classifyBrokerStartupStderr(output: string): string | undefined 
 
 export function createLabPrivacyObservationDiagnostic(
   observation: PrivacyBrowserObservation,
-  proxyStats: { openedConnections: number; receivedBytes: number; budgetExceeded: boolean } | null,
+  proxyStats: PrivacyProxyStats | null,
 ) {
   const summarizeFlow = (flow: PrivacyBrowserObservation["initial"]) => ({
     status: flow.status,

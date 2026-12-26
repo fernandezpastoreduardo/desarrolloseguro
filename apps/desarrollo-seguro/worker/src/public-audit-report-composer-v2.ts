@@ -177,7 +177,7 @@ function scoreSignalsFor(
     afterRejectObserved: input.afterRejectObserved === true,
     ...(input.installedBeforeChoiceWithheld === true ? { installedBeforeChoiceWithheld: true } : {}),
     ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
-    clarity: clarityP5VerdictV1(input.clarityBeforeChoice, evidence),
+    clarity: clarityP5VerdictV1(input.clarityBeforeChoice, evidence, undefined, input.beforeChoiceConnections),
     beforeChoice: {
       ...(input.beforeChoiceConnections === undefined ? {} : { published: input.beforeChoiceConnections }),
       evidence,

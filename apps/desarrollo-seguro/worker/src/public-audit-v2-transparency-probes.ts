@@ -1,6 +1,7 @@
 /**
  * Comprobaciones de Transparencia posteriores a la lectura de la carga, sin pulsar nada:
  * - `TR-A2`: pide el documento de la política (mismo origen) desde la propia página. No es una carga de página.
+ *   Sin credenciales, Chromium abre para ella una conexión aparte: si no sale, se repite dentro de un margen acotado.
  * - `TR-B3`: compara aceptar y rechazar a 390 y 1440 px en la carga inicial y, solo si ahí hay diferencia, en una única
  *   carga adicional. Cada ancho queda así confirmado en dos cargas independientes.
  * Lo que no se llega a comprobar queda `null`.
@@ -30,6 +31,9 @@ type Profiles = (boolean | null)[];
 const VIEWPORTS = [{ width: 390, height: 844 }, { width: 1440, height: 900 }] as const;
 const MAX_STEP_MS = 10_000;
 const RESIZE_SETTLE_MS = 300;
+/** El proxy de salida limita los túneles a la vez y cierra a los 5 s el que no tiene tráfico: eso se espera un hueco. */
+const DOCUMENT_RETRY_MS = 5_000;
+const DOCUMENT_RETRY_PAUSE_MS = 500;
 /** Respuestas que pueden ser un bloqueo a nuestro navegador y no un documento roto. */
 const BLOCKED_STATUSES: readonly number[] = [401, 403, 407, 429, 451, 503];
 
@@ -46,7 +50,7 @@ export async function probePublicAuditV2Transparency(input: PublicAuditV2Transpa
   let documentCheckFailed = false;
   const privacyResponse = input.privacyUrl === null || remaining() === 0 || input.signal.aborted
     ? null
-    : await checkDocument(input.page, input.privacyUrl, remaining()).catch(() => { documentCheckFailed = true; return null; });
+    : await checkDocumentWithRetry(input, input.privacyUrl, remaining).catch(() => { documentCheckFailed = true; return null; });
   const privacyProbe = input.confirmAbsence === null || input.signal.aborted ? null : await probePublicAuditV2PrivacyAbsence({
     page: input.page,
     pageComplete: input.confirmAbsence.pageComplete,
@@ -55,6 +59,25 @@ export async function probePublicAuditV2Transparency(input: PublicAuditV2Transpa
   });
   const rejectLessVisible = input.controls === null ? null : await compareControls(input, input.controls, remaining);
   return { privacyResponse, rejectLessVisible, privacyProbe, documentCheckFailed };
+}
+
+/** Solo se repite lo que lanza (la petición no obtuvo respuesta); una respuesta, sea cual sea, se da por buena. */
+async function checkDocumentWithRetry(
+  { page, signal }: PublicAuditV2TransparencyProbeInput,
+  url: string,
+  remaining: () => number,
+): Promise<"ok" | "failed" | null> {
+  const until = performance.now() + DOCUMENT_RETRY_MS;
+  for (;;) {
+    try {
+      return await checkDocument(page, url, remaining());
+    } catch (error) {
+      if (signal.aborted || remaining() <= DOCUMENT_RETRY_PAUSE_MS || performance.now() + DOCUMENT_RETRY_PAUSE_MS >= until) {
+        throw error;
+      }
+      await page.waitForTimeout(DOCUMENT_RETRY_PAUSE_MS);
+    }
+  }
 }
 
 async function checkDocument(page: Page, url: string, timeout: number): Promise<"ok" | "failed" | null> {

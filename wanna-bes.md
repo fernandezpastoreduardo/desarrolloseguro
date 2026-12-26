@@ -484,6 +484,10 @@ Aplazado por decisión del desarrollador. Ya está hecho el vocabulario para lee
 
 Aplazado por decisión del desarrollador. La detección de avisos caseros con señales fijas se queda. Luna, en el futuro, se usará solo como respaldo para lo que esas señales no resuelven: avisos dentro de marcos o en árbol cerrado, avisos no superpuestos y casos dudosos. Luna sigue apagada.
 
+## Lista de socios de Didomi en Transparencia (2026-12-26)
+
+Aplazado (decisión comunicada por la central). Algunos sitios con Didomi no cargan antes de elegir ninguna respuesta `vendor-list`: llevan una copia compacta dentro del propio script del aviso (`window.didomiVendorListCore`). Hoy la lista queda «no legible» y `TR-C2` «no medida». Leerla pide un adaptador propio, comprobar qué campos faltan respecto de la lista oficial (no se vio `legIntPurposes`) y la decisión de producto y jurídica sobre la lista (spec `public-audit-v2-transparency.md`, decisión 20).
+
 ## Transparencia: lo declarado frente a lo observado en muros de pago (2026-12-25)
 
 Transparencia: comparar lo que el sitio declara que comparte con lo observado antes de elegir y, sumado a ello, con lo observado tras pulsar «Aceptar» las cookies en el muro de pago (dominio de ejemplo: heraldo.es). Requiere que el analizador pulse Aceptar, hoy retirado de la V2. Requisitos sin tomar.

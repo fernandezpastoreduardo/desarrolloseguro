@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { resolvePinnedPublicIpv4, type PrivacyDnsLookup } from "./privacy-egress-policy.js";
 
 const MAX_AUTHORITY_BYTES = 512;
-const MAX_ACTIVE_TUNNELS = 32;
+const MAX_ACTIVE_TUNNELS = 128;
 const MAX_TOTAL_CONNECTIONS = 300;
 const TARGET_CONNECT_TIMEOUT_MS = 5_000;
 const HOP_BY_HOP_HEADERS = new Set([
@@ -17,6 +17,8 @@ export type PrivacyEgressProxyStats = {
   openedConnections: number;
   receivedBytes: number;
   budgetExceeded: boolean;
+  /** Conexiones no admitidas por los topes de túneles: esa parte de la carga no llegó. */
+  rejectedConnections: number;
 };
 
 export type PrivacyEgressProxyOptions = {
@@ -47,6 +49,7 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
   let openedConnections = 0;
   let receivedBytes = 0;
   let budgetExceeded = false;
+  let rejectedConnections = 0;
 
   const server = createServer({ maxHeaderSize: 16 * 1024 }, (request, response) => {
     void handleHttpRequest(request, response);
@@ -163,6 +166,7 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
 
   function admitConnection(client: Socket): boolean {
     if (budgetExceeded || activeTunnels.size >= maxActiveTunnels || openedConnections >= maxTotalConnections) {
+      rejectedConnections += 1;
       rejectSocket(client, 509);
       return false;
     }
@@ -177,7 +181,10 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
   }
 
   function admitRequest(): boolean {
-    if (budgetExceeded || openedConnections >= maxTotalConnections) return false;
+    if (budgetExceeded || openedConnections >= maxTotalConnections) {
+      rejectedConnections += 1;
+      return false;
+    }
     openedConnections += 1;
     return true;
   }
@@ -248,6 +255,7 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
       openedConnections,
       receivedBytes,
       budgetExceeded,
+      rejectedConnections,
     }),
   };
 
