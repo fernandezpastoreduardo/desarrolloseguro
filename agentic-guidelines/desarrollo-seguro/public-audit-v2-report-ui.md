@@ -810,3 +810,6 @@ Solo presentación; no cambia notas ni el informe guardado.
   comprobación de navegación sin observar o la etapa de navegación fallida.
 - «Notas por partes» en móvil (320–390 px) no parte palabras: dos columnas mientras quepa «Transparencia» entera y una
   si no (`e2e/public-audit-v2-unscored-cards.spec.ts`).
+
+- Los nombres de servidor de «Datos y destinatarios» se parten en sus puntos (`ui/host-name.tsx`), no a mitad de etiqueta, en
+  móvil de 320 px (`e2e/public-audit-v2-unscored-cards.spec.ts`).

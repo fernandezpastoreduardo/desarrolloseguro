@@ -40,7 +40,10 @@ for (const width of [320, 375, 390] as const) {
         expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
-      // Ningún nombre de dimensión ni título se parte a mitad de palabra.
+      // Los bloques de debajo cargan después: sin esperarlos, la comprobación dependía de cuál llegase antes.
+      await expect(page.locator("h3.ds-data-flows__host")).toBeAttached();
+      await expect(page.getByRole("heading", { name: "De dónde sale lo que ves" })).toBeAttached();
+      // Ningún nombre de dimensión ni título se parte a mitad de palabra (un nombre de servidor se parte en sus puntos).
       const broken = await page.locator(".ds-dimension-summary__name, h2, h3, h4").evaluateAll((elements) => elements.flatMap((element) => {
         const found: string[] = [];
         const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);

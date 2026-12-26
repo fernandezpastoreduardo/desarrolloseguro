@@ -4,6 +4,7 @@ import { DATA_FLOWS_COPY } from "../../copy/data-flows-copy.js";
 import { Pictogram } from "../../ui/pictogram.js";
 import { ReportBlock } from "../../ui/report-block.js";
 import { TechnicalDetails } from "../../ui/technical-details.js";
+import { HostName } from "../../ui/host-name.js";
 import { CheckRowList, type CheckRow } from "./check-row-list.js";
 import { buildDataFlowsModel, type DataFlowRow, type DataFlowsModel } from "./data-flows-presenter.js";
 import "./data-flows.scss";
@@ -13,7 +14,7 @@ type Report = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
 function flowRow(flow: DataFlowRow): CheckRow {
   return {
     id: flow.id,
-    label: <>El navegador hizo una petición a <span className="ds-data-flows__host">{flow.hostname}</span>.</>,
+    label: <>El navegador hizo una petición a <span className="ds-data-flows__host"><HostName value={flow.hostname} /></span>.</>,
     detail: `${flow.category} · ${flow.phase} · Certeza: ${flow.certainty}`,
     state: flow.state,
   };
@@ -28,7 +29,7 @@ function attributionRows(model: DataFlowsModel): CheckRow[] {
 function Attributions({ flow }: { flow: DataFlowRow }) {
   return (
     <li className="ds-data-flows__destination">
-      <h3 className="ds-data-flows__host">{flow.hostname}</h3>
+      <h3 className="ds-data-flows__host"><HostName value={flow.hostname} /></h3>
       {flow.attributions.length === 0
         ? <p className="ds-data-flows__muted">{DATA_FLOWS_COPY.unattributedDestination}</p>
         : flow.attributions.map((attribution) => (
@@ -50,7 +51,7 @@ export function DataFlowsBlock({ report }: { report: Report }) {
   const model = buildDataFlowsModel(report);
   const connections = (model.thirdPartyConnections ?? []).map((connection): CheckRow => ({
     id: connection.id,
-    label: <>El navegador hizo una petición a <span className="ds-data-flows__host">{connection.hostname}</span>.</>,
+    label: <>El navegador hizo una petición a <span className="ds-data-flows__host"><HostName value={connection.hostname} /></span>.</>,
     detail: connection.phase,
     state: "measured",
   }));

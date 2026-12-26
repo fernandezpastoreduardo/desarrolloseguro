@@ -604,3 +604,7 @@ Textos RS-1 a RS-15 en [`public-audit-v2-report-redesign.md`](public-audit-v2-re
 | RS-9 | Encabezado del consejo a quien visita | «Qué puedes hacer» | Publicable tras revisión (RD-7). |
 | RS-10 | Aviso con aceptar, pagar y «Configurar», sin hallazgo acreditado | «Además de aceptar o pagar, el aviso tenía la opción «Configurar». No comprobamos qué ocurre al usarla.» | Publicable tras revisión (RD-7). |
 | RS-15 | Hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar; enlace a `https://sedeaepd.gob.es/` | «Puedes reclamar ante la Agencia Española de Protección de Datos (AEPD).» | Publicable tras revisión (RD-7, R13). |
+
+## Política de privacidad: base jurídica de la conservación (2026-12-26)
+
+- ¿Hay que repetir la base jurídica (VIS-1, provisional) tras cada tratamiento del dictamen 52?
