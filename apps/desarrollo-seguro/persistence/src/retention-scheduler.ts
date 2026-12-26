@@ -15,6 +15,13 @@ const INACTIVE_PURGE_FAILURE = "retention_inactive_purge_failed";
 const FAILURE_CATEGORY_PURGE_FAILURE = "retention_failure_category_purge_failed";
 const VISUAL_EVIDENCE_PURGE_FAILURE = "retention_visual_evidence_purge_failed";
 const STALE_DOMAIN_PURGE_FAILURE = "retention_stale_domain_purge_failed";
+const TECHNICAL_METRICS_PURGE_FAILURE = "retention_technical_metrics_purge_failed";
+const CUSTODY_PURGE_FAILURE = "retention_custody_purge_failed";
+const CUSTODY_REVIEW_CHECK_FAILURE = "retention_custody_review_check_failed";
+const CUSTODY_REVIEW_DUE = "retention_custody_review_due";
+// El aviso de un ciclo admite hasta 1000 filas; más filas no son un fallo del planificador.
+const MAX_REPORTED_ROWS = 1_000;
+const CUSTODY_RETENTION_YEARS = 5;
 const RETENTION_RESULT_INVALID = "report_retention_result_invalid";
 const RETENTION_CONFIGURATION_INVALID = "retention_configuration_invalid";
 const RETENTION_DATABASE_URL_FILE = "DS_RETENTION_DATABASE_URL_FILE";
@@ -186,6 +193,52 @@ export async function runStaleDomainPurge(
   return total;
 }
 
+// Dictamen 53, punto 21: métricas técnicas internas, a los 30 días de la última actividad, en todos los perfiles.
+export async function runTechnicalMetricsPurge(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const cutoff = new Date(now().getTime() - PUBLIC_INACTIVITY_WINDOW_MS - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
+  const result = await pool.query<{ deleted_rows: unknown }>(
+    "SELECT public.ds_purge_scan_technical_metrics($1) AS deleted_rows",
+    [cutoff],
+  );
+  return readCount(result.rows[0]?.deleted_rows);
+}
+
+// Dictamen 53, punto 2: registros de custodia e historial de rectificaciones, cinco años como máximo.
+export async function runExpiredCustodyPurge(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const cutoff = new Date(now().getTime() - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - CUSTODY_RETENTION_YEARS);
+  const result = await pool.query<{ deleted_rows: unknown }>(
+    "SELECT public.ds_purge_expired_custody_records($1) AS deleted_rows",
+    [cutoff],
+  );
+  return readCount(result.rows[0]?.deleted_rows);
+}
+
+// Dictamen 53, punto 2: las conservaciones abiertas cuya revisión periódica toca.
+export async function runCustodyReviewCheck(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const result = await pool.query<{ due_rows: unknown }>(
+    "SELECT public.ds_count_public_audit_holds_due_review($1) AS due_rows",
+    [now()],
+  );
+  return readCount(result.rows[0]?.due_rows);
+}
+
+function readCount(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error(RETENTION_RESULT_INVALID);
+  }
+  return value;
+}
+
 export async function runRetentionScheduler(
   pool: Pick<Pool, "query">,
   options: {
@@ -229,12 +282,30 @@ export async function runRetentionScheduler(
     } catch {
       failures.push(STALE_DOMAIN_PURGE_FAILURE);
     }
+    try {
+      affectedCount += await runTechnicalMetricsPurge(pool, options.now);
+    } catch {
+      failures.push(TECHNICAL_METRICS_PURGE_FAILURE);
+    }
+    try {
+      affectedCount += await runExpiredCustodyPurge(pool, options.now);
+    } catch {
+      failures.push(CUSTODY_PURGE_FAILURE);
+    }
+    let reviewDue = false;
+    try {
+      reviewDue = await runCustodyReviewCheck(pool, options.now) > 0;
+    } catch {
+      failures.push(CUSTODY_REVIEW_CHECK_FAILURE);
+    }
     for (const category of failures) {
       options.onError?.(category);
     }
     if (failures.length === 0) {
-      options.onSuccess?.("retention_cycle_completed", affectedCount);
+      options.onSuccess?.("retention_cycle_completed", Math.min(affectedCount, MAX_REPORTED_ROWS));
     }
+    // Aviso, no fallo: se repite cada ciclo hasta que se anote la revisión o se cierre la conservación.
+    if (reviewDue) options.onError?.(CUSTODY_REVIEW_DUE);
     if (options.signal.aborted) return;
     await waitForNextCycle(intervalMs, options.signal);
   }

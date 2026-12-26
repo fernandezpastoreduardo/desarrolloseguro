@@ -140,3 +140,16 @@ el controlador de lectura V2, así que sigue a `DS_PUBLIC_AUDIT_V2_READ_ENABLED`
 - Historial de rectificaciones: no lo gestiona esta migración. W4 (migración 109) crea `ds_public_audit_report_rectifications`, sin clave externa a informes; la purga de 90 días no la toca. Integrado en la migración 109.
 - Número 112 reservado para R1: no usado.
 
+## Custodia, métricas técnicas e informe sustituido (migración 117, dictamen 53: puntos 1, 2 y 21)
+
+- **Métricas técnicas** (`ds_scan_metrics`): se borran a los 30 días de terminado el análisis, en todos los perfiles; el
+  análisis y el informe siguen. Corte posterior a 30 días: `technical_metrics_retention_window_not_reached`.
+- **Historial de rectificaciones:** cinco años desde cada anotación, nunca mientras exista el informe, su resumen o su
+  expediente, ni con una conservación abierta o cerrada hace menos de cinco años.
+- **Registro de una conservación cerrada:** cinco años desde el cierre, si ya no hay informe ni resumen. Los eventos de
+  custodia son inmutables y no llevan datos personales: se conservan.
+- **Revisión periódica:** `retention-scheduler` avisa con `retention_custody_review_due` mientras una conservación abierta
+  lleve más de un año sin revisión anotada. Quien la revisa la anota con `ds_record_public_audit_hold_review_v1` o la cierra.
+- **Informe sustituido:** si hay otro informe o resumen posterior del mismo dominio, la API añade `historic: true` y la web
+  muestra «Informe histórico». Si no puede saberse, el informe no se sirve. API y web se despliegan juntas: una web
+  anterior rechaza el campo.

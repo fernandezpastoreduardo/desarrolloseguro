@@ -622,6 +622,9 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_purge_failed_job_categories(timestamptz),
       public.ds_purge_stale_domains(timestamptz, integer),
       public.ds_purge_public_audit_visual_evidence(timestamptz),
+      public.ds_purge_scan_technical_metrics(timestamptz),
+      public.ds_purge_expired_custody_records(timestamptz),
+      public.ds_count_public_audit_holds_due_review(timestamptz),
       public.ds_enqueue_due_certification_scans(timestamptz)
       TO ${RETENTION_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_ensure_fresh_scan(text, text, text)
@@ -632,6 +635,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       TO ${API_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
       public.ds_read_public_audit_report_summary(uuid),
+      public.ds_public_audit_report_superseded(uuid),
       public.ds_read_public_audit_v2_history(text, integer),
       public.ds_enqueue_public_audit(text, text),
       public.ds_read_public_audit_job(text, uuid),

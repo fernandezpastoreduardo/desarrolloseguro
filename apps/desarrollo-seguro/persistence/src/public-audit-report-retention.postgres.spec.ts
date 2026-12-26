@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { publicAuditReportSha256V1 } from "./public-audit-report-hash.js";
@@ -639,4 +639,160 @@ describePostgres.sequential("upgrade order from main (106, 115) PostgreSQL", () 
     expect((await applied()).slice(-AFTER_MAIN.length)).toEqual(AFTER_MAIN);
     expect(await schema(upgraded)).toEqual(await schema(fresh));
   }, 240_000);
+});
+
+// Dictamen 53, puntos 2 y 21 (migración 117). Todo ocurre en una transacción que se deshace.
+describePostgres.sequential("technical metrics and custody retention PostgreSQL (117)", () => {
+  let admin: Pool;
+
+  beforeAll(() => {
+    admin = new Pool({ connectionString: runtimeUrl(), max: 1 });
+  });
+
+  afterAll(async () => {
+    await admin.end();
+  });
+
+  async function rolledBack(work: (client: PoolClient) => Promise<void>): Promise<void> {
+    const client = await admin.connect();
+    try {
+      await client.query("BEGIN");
+      await work(client);
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  }
+
+  async function seedRun(client: PoolClient, profile: string, daysAgo: number): Promise<string> {
+    const hostname = `metrics-${randomUUID().replaceAll("-", "")}.example.org`;
+    const id = randomUUID();
+    await client.query(
+      "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', $2)",
+      [hostname, profile],
+    );
+    await client.query(
+      `INSERT INTO public.ds_scan_runs(id, hostname, profile_version, status, started_at, completed_at, expires_at)
+       VALUES ($1, $2, $3, 'completed', now() - make_interval(days => $4, hours => 1), now() - make_interval(days => $4),
+         now() - make_interval(days => $4) + interval '1 hour')`,
+      [id, hostname, profile, daysAgo],
+    );
+    await client.query(
+      "INSERT INTO public.ds_scan_metrics(run_id, requests_count, bytes_count, duration_ms, pages_count) VALUES ($1, 1, 1, 1, 1)",
+      [id],
+    );
+    return id;
+  }
+
+  async function holdEvidence(client: PoolClient, status: "active" | "lifted", ageYears: number, reportId: string | null = null): Promise<string> {
+    const runId = randomUUID();
+    await client.query(
+      `INSERT INTO public.ds_public_audit_evidence_retention(run_id, evidence_ref, report_id, clase, published_at,
+         hold_status, hold_placed_at, hold_lifted_at, hold_reason, hold_legal_review_date)
+       VALUES ($1, $1, $4::uuid, CASE WHEN $4::uuid IS NOT NULL THEN 'candidato_publicado' END,
+         CASE WHEN $4::uuid IS NOT NULL THEN now() - make_interval(years => $3 + 1) END,
+         $2::text, now() - make_interval(years => $3, days => 1),
+         CASE WHEN $2 = 'lifted' THEN now() - make_interval(years => $3, hours => 1) END,
+         CASE WHEN $2 = 'lifted' THEN 'closed' END, CASE WHEN $2 = 'lifted' THEN current_date END)`,
+      [runId, status, ageYears, reportId],
+    );
+    return runId;
+  }
+
+  async function seedRectification(client: PoolClient, reportId: string, ageYears: number): Promise<void> {
+    await client.query(
+      `INSERT INTO public.ds_public_audit_report_rectifications(report_id, report_public_json, report_sha256,
+         report_rules_version, report_published_at, sequence, previous_version_text, previous_version_sha256,
+         posterior_version_text, posterior_version_sha256, reviewed_at, reason, approver, annotated_at)
+       VALUES ($1, '{}'::jsonb, repeat('a', 64), 'rules', now(), 1, 'before', repeat('a', 64), 'after', repeat('b', 64),
+         now(), 'wording_error', 'tester', now() - make_interval(years => $2, days => 1))`,
+      [reportId, ageYears],
+    );
+  }
+
+  const fiveYearCutoff = "now() - interval '5 years' - interval '1 minute'";
+
+  it("deletes technical metrics 30 days after the last activity in every profile and keeps the run", async () => {
+    await rolledBack(async (client) => {
+      const old = [await seedRun(client, "domain-v4", 31), await seedRun(client, "public-audit-v1", 31)];
+      const recent = await seedRun(client, "domain-v4", 29);
+
+      await client.query("SELECT public.ds_purge_scan_technical_metrics(now() - interval '30 days' - interval '1 minute')");
+
+      const metrics = await client.query<{ run_id: string }>(
+        "SELECT run_id FROM public.ds_scan_metrics WHERE run_id = ANY($1)", [[...old, recent]]);
+      expect(metrics.rows.map((row) => row.run_id)).toEqual([recent]);
+      const runs = await client.query("SELECT 1 FROM public.ds_scan_runs WHERE id = ANY($1)", [[...old, recent]]);
+      expect(runs.rowCount).toBe(3);
+    });
+  });
+
+  it("refuses cutoffs inside the promised windows", async () => {
+    for (const statement of [
+      "SELECT public.ds_purge_scan_technical_metrics(now() - interval '29 days')",
+      "SELECT public.ds_purge_expired_custody_records(now() - interval '4 years')",
+    ]) {
+      await rolledBack(async (client) => {
+        await expect(client.query(statement)).rejects.toThrow("retention_window_not_reached");
+      });
+    }
+  });
+
+  it("deletes rectification history five years after it, never while the report or a hold still needs it", async () => {
+    await rolledBack(async (client) => {
+      const [expired, recent, held, published] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+      await seedRectification(client, expired, 5);
+      await seedRectification(client, recent, 4);
+      await seedRectification(client, held, 6);
+      await seedRectification(client, published, 6);
+      await client.query(
+        `INSERT INTO public.ds_public_audit_evidence_retention(run_id, evidence_ref, report_id, clase, published_at, hold_status, hold_placed_at)
+         VALUES ($1, $1, $2, 'candidato_publicado', now(), 'active', now())`,
+        [randomUUID(), held],
+      );
+      await client.query(
+        `INSERT INTO public.ds_public_audit_report_summaries(report_id, hostname, profile_version, status, completed_at,
+           summary_code, methodology, report_sha256)
+         VALUES ($1, 'kept.example.org', 'public-audit-v1', 'complete', now(), 'audit_complete', 'current', repeat('a', 64))`,
+        [published],
+      );
+
+      await client.query(`SELECT public.ds_purge_expired_custody_records(${fiveYearCutoff})`);
+
+      const left = await client.query<{ report_id: string }>(
+        "SELECT report_id FROM public.ds_public_audit_report_rectifications WHERE report_id = ANY($1)",
+        [[expired, recent, held, published]],
+      );
+      expect(left.rows.map((row) => row.report_id).sort()).toEqual([recent, held, published].sort());
+    });
+  });
+
+  it("deletes a custody record five years after it was closed, never an open one", async () => {
+    await rolledBack(async (client) => {
+      const closed = await holdEvidence(client, "lifted", 5);
+      const recent = await holdEvidence(client, "lifted", 4);
+      const open = await holdEvidence(client, "active", 7);
+
+      await client.query(`SELECT public.ds_purge_expired_custody_records(${fiveYearCutoff})`);
+
+      const left = await client.query<{ run_id: string }>(
+        "SELECT run_id FROM public.ds_public_audit_evidence_retention WHERE run_id = ANY($1)", [[closed, recent, open]]);
+      expect(left.rows.map((row) => row.run_id).sort()).toEqual([recent, open].sort());
+    });
+  });
+
+  it("counts an open hold as due for review after a year, until a review is recorded", async () => {
+    await rolledBack(async (client) => {
+      const due = async (): Promise<number> => (await client.query<{ due: number }>(
+        "SELECT public.ds_count_public_audit_holds_due_review(now()) AS due")).rows[0]!.due;
+      const before = await due();
+      const old = await holdEvidence(client, "active", 2);
+      await holdEvidence(client, "active", 0);
+      await holdEvidence(client, "lifted", 2);
+      expect(await due()).toBe(before + 1);
+
+      await client.query("SELECT public.ds_record_public_audit_hold_review_v1($1, $1, 'tester')", [old]);
+      expect(await due()).toBe(before);
+    });
+  });
 });

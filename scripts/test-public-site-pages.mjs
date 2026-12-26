@@ -427,6 +427,11 @@ assert.match(privacy, /Privacidad|privacidad/u);
 const policyAnchors = [...privacyPolicy.matchAll(/<nav class="legal-index"[\s\S]*?<\/nav>/gu)][0]?.[0].matchAll(/href="#([^"]+)"/gu) ?? [];
 const policyAnchorIds = [...policyAnchors].map(([, id]) => id);
 assert.equal(policyAnchorIds.length, 8, "the policy index links to its eight sections");
+// Dictamen 53, puntos 2 y 21 (custodia y métricas técnicas), literales exactos.
+for (const literal of [
+  'Los informes y evidencias incluidos en un registro de custodia se conservan hasta el cierre de la reclamación, investigación o procedimiento y, como regla general, durante un máximo de cinco años desde ese cierre. La conservación se revisa periódicamente y se limita a lo necesario para la finalidad que la justificó.',
+  'Las métricas técnicas internas de análisis que no forman parte de la evidencia publicada se eliminan, con carácter general, a los 30 días desde la última actividad del análisis. La evidencia de auditoría y los informes se conservan conforme a los plazos específicos indicados en esta política.',
+]) assert.ok(privacyPolicy.includes(literal), `policy states: ${literal.slice(0, 60)}`);
 for (const id of policyAnchorIds) assert.match(privacyPolicy, new RegExp(`<h2 id="${id}">`, "u"), `policy index target #${id} exists as a section heading`);
 assert.match(privacyPolicy, /Eduardo Fernández Pastor/u);
 assert.match(privacyPolicy, /Avenida de América 46, 4\.º A, 50007 Zaragoza/u);

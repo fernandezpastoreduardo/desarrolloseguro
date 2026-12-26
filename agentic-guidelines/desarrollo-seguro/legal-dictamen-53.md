@@ -10,15 +10,20 @@ Aquí solo los puntos 1, 2, 3, 11, 19 y 21. Un plazo solo se publica si el códi
   En las condiciones de uso, «privado» pasa a «accesible mediante un enlace no indexado».
 - **19** (vista de resumen): «El informe describió un hecho relacionado con criterios legales. La evidencia y el detalle metodológico ya no están disponibles en esta vista.»
 
-## Sin publicar: el código de la rama no lo cumple
+## Publicados después, con su código (migración 117)
 
-- **2:** «Los informes y evidencias incluidos en un registro de custodia se conservan hasta el cierre de la reclamación, investigación o procedimiento y, como regla general, durante un máximo de cinco años desde ese cierre. La conservación se revisa periódicamente y se limita a lo necesario para la finalidad que la justificó.»
-  No existe revisión periódica (ni código ni procedimiento escrito) y el historial de rectificaciones guarda copias
-  completas de informes sin plazo máximo.
-- **21:** «Las métricas técnicas internas de análisis que no forman parte de la evidencia publicada se eliminan, con carácter general, a los 30 días desde la última actividad del análisis. La evidencia de auditoría y los informes se conservan conforme a los plazos específicos indicados en esta política.»
-  La purga de 30 días solo alcanza a los perfiles `domain-v1` a `domain-v3` de dominios bajo demanda; el resto de
-  métricas y diagnósticos sale a los 90 días.
+- **2** (política): «Los informes y evidencias incluidos en un registro de custodia se conservan hasta el cierre de la reclamación, investigación o procedimiento y, como regla general, durante un máximo de cinco años desde ese cierre. La conservación se revisa periódicamente y se limita a lo necesario para la finalidad que la justificó.»
+  Plazo: `ds_purge_expired_custody_records` borra a los cinco años el registro de una conservación cerrada y, desde su
+  anotación, el historial de rectificaciones, nunca mientras exista el informe o su resumen. Revisión: cada conservación
+  abierta vuelve a avisarse (`retention_custody_review_due`) al año de abrirse o de su última revisión anotada
+  (`ds_record_public_audit_hold_review_v1`). El año es un intervalo operativo, no un plazo del dictamen.
+- **21** (política): «Las métricas técnicas internas de análisis que no forman parte de la evidencia publicada se eliminan, con carácter general, a los 30 días desde la última actividad del análisis. La evidencia de auditoría y los informes se conservan conforme a los plazos específicos indicados en esta política.»
+  `ds_purge_scan_technical_metrics` borra `ds_scan_metrics` a los 30 días en todos los perfiles. Los diagnósticos de la
+  auditoría interna forman parte del informe publicado y siguen su plazo.
+
+## Punto 1: informe sustituido
+
+El enlace de un informe con una versión posterior se sirve marcado «Informe histórico».
 
 ## Pendiente de la decisión o de otra rama
 
-- Punto 1: el informe sustituido sigue completo hasta sus 90 días sin marca de «histórico».

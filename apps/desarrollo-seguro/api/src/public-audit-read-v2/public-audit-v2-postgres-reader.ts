@@ -27,6 +27,16 @@ export class PostgresPublicAuditV2ReportReader implements PublicAuditV2ReportRea
     return row ? projectSummaryRow(row) : null;
   }
 
+  async readSuperseded(reportId: string): Promise<boolean> {
+    const result = await this.pool.query<{ superseded: unknown }>(
+      "SELECT public.ds_public_audit_report_superseded($1::uuid) AS superseded",
+      [reportId],
+    );
+    const superseded = result.rows[0]?.superseded;
+    if (typeof superseded !== "boolean") invalidRow();
+    return superseded;
+  }
+
   async readHistory(hostname: string, limit: number): Promise<unknown[]> {
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_HISTORY) {
       throw new Error("public_audit_v2_history_limit_invalid");

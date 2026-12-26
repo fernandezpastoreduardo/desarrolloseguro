@@ -5,6 +5,7 @@ import { SCORE_V3_COPY } from "./copy/score-v3-copy.js";
 import { VERDICT_COPY } from "./copy/verdict-copy.js";
 import { formatSummaryDate } from "./summary-date.js";
 import { Pictogram } from "./ui/pictogram.js";
+import { HISTORIC_REPORT_LABEL } from "./public-audit-v2-api.js";
 import { RectificationNotice } from "./report/public-audit-report-rectification-notice.js";
 import "./public-audit-v2-summary-view.scss";
 
@@ -21,6 +22,7 @@ export function PublicAuditV2SummaryView({ summary }: { summary: PublicAuditV2Lo
           </div>
           <Pictogram name="empty" />
         </header>
+        {summary.historic ? <p role="note"><strong>{HISTORIC_REPORT_LABEL}</strong></p> : null}
         {summary.rectifications && <RectificationNotice rectifications={summary.rectifications} />}
         <dl className="ds-summary__facts">
           <div>

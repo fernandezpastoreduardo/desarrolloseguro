@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HOSTNAME_PERCENT_ENCODING_MESSAGE, HOSTNAME_RESERVED_SUFFIX_MESSAGE } from "@desarrolloseguro/core/public-audit-hostname";
 import {
+  HISTORIC_REPORT_LABEL,
   PublicAuditV2ReadApiError,
   publicAuditV2ReadApi,
   type PublicAuditV2LoadedReport,
@@ -106,7 +107,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
   }
 
   if (state.kind === "report-ready") {
-    const { rectifications, ...publishedReport } = state.report;
+    const { rectifications, historic, ...publishedReport } = state.report;
     return (
       <PublicAuditV2Frame announcement={announcementMessage}>
         <div className="ds-audit-v2-report-page" ref={reportContainer}>
@@ -115,6 +116,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
             <a href={buildEntryHref(state.report.hostname)}>Volver a analizar esta</a>
           </nav>
           {route.reused ? <p className="ds-audit-v2-report-page__reused" role="note">{REUSED_REPORT_NOTICE}</p> : null}
+          {historic ? <p className="ds-audit-v2-report-page__reused" role="note"><strong>{HISTORIC_REPORT_LABEL}</strong></p> : null}
           <state.ReportView report={publishedReport} rectifications={rectifications} />
         </div>
       </PublicAuditV2Frame>

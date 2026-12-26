@@ -53,7 +53,7 @@ describe("report retention scheduler", () => {
 
   it("clears failure categories of jobs failed more than 90 days ago, not the rows", async () => {
     const now = new Date("2026-11-10T12:00:00.000Z");
-    const query = vi.fn().mockResolvedValue({ rows: [{ cleared_rows: 2 }] });
+    const query = vi.fn().mockResolvedValue({ rows: [{ cleared_rows: 2, due_rows: 0 }] });
 
     await expect(runFailedJobCategoryPurge({ query }, () => now)).resolves.toBe(2);
     expect(query).toHaveBeenCalledWith(
@@ -63,7 +63,7 @@ describe("report retention scheduler", () => {
   });
 
   it("keeps a one-minute margin so the database boundary never rejects the cutoff", async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [{ cleared_rows: 0 }] });
+    const query = vi.fn().mockResolvedValue({ rows: [{ cleared_rows: 0, due_rows: 0 }] });
 
     await runFailedJobCategoryPurge({ query }, () => new Date("2026-11-10T12:00:00.000Z"));
     const [, parameters] = query.mock.calls[0] as [string, [Date]];
@@ -71,7 +71,7 @@ describe("report retention scheduler", () => {
   });
 
   it("uses the application clock for the failure-category cutoff even when it runs ahead of the database", async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [{ cleared_rows: 0 }] });
+    const query = vi.fn().mockResolvedValue({ rows: [{ cleared_rows: 0, due_rows: 0 }] });
     const databaseNow = new Date("2026-11-10T12:00:00.000Z");
     const applicationNow = new Date(databaseNow.getTime() + 30_000);
 
@@ -98,7 +98,7 @@ describe("report retention scheduler", () => {
 
   it("runs once at startup, then serially on the fixed daily interval", async () => {
     vi.useFakeTimers();
-    const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 0, cleared_rows: 0 }] });
+    const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 0, cleared_rows: 0, due_rows: 0 }] });
     const controller = new AbortController();
     const onSuccess = vi.fn();
     const scheduler = runRetentionScheduler({ query }, {
@@ -109,14 +109,14 @@ describe("report retention scheduler", () => {
     });
 
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
-    expect(query).toHaveBeenCalledTimes(5);
+    expect(query).toHaveBeenCalledTimes(8);
     expect(onSuccess).toHaveBeenCalledWith("retention_cycle_completed", 0);
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(10));
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(16));
 
     controller.abort();
     await scheduler;
-    expect(query).toHaveBeenCalledTimes(10);
+    expect(query).toHaveBeenCalledTimes(16);
   });
 
   it("keeps running after a safe failure report and exits promptly on abort", async () => {
@@ -124,8 +124,8 @@ describe("report retention scheduler", () => {
     const query = vi
       .fn()
       .mockRejectedValueOnce(new Error("sensitive database detail"))
-      .mockResolvedValueOnce({ rows: [{ deleted_rows: 0, cleared_rows: 0 }] })
-      .mockResolvedValue({ rows: [{ deleted_rows: 0, cleared_rows: 0 }] });
+      .mockResolvedValueOnce({ rows: [{ deleted_rows: 0, cleared_rows: 0, due_rows: 0 }] })
+      .mockResolvedValue({ rows: [{ deleted_rows: 0, cleared_rows: 0, due_rows: 0 }] });
     const onError = vi.fn();
     const controller = new AbortController();
     const scheduler = runRetentionScheduler({ query }, {
@@ -136,7 +136,7 @@ describe("report retention scheduler", () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
     expect(onError).toHaveBeenCalledWith("retention_reports_purge_failed");
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(10));
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(16));
 
     controller.abort();
     await scheduler;
@@ -160,7 +160,7 @@ describe("report retention scheduler", () => {
       .fn()
       .mockRejectedValueOnce(new Error("sensitive database detail"))
       .mockRejectedValueOnce(new Error("sensitive database detail"))
-      .mockResolvedValue({ rows: [{ deleted_rows: 0, cleared_rows: 2 }] });
+      .mockResolvedValue({ rows: [{ deleted_rows: 0, cleared_rows: 2, due_rows: 0 }] });
     const onError = vi.fn();
     const onSuccess = vi.fn();
     const controller = new AbortController();
@@ -169,8 +169,9 @@ describe("report retention scheduler", () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
     expect(onError).toHaveBeenNthCalledWith(1, "retention_reports_purge_failed");
     expect(onError).toHaveBeenNthCalledWith(2, "retention_inactive_purge_failed");
-    // Cinco etapas: informes, inactividad, categorías de fallo, evidencia visual y dominios sin uso.
-    expect(query).toHaveBeenCalledTimes(5);
+    // Ocho etapas: informes, inactividad, categorías de fallo, evidencia visual, dominios sin uso, métricas técnicas,
+    // registros de custodia vencidos y revisión de custodia.
+    expect(query).toHaveBeenCalledTimes(8);
     expect(onSuccess).not.toHaveBeenCalled();
 
     controller.abort();
@@ -318,7 +319,7 @@ describe("retention scheduler failure categories", () => {
         stdout: vi.fn(),
         stderr: (line) => {
           lines.push((JSON.parse(line) as { category: string }).category);
-          if (lines.length >= 5) controller.abort();
+          if (lines.length >= 8) controller.abort();
         },
         createPool: vi.fn().mockReturnValue(pool),
       });
@@ -329,6 +330,9 @@ describe("retention scheduler failure categories", () => {
         "retention_failure_category_purge_failed",
         "retention_visual_evidence_purge_failed",
         "retention_stale_domain_purge_failed",
+        "retention_technical_metrics_purge_failed",
+        "retention_custody_purge_failed",
+        "retention_custody_review_check_failed",
       ]);
       expect(exitCode).toBe(0);
     } finally {
@@ -379,5 +383,53 @@ describe("stale domain purge", () => {
   it("rejects an invalid count", async () => {
     const { runStaleDomainPurge } = await import("./retention-scheduler.js");
     await expect(runStaleDomainPurge({ query: vi.fn().mockResolvedValue({ rows: [{ deleted_rows: "x" }] }) })).rejects.toThrow();
+  });
+});
+
+describe("technical metrics and custody stages", () => {
+  const now = () => new Date("2026-12-26T12:00:00.000Z");
+
+  it("purges technical metrics 30 days after the last activity, in every domain", async () => {
+    const { runTechnicalMetricsPurge } = await import("./retention-scheduler.js");
+    const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 3 }] });
+    await expect(runTechnicalMetricsPurge({ query }, now)).resolves.toBe(3);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.ds_purge_scan_technical_metrics($1) AS deleted_rows",
+      [new Date("2026-11-26T11:59:00.000Z")],
+    );
+  });
+
+  it("purges custody records five calendar years after they close", async () => {
+    const { runExpiredCustodyPurge } = await import("./retention-scheduler.js");
+    const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 0 }] });
+    await runExpiredCustodyPurge({ query }, now);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.ds_purge_expired_custody_records($1) AS deleted_rows",
+      [new Date("2021-12-26T11:59:00.000Z")],
+    );
+  });
+
+  it("warns when a custody hold is due for review and stays quiet otherwise", async () => {
+    const { runRetentionScheduler } = await import("./retention-scheduler.js");
+    for (const [due, warnings] of [[2, ["retention_custody_review_due"]], [0, []]] as const) {
+      const controller = new AbortController();
+      const onError = vi.fn();
+      const query = vi.fn(async (sql: string) => ({
+        rows: [{ deleted_rows: 0, cleared_rows: 0, due_rows: sql.includes("holds_due_review") ? due : 0 }],
+      }));
+      await runRetentionScheduler({ query: query as never }, {
+        signal: controller.signal, now, onError, onSuccess: () => controller.abort(),
+      });
+      expect(onError.mock.calls.map(([category]) => category)).toEqual(warnings);
+    }
+  });
+
+  it("keeps running when a cycle affects more rows than a notification may report", async () => {
+    const { runRetentionScheduler } = await import("./retention-scheduler.js");
+    const controller = new AbortController();
+    const onSuccess = vi.fn(() => controller.abort());
+    const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 400, cleared_rows: 400, due_rows: 0 }] });
+    await runRetentionScheduler({ query }, { signal: controller.signal, now, onSuccess });
+    expect(onSuccess).toHaveBeenCalledWith("retention_cycle_completed", 1_000);
   });
 });

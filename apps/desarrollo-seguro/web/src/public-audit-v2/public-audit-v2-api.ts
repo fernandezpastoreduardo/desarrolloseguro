@@ -27,9 +27,14 @@ export type PublicAuditV2HistoryEntry = {
   provisionalHttpNote: boolean;
 };
 
-export type PublicAuditV2LoadedReport = PublicAuditPublishedReportV2 & { rectifications?: PublicAuditV2Rectification[] };
+// Informe sustituido por una versión posterior (dictamen 53, punto 1).
+export const HISTORIC_REPORT_LABEL = "Informe histórico";
 
-export type PublicAuditV2LoadedSummary = PublicAuditReportSummaryV1 & { rectifications?: PublicAuditV2Rectification[] };
+type LoadedMarks = { rectifications?: PublicAuditV2Rectification[]; historic?: true };
+
+export type PublicAuditV2LoadedReport = PublicAuditPublishedReportV2 & LoadedMarks;
+
+export type PublicAuditV2LoadedSummary = PublicAuditReportSummaryV1 & LoadedMarks;
 
 export type PublicAuditV2ReadApi = ReturnType<typeof createPublicAuditV2ReadApi>;
 
@@ -96,12 +101,12 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
         : normalizeHostname(expectedHostnameInput);
       const input = await getJson(`${API_ROOT}/reports/${encodeURIComponent(reportId)}/summary`, MAX_SUMMARY_BYTES);
       try {
-        const { published, marks } = splitRectifications(input);
+        const { published, marks, historic } = splitMarks(input);
         const summary = parsePublicAuditReportSummaryV1(published);
         if (summary.reportId !== reportId ||
             expectedHostname !== undefined && summary.hostname !== expectedHostname) invalidResponse();
-        if (marks === undefined) return summary;
-        return { ...summary, rectifications: parsePublicAuditV2Rectifications(marks, null) };
+        if (marks === undefined) return { ...summary, ...historic };
+        return { ...summary, ...historic, rectifications: parsePublicAuditV2Rectifications(marks, null) };
       } catch {
         throw new PublicAuditV2ReadApiError("invalid_response");
       }
@@ -119,14 +124,14 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
         loadPublicAuditReportChunk(),
       ]);
       try {
-        const { published, marks } = splitRectifications(input);
+        const { published, marks, historic } = splitMarks(input);
         const report = parsePublicAuditPublicReportV2(published);
         if (report.reportId !== reportId ||
             report.profileVersion !== "public-audit-v1" ||
             expectedHostname !== undefined && report.hostname !== expectedHostname) invalidResponse();
-        if (marks === undefined) return report;
+        if (marks === undefined) return { ...report, ...historic };
         const findingCodes = new Set(report.findings.map(({ findingCode }) => findingCode));
-        return { ...report, rectifications: parsePublicAuditV2Rectifications(marks, findingCodes) };
+        return { ...report, ...historic, rectifications: parsePublicAuditV2Rectifications(marks, findingCodes) };
       } catch {
         throw new PublicAuditV2ReadApiError("invalid_response");
       }
@@ -137,10 +142,15 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
 export const publicAuditV2ReadApi = createPublicAuditV2ReadApi();
 
 /** Las marcas viajan junto al informe; el contrato público estricto valida el informe sin ellas. */
-function splitRectifications(input: unknown): { published: unknown; marks?: unknown } {
-  if (!isRecord(input) || !Object.hasOwn(input, "rectifications")) return { published: input };
-  const { rectifications, ...published } = input;
-  return { published, marks: rectifications };
+function splitMarks(input: unknown): { published: unknown; marks?: unknown; historic: { historic?: true } } {
+  if (!isRecord(input)) return { published: input, historic: {} };
+  const { rectifications, historic, ...published } = input;
+  if (Object.hasOwn(input, "historic") && historic !== true) invalidResponse();
+  return {
+    published,
+    ...(Object.hasOwn(input, "rectifications") ? { marks: rectifications } : {}),
+    historic: historic === true ? { historic: true } : {},
+  };
 }
 
 function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEntry[] {

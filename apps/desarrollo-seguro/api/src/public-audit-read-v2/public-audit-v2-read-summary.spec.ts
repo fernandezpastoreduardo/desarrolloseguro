@@ -29,7 +29,7 @@ const SUMMARY = {
 };
 
 function service(readReportSummary: (id: string) => Promise<unknown>) {
-  return new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory: vi.fn(), readReportSummary });
+  return new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory: vi.fn(), readSuperseded: vi.fn(async () => false), readReportSummary });
 }
 
 describe("public audit report summary read", () => {
@@ -55,7 +55,7 @@ describe("public audit report summary read", () => {
 
   it("adds the rectification marks, which survive the report, and fails closed if they cannot be read", async () => {
     const marks = [{ reviewedAt: "2026-09-02T10:00:00.000Z", element: { kind: "score" as const }, siteChange: false }];
-    const reports = { readReportAggregate: vi.fn(), readHistory: vi.fn(), readReportSummary: vi.fn(async () => SUMMARY) };
+    const reports = { readReportAggregate: vi.fn(), readHistory: vi.fn(), readSuperseded: vi.fn(async () => false), readReportSummary: vi.fn(async () => SUMMARY) };
     const readRectifications = vi.fn(async () => marks);
     const marked = new PublicAuditV2ReadService(reports, { readRectifications });
 

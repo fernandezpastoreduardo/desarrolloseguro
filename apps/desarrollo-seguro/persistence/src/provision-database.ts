@@ -377,6 +377,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       TO ds_api;
     GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
       public.ds_read_public_audit_report_summary(uuid),
+      public.ds_public_audit_report_superseded(uuid),
       public.ds_read_public_audit_v2_history(text, integer),
       public.ds_enqueue_public_audit(text, text),
       public.ds_read_public_audit_job(text, uuid),

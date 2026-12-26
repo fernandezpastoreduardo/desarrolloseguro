@@ -45,9 +45,11 @@ export type PublicAuditV2HistoryEntry = {
 };
 
 /** El informe publicado, con su historial de marcas aparte cuando el aviso está encendido y el informe anotado. */
-export type PublicAuditV2ReportResponse = PublicAuditPublishedReportV2 & { rectifications?: PublicAuditV2Rectification[] };
+type ServedMarks = { rectifications?: PublicAuditV2Rectification[]; historic?: true };
 
-export type PublicAuditV2SummaryResponse = PublicAuditReportSummaryV1 & { rectifications?: PublicAuditV2Rectification[] };
+export type PublicAuditV2ReportResponse = PublicAuditPublishedReportV2 & ServedMarks;
+
+export type PublicAuditV2SummaryResponse = PublicAuditReportSummaryV1 & ServedMarks;
 
 @Injectable()
 export class PublicAuditV2ReadService {
@@ -91,9 +93,11 @@ export class PublicAuditV2ReadService {
   }
 
   /** Un fallo al leer las marcas impide servir: nunca se calla una marca que puede existir. */
-  private async withMarks<T extends object>(reportId: string, served: T): Promise<T & { rectifications?: PublicAuditV2Rectification[] }> {
+  private async withMarks<T extends object>(reportId: string, served: T): Promise<T & ServedMarks> {
     const marks = this.rectifications === null ? [] : await this.rectifications.readRectifications(reportId);
-    return marks.length === 0 ? served : { ...served, rectifications: marks };
+    const marked: T & ServedMarks = marks.length === 0 ? served : { ...served, rectifications: marks };
+    // Sustituido por una versión posterior (dictamen 53, punto 1): se sirve marcado como histórico.
+    return await this.reports.readSuperseded(reportId) ? { ...marked, historic: true } : marked;
   }
 
   async getHistory(hostnameInput: unknown): Promise<PublicAuditV2HistoryEntry[]> {

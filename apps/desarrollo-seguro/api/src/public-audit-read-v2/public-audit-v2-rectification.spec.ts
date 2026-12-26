@@ -21,6 +21,7 @@ const reports = () => ({
   readReportAggregate: vi.fn(async () => publicAuditStoredAggregateV2Fixture()),
   readHistory: vi.fn(),
   readReportSummary: vi.fn(),
+  readSuperseded: vi.fn(async () => false),
 });
 
 describe("public audit V2 rectification mark", () => {
@@ -94,5 +95,25 @@ describe("public audit V2 rectification mark", () => {
       query.mockResolvedValueOnce({ rows: [row] });
       await expect(reader.readRectifications(REPORT_ID)).rejects.toThrow("public_audit_v2_rectification_row_invalid");
     }
+  });
+});
+
+describe("public audit V2 superseded report", () => {
+  it("adds the historic mark only to a superseded report", async () => {
+    const reader = reports();
+    const service = new PublicAuditV2ReadService(reader, null);
+
+    await expect(service.getReport(REPORT_ID)).resolves.not.toHaveProperty("historic");
+    reader.readSuperseded.mockResolvedValueOnce(true);
+    await expect(service.getReport(REPORT_ID)).resolves.toHaveProperty("historic", true);
+    expect(reader.readSuperseded).toHaveBeenCalledWith(REPORT_ID);
+  });
+
+  it("does not serve the report when its standing cannot be read", async () => {
+    const reader = reports();
+    reader.readSuperseded.mockRejectedValueOnce(new Error("database detail"));
+
+    await expect(new PublicAuditV2ReadService(reader, null).getReport(REPORT_ID))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });
