@@ -9,7 +9,7 @@ const target = { jobId: "11111111-1111-4111-8111-111111111111", hostname: "examp
 const job = (patch: Partial<PublicAuditV2Job> = {}): PublicAuditV2Job => ({
   jobId: target.jobId, hostname: target.hostname, state: "running", queuedAt: "2026-12-15T10:00:00.000Z",
   startedAt: "2026-12-15T10:00:05.000Z", finishedAt: null, progress: null, errorCode: null, failureCategory: null,
-  reportId: null, ...patch,
+  failureStage: null, reportId: null, ...patch,
 });
 const statuses = (stage: Progress["stage"], code: Progress["code"]) =>
   presentProgress(job({ progress: { stage, code } }), new Date(0)).steps.map((step) => step.statusLabel);

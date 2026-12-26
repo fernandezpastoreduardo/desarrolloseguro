@@ -324,16 +324,17 @@ test('purga: borra lo más antiguo que el plazo salvo la copia verificada más r
   assert.ok(names.includes('notas.txt'));
 });
 
-test('purga: una copia verificada sustituida por otra verificada se borra al reemplazarse, aunque esté dentro del plazo', () => {
+// Decisión del usuario (2026-12-25): dentro del plazo se conservan todas las copias, también las sustituidas.
+test('purga: una copia verificada sustituida por otra verificada se conserva mientras esté dentro del plazo', () => {
   const sb = makeSandbox();
   const dir = sb.env.DS_OPS_BACKUP_DIR;
   const replaced = writeBackup(dir, 2, 'verified');
   const current = writeBackup(dir, 1, 'verified');
   const r = runPurge(sb);
   assert.equal(r.status, 0, outOf(r));
-  assert.match(outOf(r), /backup_purge=ok removed=1 kept=1 retention_days=30 kept_latest_verified=/);
+  assert.match(outOf(r), /backup_purge=ok removed=0 kept=2 retention_days=30 kept_latest_verified=/);
   const names = fs.readdirSync(dir);
-  assert.ok(!names.some((n) => n.includes(replaced)), 'la verificada sustituida debe borrarse al reemplazarse');
+  assert.ok(names.includes(`db-${replaced}.dump`), 'la verificada sustituida se conserva dentro del plazo');
   assert.ok(names.includes(`db-${current}.dump`) && names.includes(`db-${current}.manifest`));
 });
 

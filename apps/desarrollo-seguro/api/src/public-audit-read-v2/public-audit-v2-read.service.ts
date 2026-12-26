@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import {
@@ -11,12 +12,17 @@ import {
   evaluatePublicAuditProvisionalHttpNoteForReportV1,
   getPublicAuditCausalRuleRefsV1,
   parsePublicAuditCaptureDeterministicFactsV2,
+  parsePublicAuditReportSummaryV1,
   parsePublicAuditRunV2,
   parsePublicAuditStoredReportV2,
   type PublicAuditPublishedReportV2,
+  type PublicAuditReportSummaryV1,
 } from "@desarrolloseguro/core";
 import {
+  PUBLIC_AUDIT_V2_RECTIFICATION_READER,
   PUBLIC_AUDIT_V2_REPORT_READER,
+  type PublicAuditV2Rectification,
+  type PublicAuditV2RectificationReader,
   type PublicAuditV2ReportReader,
 } from "./public-audit-v2-read.tokens.js";
 import { PUBLIC_AUDIT_UNREADABLE_ROW, StoredRowError } from "./public-audit-v2-postgres-reader.js";
@@ -40,6 +46,13 @@ export type PublicAuditV2HistoryEntry = {
   provisionalHttpNote: boolean;
 };
 
+/** El informe publicado, con su historial de marcas aparte cuando el aviso está encendido y el informe anotado. */
+type ServedMarks = { rectifications?: PublicAuditV2Rectification[]; historic?: true };
+
+export type PublicAuditV2ReportResponse = PublicAuditPublishedReportV2 & ServedMarks;
+
+export type PublicAuditV2SummaryResponse = PublicAuditReportSummaryV1 & ServedMarks;
+
 @Injectable()
 export class PublicAuditV2ReadService {
   private readonly logger = new Logger(PublicAuditV2ReadService.name);
@@ -47,9 +60,13 @@ export class PublicAuditV2ReadService {
   constructor(
     @Inject(PUBLIC_AUDIT_V2_REPORT_READER)
     private readonly reports: PublicAuditV2ReportReader,
+    /** `null` con el aviso de rectificación apagado: no se consulta la marca. */
+    @Optional()
+    @Inject(PUBLIC_AUDIT_V2_RECTIFICATION_READER)
+    private readonly rectifications: PublicAuditV2RectificationReader | null = null,
   ) {}
 
-  async getReport(reportIdInput: unknown): Promise<PublicAuditPublishedReportV2> {
+  async getReport(reportIdInput: unknown): Promise<PublicAuditV2ReportResponse> {
     const reportId = normalizeReportId(reportIdInput);
     try {
       const stored = await this.reports.readReportAggregate(reportId);
@@ -57,12 +74,35 @@ export class PublicAuditV2ReadService {
       if (isV1Report(stored)) throw new NotFoundException(REPORT_NOT_FOUND);
       const report = parseStoredV2Report(stored);
       if (report.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
-      return toServedReportV2(report);
+      return await this.withMarks(reportId, toServedReportV2(report));
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
       this.logger.error(`public_audit_v2_report_read_failed ${JSON.stringify({ ...describeFailure(error), reportId })}`);
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
     }
+  }
+
+  /** Resumen de un informe de más de 90 días; la base decide qué es público (edad, sustitución, exclusión). */
+  async getReportSummary(reportIdInput: unknown): Promise<PublicAuditV2SummaryResponse> {
+    const reportId = normalizeReportId(reportIdInput);
+    try {
+      const stored = await this.reports.readReportSummary(reportId);
+      if (stored === null) throw new NotFoundException(REPORT_NOT_FOUND);
+      const summary = parsePublicAuditReportSummaryV1(stored);
+      if (summary.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
+      return await this.withMarks(reportId, summary);
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
+      throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
+    }
+  }
+
+  /** Un fallo al leer las marcas impide servir: nunca se calla una marca que puede existir. */
+  private async withMarks<T extends object>(reportId: string, served: T): Promise<T & ServedMarks> {
+    const marks = this.rectifications === null ? [] : await this.rectifications.readRectifications(reportId);
+    const marked: T & ServedMarks = marks.length === 0 ? served : { ...served, rectifications: marks };
+    // Sustituido por una versión posterior (dictamen 53, punto 1): se sirve marcado como histórico.
+    return await this.reports.readSuperseded(reportId) ? { ...marked, historic: true } : marked;
   }
 
   async getHistory(hostnameInput: unknown): Promise<PublicAuditV2HistoryEntry[]> {

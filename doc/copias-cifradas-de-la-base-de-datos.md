@@ -11,7 +11,7 @@ en `agentic-guidelines/desarrollo-seguro/ops-backup-cifrado.md`.
 - **Comprueba cada copia**: la restaura en un contenedor de prueba sin red, compara el esquema y el número de filas de
   cada tabla con los de la base real y borra el contenedor y sus datos al terminar. La copia solo cuenta como buena si
   esa comprobación pasa («verificada»).
-- **Conserva 30 días** de copias y **nunca borra la última verificada**, aunque sea más antigua.
+- **Conserva todas las copias de los últimos 30 días** (también varias del mismo día) y, si no hay otra verificada más reciente, deja la última verificada hasta **90 días** como máximo (después se borra también). Mientras eso ocurre lo anota en `RETENTION_EXCEPTION` y el estado y el aviso `ALERT` lo indican con los días que faltan. Si el disco se queda casi lleno avisa y no copia; no borra copias dentro del plazo. Calcula espacio para unas 30 copias. Las copias solo sirven para recuperar el servicio y solo accede el administrador del servidor.
 - **Avisa si falla**: deja un registro de prioridad alta en el journal del sistema (`journalctl -t ds-backup`) y crea el
   fichero `/var/backups/ds-db/ALERT`, que se borra solo cuando una copia posterior sale bien. No envía correo: no hay
   correo configurado.
@@ -160,6 +160,45 @@ Hazlo siempre en una base nueva; así puedes comparar antes de cambiar nada. La 
    migración reaplica los permisos y aplica las migraciones que falten. No borres `desarrollo_seguro_anterior` hasta
    confirmar que todo funciona.
 
+### Supresiones: lo borrado no reaparece
+
+Una copia puede traer datos que ya se borraron de la base en uso. Las purgas por fecha (informes de más de 90 días, etc.) se
+rehacen solas cuando el servicio arranca. Lo borrado a petición (un informe, una retirada de evidencia, una exclusión de dominio)
+no, así que se anota en el **registro de supresiones** (`/etc/ds-backup/suppressions.tsv`, fuera de la base y de las copias; lo
+crea `install-backup.sh`). Solo guarda el tipo, un identificador interno y la fecha, nunca el dato.
+
+    sudo DS_OPS_SUPPRESSION_REGISTRY=/etc/ds-backup/suppressions.tsv /opt/desarrollo-seguro/ops/scripts/ops/suppression-registry.sh add scan_run_deleted <uuid>
+
+Tipos: `evidence_withdrawn` (`<uuid run>:<uuid evidencia>`), `scan_run_deleted`, `public_report_deleted` (uuid) `domain_opted_out`
+(hostname), `badge_revoked` (huella del token de un sello) y `domain_badges_revoked` (hostname). Al restaurar, `db-backup-restore.sh` vuelve a aplicarlas todas antes de dar la base por lista; si falta el registro, tiene
+una entrada rara o falla, la restauración no vale (se borra la base nueva) y no se debe abrir el servicio. La copia restaurada solo sirve
+para recuperar el servicio. Cada entrada se conserva hasta que caduque la última copia que pueda contener el dato; `suppression-registry.sh prune`
+retira las vencidas.
+
+### Sellos revocados: no reaparecen
+
+Usan el mismo registro.
+
+El sello no caduca, así que una copia anterior a una revocación lo traería de vuelta. Las revocaciones se anotan en un
+registro **fuera de la base y de las copias** (`/etc/ds-backup/suppressions.tsv`; solo fecha, tipo y huella del token o
+dominio). La copia diaria lo completa sola y `db-backup-restore.sh` lo vuelve a aplicar en la base restaurada antes de darla
+por lista: espera a ver `backup_restore=ok ... suppressions_applied=N`. Si falta el registro, tiene una entrada rara o no se
+puede aplicar, la restauración no vale y no se debe abrir el servicio.
+
+**Pasos manuales en un servidor con la copia ya instalada** (una vez, como administrador; nada de esto es automático):
+
+1. Añade a `/etc/ds-backup/ds-backup.env` la línea `DS_OPS_SUPPRESSION_REGISTRY=/etc/ds-backup/suppressions.tsv`.
+2. Desde el checkout de la release nueva, ejecuta `sudo bash scripts/ops/install-backup.sh --apply`: crea el registro vacío y
+   actualiza los scripts instalados.
+3. Lanza una copia (`sudo systemctl start ds-backup.service`) y comprueba en el journal `suppression_registry=synced`.
+4. Guarda una copia del registro fuera del servidor junto con las copias: si el servidor se pierde, se pierde con él.
+
+Para restaurar, `DS_OPS_SUPPRESSION_REGISTRY` debe estar definida (la carga `ds-backup.env`). Si la base en uso ya no existe,
+las revocaciones hechas después de la última copia diaria no están en el registro: vuelve a revocar el dominio, o anótalo a
+mano antes de restaurar (una línea por cada dominio, también el alias `www.`):
+
+    sudo DS_OPS_SUPPRESSION_REGISTRY=/etc/ds-backup/suppressions.tsv /opt/desarrollo-seguro/ops/scripts/ops/suppression-registry.sh add domain_badges_revoked grumphya.com
+
 ### Después de restaurar
 
 - La copia no lleva roles ni permisos (`--no-privileges`): los roles de la aplicación los crea el despliegue y los permisos
@@ -178,7 +217,10 @@ Hazlo siempre en una base nueva; así puedes comparar antes de cambiar nada. La 
 | `reason=key_missing_or_empty` / `key_mode_…` | La clave no está o sus permisos son demasiado abiertos | Coloca la clave original; `chmod 0400` |
 | `reason=decrypt_failed` | Clave equivocada o fichero alterado | Usa la clave correcta; prueba con otra copia; la base nueva queda borrada |
 | `reason=sha256_mismatch` | La copia no coincide con su manifiesto (alterada o corrupta) | No la uses; toma otra copia |
-| `reason=copy_not_verified` / `manifest_missing` | La copia no se verificó | Usa otra; solo con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` si no hay otra y entiendes el riesgo |
+| `reason=copy_not_verified` | La copia no se verificó | Usa otra; solo con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` si no hay otra y entiendes el riesgo |
+| `reason=manifest_missing` / `manifest_sha256_missing` / `sha256_mismatch` | Falta el manifiesto o su hash, o el fichero cifrado no coincide con él (dañado o truncado) | Usa otra copia: la restauración se niega siempre, también con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` |
+| `reason=suppression_registry_unavailable` / `suppression_entry_invalid` | Falta el registro de revocaciones, sus permisos son abiertos o tiene una línea rara | Recupera el registro; no restaures sin él |
+| `reason=suppressions_not_applied` | No se pudieron reaplicar las revocaciones; la base nueva queda borrada | No abras el servicio; avisa a quien mantiene el código |
 | `reason=restore_failed` | El volcado no se pudo cargar | Prueba con otra copia; revisa que la versión de PostgreSQL sea la misma |
 | `reason=target_exists` | Ya hay una base con ese nombre | Elige otro nombre; el script nunca sobrescribe |
 | `reason=schema_mismatch` (en la copia diaria) | El esquema restaurado no coincide con el original | Mira `db-….schema-diff` (solo DDL) y avisa a quien mantiene el código |
@@ -216,6 +258,4 @@ corrupta, disco casi lleno y purga. Borra todo lo que crea.
 
 ## Pendiente de decidir
 
-- El plazo de 30 días es provisional hasta que el abogado lo apruebe (ver
-  `agentic-guidelines/desarrollo-seguro/textos-a-comprobar-por-el-abogado.md`).
 - El aviso por correo no existe todavía; hoy es el journal y el fichero `ALERT`.

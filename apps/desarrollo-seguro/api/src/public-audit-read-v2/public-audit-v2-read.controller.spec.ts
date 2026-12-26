@@ -30,7 +30,7 @@ describe("PublicAuditV2ReadController", () => {
   it("registers no admission or mutation handler", () => {
     const handlers = Object.getOwnPropertyNames(PublicAuditV2ReadController.prototype)
       .filter((name) => name !== "constructor");
-    expect(handlers).toEqual(["getReport", "getHistory"]);
+    expect(handlers).toEqual(["getReport", "getReportSummary", "getHistory"]);
     for (const name of handlers) {
       const handler = (PublicAuditV2ReadController.prototype as unknown as Record<string, object>)[name];
       expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(RequestMethod.GET);

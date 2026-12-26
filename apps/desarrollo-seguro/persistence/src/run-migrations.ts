@@ -212,16 +212,88 @@ const MIGRATIONS = [
   { version: "104_public_audit_stale_domain_purge", file: "104_public_audit_stale_domain_purge.sql" },
   { version: "105_public_audit_visual_evidence", file: "105_public_audit_visual_evidence.sql" },
   { version: "106_public_audit_report_retention", file: "106_public_audit_report_retention.sql" },
+  { version: "107_public_audit_report_retention_hold", file: "107_public_audit_report_retention_hold.sql" },
+  { version: "108_public_audit_failure_stage", file: "108_public_audit_failure_stage.sql" },
+  { version: "109_public_audit_report_rectification", file: "109_public_audit_report_rectification.sql" },
+  { version: "110_public_audit_summary_coverage", file: "110_public_audit_summary_coverage.sql" },
+  { version: "113_report_badge_without_expiry", file: "113_report_badge_without_expiry.sql" },
+  { version: "114_retention_custody_and_metrics", file: "114_retention_custody_and_metrics.sql" },
   { version: "115_public_audit_inactivity_keeps_reports", file: "115_public_audit_inactivity_keeps_reports.sql" },
 ] as const;
 
 export const DEVELOPMENT_SECURITY_MIGRATION_COUNT = MIGRATIONS.length;
+
+export interface MigrationRegistryEntry {
+  readonly version: string;
+  readonly file: string;
+}
+
+/**
+ * Rejects a malformed migration registry before any SQL runs.
+ *
+ * The array is the source order of the migrations. It must have strictly increasing
+ * numeric prefixes, no duplicate versions, and each file must be `<version>.sql`.
+ * Gaps (e.g. 108, 111-113 reserved by other branches) are legitimate and not checked.
+ *
+ * What is deliberately NOT checked: a pending migration whose number is lower than one
+ * already recorded in `ds_schema_migrations`. Production may apply migrations in two
+ * batches: a batch that ships 106/107 can land before a batch that ships 103/105/110, so
+ * a lower number can be pending while a higher one is applied. The ledger is the source
+ * of truth per version; pending migrations run in array order. Rejecting this case would
+ * block a legitimate two-batch deployment. The two-batch run was checked on PostgreSQL 19
+ * in the INT3 rehearsal (combined branches), not in this branch alone.
+ */
+export function assertMigrationOrder(
+  migrations: readonly MigrationRegistryEntry[],
+): void {
+  const seen = new Set<string>();
+  let previousNumber = Number.NaN;
+  let previousVersion = "";
+  for (const { version, file } of migrations) {
+    const match = /^(\d{3})_[a-z0-9_]+$/.exec(version);
+    if (!match) {
+      throw new Error(`migration_registry_bad_version: ${version}`);
+    }
+    if (seen.has(version)) {
+      throw new Error(`migration_registry_duplicate: ${version}`);
+    }
+    seen.add(version);
+    if (file !== `${version}.sql`) {
+      throw new Error(
+        `migration_registry_file_mismatch: ${version} (file ${file})`,
+      );
+    }
+    if (LEGACY_OUT_OF_ORDER_VERSIONS.has(version)) {
+      // Position kept on purpose; the number is not used as the order baseline.
+      continue;
+    }
+    const number = Number(match[1]);
+    if (number <= previousNumber) {
+      throw new Error(
+        `migration_registry_out_of_order: ${version} (after ${previousVersion})`,
+      );
+    }
+    previousNumber = number;
+    previousVersion = version;
+  }
+}
+
+/**
+ * Entries already in origin/main and already applied in production, placed after a
+ * higher number (070 sits after 074). Their array position is the order fresh databases
+ * use today, so moving them would change deployments. Do not add to this set without a
+ * decision: any new out-of-order entry must fail `assertMigrationOrder`.
+ */
+const LEGACY_OUT_OF_ORDER_VERSIONS: ReadonlySet<string> = new Set([
+  "070_temporary_fresh_report_refresh",
+]);
 
 const MIGRATION_LOCK_ID = 728194032;
 
 export async function runDevelopmentSecurityMigrations(
   pool: Pool,
 ): Promise<void> {
+  assertMigrationOrder(MIGRATIONS);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

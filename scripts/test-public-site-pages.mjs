@@ -52,7 +52,7 @@ assert.doesNotMatch(termsText, /provisional|borrador|pendiente de revisión|10 m
 const controllerName = privacyPolicy.match(/El responsable del tratamiento es ([^,<]+),/u)?.[1];
 assert.ok(controllerName, "the privacy policy names the controller");
 for (const literal of [
-  "DesarrolloSeguro.org puede generar un informe técnico con explicaciones jurídicas orientativas accesible mediante un enlace privado durante el plazo indicado en la política de privacidad. El informe describe observaciones realizadas en una fecha concreta y no constituye una certificación general, una garantía de seguridad ni una resolución administrativa.",
+  "DesarrolloSeguro.org puede generar un informe técnico con explicaciones jurídicas orientativas accesible mediante un enlace no indexado durante el plazo indicado en la política de privacidad. El informe describe observaciones realizadas en una fecha concreta y no constituye una certificación general, una garantía de seguridad ni una resolución administrativa.",
   "Para observar la web de forma comparable a una visita ordinaria, el análisis utiliza un navegador corriente. No resuelve captchas, no elude bloqueos ni cambia de identidad o dirección. Si el sitio impide la observación, se indica en el informe.",
   `El responsable de DesarrolloSeguro.org es ${controllerName}.`,
   "Versión de estas condiciones: 25 de diciembre de 2026.",
@@ -428,6 +428,11 @@ assert.match(privacy, /Privacidad|privacidad/u);
 const policyAnchors = [...privacyPolicy.matchAll(/<nav class="legal-index"[\s\S]*?<\/nav>/gu)][0]?.[0].matchAll(/href="#([^"]+)"/gu) ?? [];
 const policyAnchorIds = [...policyAnchors].map(([, id]) => id);
 assert.equal(policyAnchorIds.length, 8, "the policy index links to its eight sections");
+// Dictamen 53, puntos 2 y 21 (custodia y métricas técnicas), literales exactos.
+for (const literal of [
+  'Los informes y evidencias incluidos en un registro de custodia se conservan hasta el cierre de la reclamación, investigación o procedimiento y, como regla general, durante un máximo de cinco años desde ese cierre. La conservación se revisa periódicamente y se limita a lo necesario para la finalidad que la justificó.',
+  'Las métricas técnicas internas de análisis que no forman parte de la evidencia publicada se eliminan, con carácter general, a los 30 días desde la última actividad del análisis. La evidencia de auditoría y los informes se conservan conforme a los plazos específicos indicados en esta política.',
+]) assert.ok(privacyPolicy.includes(literal), `policy states: ${literal.slice(0, 60)}`);
 for (const id of policyAnchorIds) assert.match(privacyPolicy, new RegExp(`<h2 id="${id}">`, "u"), `policy index target #${id} exists as a section heading`);
 assert.match(privacyPolicy, /Eduardo Fernández Pastor/u);
 assert.match(privacyPolicy, /Avenida de América 46, 4\.º A, 50007 Zaragoza/u);
@@ -435,6 +440,15 @@ assert.match(privacyPolicy, /contacto@desarrolloseguro\.org/u);
 assert.match(privacyPolicy, /ds-first-entry-notice-dismissed/u);
 assert.match(privacyPolicy, /60 minutos/u);
 assert.match(privacyPolicy, /90 días/u);
+assert.match(privacyPolicy, /máximo de 12 meses desde su publicación\./u);
+// Dictamen 53, puntos 1, 3 y 11: literales exactos.
+for (const literal of [
+  "El informe deja de ser el vigente cuando se publica una versión posterior, pero puede conservarse como histórico durante el plazo indicado en esta política. La evidencia técnica detallada se elimina a los 90 días. Después solo se conserva el resumen, la fecha, el resultado y la huella digital, salvo reclamación, investigación o deber legal.",
+  "Tras dejar de estar expuesto, conservamos durante un máximo de cinco años un resumen interno del informe, con su identificador, fecha, resultado, versión metodológica y huella digital. No incluye la evidencia técnica detallada.",
+  "El informe puede consultarse mediante un enlace no indexado durante el plazo indicado. Las personas que dispongan del enlace podrán acceder a él.",
+]) assert.ok(privacyPolicy.includes(literal), `privacy policy keeps the dictamen 53 literal: ${literal.slice(0, 40)}`);
+assert.doesNotMatch(privacyPolicy, /hasta que sean sustituidos/u, "a superseded report is not promised to be deleted");
+assert.match(privacyPolicy, /no permite reconstruir la evidencia eliminada/u);
 assert.match(privacyPolicy, /no hay rotación ni plazo de borrado automático/u);
 assert.match(privacyPolicy, /artículo 6\.1\.f del RGPD/u);
 assert.match(privacyPolicy, /Según la configuración actual del servicio, confirmada por el responsable, los datos de usuarios alojados no se transfieren fuera del Espacio Económico Europeo/u);
@@ -633,6 +647,54 @@ assert.match(
 );
 assert.doesNotMatch(verifierScript, /\/app\/#report=/u);
 
+// Dictamen #15, 6.b a 6.d: lo que dice la ficha cuando no puede confirmar el distintivo.
+const unverifiableParagraphs = "En este momento no ha sido posible confirmar la validez del distintivo de DesarrolloSeguro asociado a este sitio web. Esta circunstancia no acredita por sí misma la existencia de incumplimientos ni permite determinar si el distintivo ha sido suspendido o retirado.";
+const renderVerifier = async (name, verifyResponse) => {
+  const elements = new Map();
+  const element = (id) => {
+    if (!elements.has(id)) elements.set(id, { textContent: "", hidden: false, dataset: {}, replaceChildren() {}, append() {} });
+    return elements.get(id);
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.window = {
+    location: { hash: `#token=${"A".repeat(43)}&hostname=grumphya.com&reportId=${reportId}`, pathname: "/desarrollo-seguro/verificar.html", search: "" },
+    history: { replaceState() {} },
+  };
+  globalThis.document = { getElementById: element };
+  globalThis.fetch = async (url) => ({
+    ok: true,
+    json: async () => url.endsWith("/status")
+      ? { state: "fresh", lastReport: { certification: { state: "active", certifiedReportId: reportId } } }
+      : verifyResponse(),
+  });
+  try {
+    await import(`../desarrollo-seguro/verificar.js?case=${name}`);
+    for (let turn = 0; turn < 50 && !element("verification-result").textContent; turn += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    return { title: element("verification-result").textContent, message: element("verification-message").textContent };
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+};
+for (const [code, title] of [
+  ["badge_expired", "Estado del sello no verificable"],
+  ["badge_revoked", "Estado del sello no verificable"],
+  ["redirect_not_valid", "Estado del sello no verificable"],
+  ["hostname_not_authorized", "Estado del sello no verificable"],
+  ["report_not_current", "Verificación pendiente"],
+  ["network_failure", "Verificación no disponible"],
+]) {
+  assert.deepEqual(
+    await renderVerifier(code, () => ({ verified: false, code })),
+    { title, message: unverifiableParagraphs },
+    `the verification page applies dictamen 15 to ${code}`,
+  );
+}
+assert.doesNotMatch(verifierScript, /caducad/iu, "a failed token validation is never called an expired seal");
+
 let observedRequests = [];
 const currentReportId = "9193860a-3e3b-4ce1-a871-1624ea98301b";
 const statusResponse = (hostname, state = "fresh", certificationState = "active", reportId = currentReportId) => ({
@@ -640,6 +702,25 @@ const statusResponse = (hostname, state = "fresh", certificationState = "active"
   hostname,
   lastReport: { certification: { state: certificationState, certifiedReportId: reportId } },
 });
+// La página de verificación admite los mismos dominios que el widget y la API, y ninguno más.
+const ownResult = await verifyReportBadge(
+  { token: "A".repeat(43), hostname: "desarrolloseguro.org", reportId },
+  async (url) => ({
+    ok: true,
+    json: async () => url.endsWith("/status")
+      ? statusResponse("desarrolloseguro.org")
+      : { verified: true, hostname: "desarrolloseguro.org", canonicalHostname: "desarrolloseguro.org", reportId: currentReportId },
+  }),
+);
+assert.deepEqual(ownResult, { verified: true, hostname: "desarrolloseguro.org", reportId: currentReportId });
+for (const hostname of ["example.com", "www.desarrolloseguro.org", "desarrolloseguro.org.attacker.example"]) {
+  const refused = await verifyReportBadge(
+    { token: "A".repeat(43), hostname, reportId },
+    async () => { throw new Error("fetch_must_not_run"); },
+  );
+  assert.equal(refused.code, "hostname_not_authorized", `the verification page refuses ${hostname}`);
+}
+
 const validResult = await verifyReportBadge(
   { token: "A".repeat(43), hostname: "grumphya.com", reportId: "6bff5c3e-ff99-4f68-bfe9-fb5f5dfb2823" },
   async (url, options) => {

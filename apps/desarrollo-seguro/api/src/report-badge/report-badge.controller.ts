@@ -1,13 +1,16 @@
-import { Body, Controller, Header, Headers, HttpCode, HttpStatus, Inject, Post } from "@nestjs/common";
+import { Body, Controller, Header, Headers, HttpCode, HttpStatus, Inject, Post, UseGuards } from "@nestjs/common";
+import { PublicScanRateLimitGuard } from "../public-scan/public-scan-rate-limit.js";
 import { ReportBadgeService } from "./report-badge.service.js";
 import {
   readBearerToken,
+  readDomainRevokeBody,
   readIssueBody,
   readRevokeBody,
   readVerifyBody,
 } from "./report-badge-request-policy.js";
 
 @Controller("badges")
+@UseGuards(PublicScanRateLimitGuard)
 export class ReportBadgeController {
   constructor(@Inject(ReportBadgeService) private readonly badges: ReportBadgeService) {}
 
@@ -33,5 +36,13 @@ export class ReportBadgeController {
   revoke(@Headers("authorization") authorization: string | undefined, @Body() body: unknown) {
     const input = readRevokeBody(body);
     return this.badges.revoke(readBearerToken(authorization), input.token, input.hostname, input.reportId);
+  }
+
+  @Post("domain-revocation")
+  @HttpCode(HttpStatus.OK)
+  @Header("Cache-Control", "no-store")
+  revokeDomain(@Headers("authorization") authorization: string | undefined, @Body() body: unknown) {
+    const input = readDomainRevokeBody(body);
+    return this.badges.revokeByHostname(readBearerToken(authorization), input.hostname);
   }
 }

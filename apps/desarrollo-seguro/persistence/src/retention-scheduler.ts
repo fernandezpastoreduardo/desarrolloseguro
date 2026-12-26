@@ -9,7 +9,19 @@ import { emitSchedulerNotification } from "./scheduler-notification.js";
 export const RETENTION_WINDOW_MS = 90 * 24 * 60 * 60 * 1_000;
 export const PUBLIC_INACTIVITY_WINDOW_MS = 30 * 24 * 60 * 60 * 1_000;
 export const RETENTION_INTERVAL_MS = 24 * 60 * 60 * 1_000;
-const RETENTION_FAILURE = "retention_cycle_failed";
+// Un código seguro por etapa (norma 23): cada etapa se ejecuta aunque otra falle y ninguna se silencia.
+const REPORTS_PURGE_FAILURE = "retention_reports_purge_failed";
+const INACTIVE_PURGE_FAILURE = "retention_inactive_purge_failed";
+const FAILURE_CATEGORY_PURGE_FAILURE = "retention_failure_category_purge_failed";
+const VISUAL_EVIDENCE_PURGE_FAILURE = "retention_visual_evidence_purge_failed";
+const STALE_DOMAIN_PURGE_FAILURE = "retention_stale_domain_purge_failed";
+const TECHNICAL_METRICS_PURGE_FAILURE = "retention_technical_metrics_purge_failed";
+const CUSTODY_PURGE_FAILURE = "retention_custody_purge_failed";
+const CUSTODY_REVIEW_CHECK_FAILURE = "retention_custody_review_check_failed";
+const CUSTODY_REVIEW_DUE = "retention_custody_review_due";
+// El aviso de un ciclo admite hasta 1000 filas; más filas no son un fallo del planificador.
+const MAX_REPORTED_ROWS = 1_000;
+const CUSTODY_RETENTION_YEARS = 5;
 const RETENTION_RESULT_INVALID = "report_retention_result_invalid";
 const RETENTION_CONFIGURATION_INVALID = "retention_configuration_invalid";
 const RETENTION_DATABASE_URL_FILE = "DS_RETENTION_DATABASE_URL_FILE";
@@ -71,11 +83,17 @@ export function resolveRetentionPoolConfig(
   return config;
 }
 
+// Margen frente a la frontera SQL: la función compara el corte con now() de la base de datos y rechaza cortes
+// más recientes que 90 días. El reloj de la aplicación puede ir por delante, así que el corte se retrasa un minuto.
+export const FAILED_CATEGORY_BOUNDARY_MARGIN_MS = 60_000;
+
 export async function runRetentionCycle(
   pool: Pick<Pool, "query">,
   now: () => Date = () => new Date(),
 ): Promise<number> {
-  const cutoff = new Date(now().getTime() - RETENTION_WINDOW_MS);
+  // El mismo margen en todas las purgas: un reloj de aplicación unos milisegundos por delante del de la base
+  // (visto con PostgreSQL en Docker) hacía fallar la purga con report_retention_window_not_reached.
+  const cutoff = new Date(now().getTime() - RETENTION_WINDOW_MS - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
   const result = await pool.query<{ deleted_rows: unknown }>(
     "SELECT public.ds_purge_expired_reports($1) AS deleted_rows",
     [cutoff],
@@ -95,7 +113,7 @@ export async function runInactivePublicReportCleanup(
   pool: Pick<Pool, "query">,
   now: () => Date = () => new Date(),
 ): Promise<number> {
-  const cutoff = new Date(now().getTime() - PUBLIC_INACTIVITY_WINDOW_MS);
+  const cutoff = new Date(now().getTime() - PUBLIC_INACTIVITY_WINDOW_MS - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
   const result = await pool.query<{ deleted_rows: unknown }>(
     "SELECT public.ds_purge_inactive_public_reports($1) AS deleted_rows",
     [cutoff],
@@ -110,10 +128,6 @@ export async function runInactivePublicReportCleanup(
   }
   return deletedRows;
 }
-
-// Margen frente a la frontera SQL: la función compara el corte con now() de la base de datos y rechaza cortes
-// más recientes que 90 días. El reloj de la aplicación puede ir por delante, así que el corte se retrasa un minuto.
-export const FAILED_CATEGORY_BOUNDARY_MARGIN_MS = 60_000;
 
 // T7c: la categoría de fallo de un trabajo V2 se conserva como máximo 90 días (dictamen 27.9).
 export async function runFailedJobCategoryPurge(
@@ -179,6 +193,52 @@ export async function runStaleDomainPurge(
   return total;
 }
 
+// Dictamen 53, punto 21: métricas técnicas internas, a los 30 días de la última actividad, en todos los perfiles.
+export async function runTechnicalMetricsPurge(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const cutoff = new Date(now().getTime() - PUBLIC_INACTIVITY_WINDOW_MS - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
+  const result = await pool.query<{ deleted_rows: unknown }>(
+    "SELECT public.ds_purge_scan_technical_metrics($1) AS deleted_rows",
+    [cutoff],
+  );
+  return readCount(result.rows[0]?.deleted_rows);
+}
+
+// Dictamen 53, punto 2: registros de custodia e historial de rectificaciones, cinco años como máximo.
+export async function runExpiredCustodyPurge(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const cutoff = new Date(now().getTime() - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - CUSTODY_RETENTION_YEARS);
+  const result = await pool.query<{ deleted_rows: unknown }>(
+    "SELECT public.ds_purge_expired_custody_records($1) AS deleted_rows",
+    [cutoff],
+  );
+  return readCount(result.rows[0]?.deleted_rows);
+}
+
+// Dictamen 53, punto 2: las conservaciones abiertas cuya revisión periódica toca.
+export async function runCustodyReviewCheck(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const result = await pool.query<{ due_rows: unknown }>(
+    "SELECT public.ds_count_public_audit_holds_due_review($1) AS due_rows",
+    [now()],
+  );
+  return readCount(result.rows[0]?.due_rows);
+}
+
+function readCount(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error(RETENTION_RESULT_INVALID);
+  }
+  return value;
+}
+
 export async function runRetentionScheduler(
   pool: Pick<Pool, "query">,
   options: {
@@ -195,38 +255,57 @@ export async function runRetentionScheduler(
   }
 
   while (!options.signal.aborted) {
-    let failed = false;
+    const failures: string[] = [];
     let affectedCount = 0;
     try {
       affectedCount += await runRetentionCycle(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(REPORTS_PURGE_FAILURE);
     }
     try {
       affectedCount += await runInactivePublicReportCleanup(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(INACTIVE_PURGE_FAILURE);
     }
     try {
       affectedCount += await runFailedJobCategoryPurge(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(FAILURE_CATEGORY_PURGE_FAILURE);
     }
     try {
       affectedCount += await runVisualEvidencePurge(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(VISUAL_EVIDENCE_PURGE_FAILURE);
     }
     try {
       affectedCount += await runStaleDomainPurge(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(STALE_DOMAIN_PURGE_FAILURE);
     }
-    if (failed) {
-      options.onError?.(RETENTION_FAILURE);
-    } else {
-      options.onSuccess?.("retention_cycle_completed", affectedCount);
+    try {
+      affectedCount += await runTechnicalMetricsPurge(pool, options.now);
+    } catch {
+      failures.push(TECHNICAL_METRICS_PURGE_FAILURE);
     }
+    try {
+      affectedCount += await runExpiredCustodyPurge(pool, options.now);
+    } catch {
+      failures.push(CUSTODY_PURGE_FAILURE);
+    }
+    let reviewDue = false;
+    try {
+      reviewDue = await runCustodyReviewCheck(pool, options.now) > 0;
+    } catch {
+      failures.push(CUSTODY_REVIEW_CHECK_FAILURE);
+    }
+    for (const category of failures) {
+      options.onError?.(category);
+    }
+    if (failures.length === 0) {
+      options.onSuccess?.("retention_cycle_completed", Math.min(affectedCount, MAX_REPORTED_ROWS));
+    }
+    // Aviso, no fallo: se repite cada ciclo hasta que se anote la revisión o se cierre la conservación.
+    if (reviewDue) options.onError?.(CUSTODY_REVIEW_DUE);
     if (options.signal.aborted) return;
     await waitForNextCycle(intervalMs, options.signal);
   }

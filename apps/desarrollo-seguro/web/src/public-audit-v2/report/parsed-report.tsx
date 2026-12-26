@@ -2,9 +2,12 @@ import { useMemo } from "react";
 import type { ComponentType } from "react";
 import { parsePublicAuditReportResponse } from "./public-audit-report-parser.js";
 import type { PublicAuditReport } from "./report-block.js";
+import type { PublicAuditV2Rectification } from "../public-audit-v2-rectification.js";
+
+type ViewProps = { report: PublicAuditReport; rectifications?: readonly PublicAuditV2Rectification[] };
 
 /** Valida la respuesta contra el contrato público antes de pintar nada; si no coincide, lo dice. */
-export function ParsedReport({ input, View }: { input: unknown; View: ComponentType<{ report: PublicAuditReport }> }) {
+export function ParsedReport({ input, View, rectifications }: { input: unknown; View: ComponentType<ViewProps>; rectifications?: readonly PublicAuditV2Rectification[] }) {
   // La identidad del informe validado se conserva entre repintados: la vista diferida depende de ella.
   const report = useMemo(() => {
     try {
@@ -26,5 +29,5 @@ export function ParsedReport({ input, View }: { input: unknown; View: ComponentT
     );
   }
 
-  return <View report={report} />;
+  return <View report={report} rectifications={rectifications} />;
 }

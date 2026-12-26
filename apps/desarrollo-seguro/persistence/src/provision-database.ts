@@ -376,11 +376,15 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     GRANT EXECUTE ON FUNCTION public.ds_request_on_demand_target_scan(text, text)
       TO ds_api;
     GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
+      public.ds_read_public_audit_report_summary(uuid),
+      public.ds_public_audit_report_superseded(uuid),
       public.ds_read_public_audit_v2_history(text, integer),
       public.ds_enqueue_public_audit(text, text),
       public.ds_read_public_audit_job(text, uuid),
       public.ds_read_public_audit_failure_category(text, uuid),
-      public.ds_public_audit_queue_ahead(text, uuid)
+      public.ds_public_audit_queue_ahead(text, uuid),
+      public.ds_read_public_audit_failure_stage(text, uuid),
+      public.ds_read_public_audit_report_rectifications_v1(uuid)
       TO ds_api;
     REVOKE UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public
       FROM ds_read, ds_api, ds_worker;

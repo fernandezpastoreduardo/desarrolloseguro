@@ -83,13 +83,24 @@ render_env() {
 }
 if [ -f "$ENVF" ]; then
   if [ "$(stat -c %a "$ENVF")" != 600 ]; then need; state env falta "(modo distinto de 0600)"; doit chmod 600 "$ENVF" && [ "$MODE" = apply ] && state env hecho; else state env ok "(existente; no se reescribe)"; fi
-  for v in DS_OPS_COMPOSE_PROJECT DS_OPS_DB_NAME DS_OPS_DB_USER DS_OPS_DB_OWNER DS_OPS_DB_IMAGE DS_OPS_BACKUP_DIR DS_OPS_BACKUP_KEY_FILE DS_OPS_RESTORE_TIMEOUT_S; do
+  for v in DS_OPS_COMPOSE_PROJECT DS_OPS_DB_NAME DS_OPS_DB_USER DS_OPS_DB_OWNER DS_OPS_DB_IMAGE DS_OPS_BACKUP_DIR DS_OPS_BACKUP_KEY_FILE DS_OPS_SUPPRESSION_REGISTRY DS_OPS_RESTORE_TIMEOUT_S; do
     [ -n "$(envval $v)" ] || { state env error "falta $v en ${ENVF#"$P"}"; failed=$((failed + 1)); }
   done
 else
   need; state env falta "(se escribirá con project=$PROJECT image=$IMAGE)"
   if [ "$MODE" = apply ]; then
     ( umask 077; render_env > "$ENVF.tmp" ) && chmod 600 "$ENVF.tmp" && mv "$ENVF.tmp" "$ENVF" && state env hecho || { failed=$((failed + 1)); echo "paso_fallido=env" >&2; }
+  fi
+fi
+
+# 3b. Registro de supresiones (vacío al crearlo; nunca se reescribe: lo alimentan las supresiones a petición). Sin él, la restauración se rechaza.
+REG=$CONF/suppressions.tsv
+if [ -f "$REG" ]; then
+  if [ "$(stat -c %a "$REG")" = 600 ] || [ "$(stat -c %a "$REG")" = 400 ]; then state registro-supresiones ok; else state registro-supresiones error "(modo inseguro; no se corrige solo)"; failed=$((failed + 1)); fi
+else
+  need; state registro-supresiones falta "(se creará vacío, modo 0600)"
+  if [ "$MODE" = apply ]; then
+    ( umask 077; : > "$REG" ) && state registro-supresiones hecho || { failed=$((failed + 1)); echo "paso_fallido=registro-supresiones" >&2; }
   fi
 fi
 

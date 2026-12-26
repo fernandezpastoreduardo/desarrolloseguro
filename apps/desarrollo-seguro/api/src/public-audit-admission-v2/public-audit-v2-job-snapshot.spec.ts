@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parsePublicAuditV2JobSnapshot } from "./public-audit-v2-job-snapshot.js";
+import { parsePublicAuditV2JobSnapshot, toPublicAuditV2JobResponse } from "./public-audit-v2-job-snapshot.js";
 
 const JOB = "11111111-1111-4111-8111-111111111111";
 const REPORT = "22222222-2222-4222-8222-222222222222";
 const base = {
   jobId: JOB, hostname: "example.org", profileVersion: "public-audit-v1", state: "queued",
   queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: null,
-  progress: null, errorCode: null, failureCategory: null, reportId: null,
+  progress: null, errorCode: null, failureCategory: null, failureStage: null, reportId: null,
 };
 const parse = (patch: Record<string, unknown>) => parsePublicAuditV2JobSnapshot({ ...base, ...patch }, "example.org", JOB);
 
@@ -61,10 +61,39 @@ describe("parsePublicAuditV2JobSnapshot", () => {
     expect(() => parse(patch)).toThrow("public_audit_v2_job_snapshot_invalid");
   });
 
+  // T4 (FLW2): la fase del fallo es un campo aditivo; solo en `failed`, con fase cerrada o null.
+  const FAILED = { state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed" };
+  it("accepts a failure stage on failed jobs, and null when the job never published a stage", () => {
+    expect(parse({ ...FAILED, failureStage: "consent" }).failureStage).toBe("consent");
+    expect(parse({ ...FAILED, failureStage: null }).failureStage).toBeNull();
+    expect(parse({ ...FAILED, failureStage: "capture", failureCategory: "timeout_global" }).failureStage).toBe("capture");
+  });
+
+  it.each([
+    ["stage on a running job", { state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "capture", code: "started" }, failureStage: "capture" }],
+    ["stage on a complete job", { state: "complete", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT, failureStage: "assembly" }],
+    ["unlisted stage on a failed job", { ...FAILED, failureStage: "analysis" }],
+    ["stage label instead of closed stage", { ...FAILED, failureStage: "Consentimiento" }],
+  ])("rejects a failure stage: %s", (_name, patch) => {
+    expect(() => parse(patch)).toThrow("public_audit_v2_job_snapshot_invalid");
+  });
+
+  it("rejects a snapshot without the failureStage key", () => {
+    const withoutKey: Record<string, unknown> = { ...base, ...FAILED };
+    delete withoutKey.failureStage;
+    expect(() => parsePublicAuditV2JobSnapshot(withoutKey, "example.org", JOB)).toThrow("public_audit_v2_job_snapshot_invalid");
+  });
+
   it("rejects a snapshot without the failureCategory key", () => {
     const withoutKey: Record<string, unknown> = { ...base };
     delete withoutKey.failureCategory;
     expect(() => parsePublicAuditV2JobSnapshot(withoutKey, "example.org", JOB)).toThrow("public_audit_v2_job_snapshot_invalid");
+  });
+
+  it("omits failureStage from the public response unless the failed job has a known stage (compatibilidad con la web antigua)", () => {
+    expect(Object.keys(toPublicAuditV2JobResponse(parse({})))).not.toContain("failureStage");
+    expect(Object.keys(toPublicAuditV2JobResponse(parse({ ...FAILED, failureStage: null })))).not.toContain("failureStage");
+    expect(toPublicAuditV2JobResponse(parse({ ...FAILED, failureStage: "capture" }))).toMatchObject({ failureStage: "capture" });
   });
 
   it("rejects non-objects", () => {

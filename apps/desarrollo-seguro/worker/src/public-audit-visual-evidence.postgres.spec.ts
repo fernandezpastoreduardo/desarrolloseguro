@@ -204,4 +204,38 @@ describePostgres.sequential("evidencia visual PostgreSQL (migración 105)", () =
     expect(read).toMatchObject({ status: 1, errors: ["public_audit_visual_evidence_not_found"] });
     expect(read.output).toHaveLength(0);
   });
+
+  it("la retención de informes (R1) no toca las imágenes ni depende de ellas: el resumen sale sin ellas y la conservación manda", async () => {
+    const reportId = published.report.reportId;
+    const [held] = published.images;
+    // El caso anterior vació las imágenes (copia restaurada sin ellas): se repone la que tiene conservación activa.
+    await admin.query(
+      `INSERT INTO public.ds_public_audit_visual_evidence(evidence_ref, run_id, report_id, load_number, region, url, captured_at, sha256, iv, auth_tag, ciphertext, created_at)
+       VALUES ($1, $2, $3, 1, 'bottom', 'https://example.org/', now(), repeat('ab', 32), decode(repeat('01', 12), 'hex'), decode(repeat('02', 16), 'hex'), decode('cdcd', 'hex'), now() - interval '95 days')`,
+      [held!.evidenceRef, published.run.runId, reportId]);
+    // Los informes son inmutables por trigger: solo para envejecer el del ensayo se desactiva dentro de una transacción.
+    await admin.query(`BEGIN; ALTER TABLE public.ds_public_audit_reports DISABLE TRIGGER USER;
+      UPDATE public.ds_public_audit_reports SET completed_at = now() - interval '95 days',
+        report_json = jsonb_set(report_json, '{completedAt}', to_jsonb(now() - interval '95 days')) WHERE id = '${reportId}'::uuid;
+      ALTER TABLE public.ds_public_audit_reports ENABLE TRIGGER USER; COMMIT`);
+    const summaryCount = async () => (await admin.query<{ n: number }>(
+      "SELECT count(*)::integer AS n FROM public.ds_public_audit_report_summaries WHERE report_id = $1", [reportId])).rows[0]!.n;
+    const detailCount = async () => (await admin.query<{ n: number }>(
+      "SELECT count(*)::integer AS n FROM public.ds_public_audit_reports WHERE id = $1", [reportId])).rows[0]!.n;
+
+    // Con la conservación activa de una imagen, el informe va a su expediente aparte y la imagen sigue donde está.
+    await admin.query("SELECT public.ds_purge_expired_reports(now() - interval '91 days')");
+    expect(await summaryCount()).toBe(1);
+    expect(await detailCount()).toBe(0);
+    expect(await stored()).toBe(1);
+
+    // Levantada la conservación, la purga de imágenes borra la que queda: una sola vez y sin consultar el informe.
+    await admin.query(
+      "UPDATE public.ds_public_audit_evidence_retention SET hold_status = 'lifted', hold_lifted_at = now(), hold_reason = 'caso cerrado', hold_legal_review_date = current_date WHERE run_id = $1 AND evidence_ref = $2",
+      [published.run.runId, held!.evidenceRef]);
+    expect((await purge(90)).rows[0]!.n).toBe(1);
+    expect((await purge(90)).rows[0]!.n).toBe(0);
+    expect(await stored()).toBe(0);
+    expect(await summaryCount()).toBe(1);
+  });
 });

@@ -8,7 +8,7 @@ const NOW = new Date("2026-12-19T10:05:00.000Z");
 const job = (patch: Partial<PublicAuditV2Job>): PublicAuditV2Job => ({
   jobId: "7f8f3c52-5d0e-4e0a-9c1e-1d2f3a4b5c6d", hostname: "example.com", state: "running",
   queuedAt: "2026-12-19T10:00:00.000Z", startedAt: "2026-12-19T10:01:00.000Z", finishedAt: null,
-  progress: { stage: "consent", code: "started" }, errorCode: null, failureCategory: null, reportId: null, ...patch,
+  progress: { stage: "consent", code: "started" }, errorCode: null, failureCategory: null, failureStage: null, reportId: null, ...patch,
 });
 
 describe("buildProgressAnnouncement", () => {
