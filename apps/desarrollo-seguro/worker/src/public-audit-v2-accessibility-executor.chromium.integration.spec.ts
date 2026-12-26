@@ -98,7 +98,7 @@ describe.skipIf(!chromiumAvailable && process.env.CI === undefined)("ejecutor V2
     expect(lines).toHaveLength(1);
     const output = parsePublicAuditV2AccessibilityRunOutputText(lines[0]!, { requestId: REQUEST_ID });
     expect(output.accessibilityMeasurements.map((row) => row.status)).toEqual(["measured", "measured"]);
-  });
+  }, 30_000);
 
   it("una página con incidencias confirma la incidencia en las dos cargas de cada perfil", async () => {
     const { lines } = await execute("/bad");
@@ -108,7 +108,7 @@ describe.skipIf(!chromiumAvailable && process.env.CI === undefined)("ejecutor V2
       expect(row.status).toBe("measured");
       expect(row.noIssuesPublished).toBe(false);
     }
-  });
+  }, 30_000);
 
   it("si el presupuesto de tiempo de la etapa se agota, las filas quedan «No evaluada» y la salida sigue siendo válida", async () => {
     const { exitCode, lines } = await execute("/clean", 1);

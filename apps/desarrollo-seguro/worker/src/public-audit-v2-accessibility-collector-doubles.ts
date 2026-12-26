@@ -109,6 +109,7 @@ function fakeContext(script: FakeLoadScriptV1) {
       };
     },
     url: () => "https://example.org/",
+    waitForFunction: async () => undefined,
     waitForLoadState: async () => {
       if (script.loadTimesOut === true) throw new Error("load_timeout");
     },

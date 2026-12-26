@@ -34,6 +34,20 @@ const MAX_ELEMENTS_PER_LOAD = 5000;
 const DOM_READ_ATTEMPTS = 3;
 const DOM_MISMATCH_PREFIX = "accessibility_dom_mismatch:";
 const CONSENT_STATE = "not_interacted";
+/** Espera máxima tras `load` a que la página se pinte; nunca pasa del plazo de la carga. */
+const RENDER_WAIT_MS = 8_000;
+/** Tiempo sin que cambie el número de nodos para dar la página pintada por asentada. */
+const RENDER_STABLE_MS = 500;
+/** Pintada: hay texto o algún control visible. Una imagen o un indicador de carga solos no bastan. */
+const PAINTED_EXPRESSION = `(document.body !== null && (document.body.innerText.trim() !== "" ||
+  Array.from(document.querySelectorAll("input:not([type=hidden]), textarea, select, button, a[href]"))
+    .some((element) => element.checkVisibility({ visibilityProperty: true }))))`;
+const SETTLED_EXPRESSION = `(() => {
+  const nodes = document.getElementsByTagName("*").length;
+  const now = performance.now();
+  if (window.__dsAccessibilitySettle?.nodes !== nodes) window.__dsAccessibilitySettle = { nodes, since: now };
+  return ${PAINTED_EXPRESSION} && now - window.__dsAccessibilitySettle.since >= ${RENDER_STABLE_MS};
+})()`;
 
 export type AccessibilityLoadRunnerOptionsV1 = {
   readonly browser: Browser;
@@ -140,7 +154,19 @@ async function navigate(page: Page, options: AccessibilityLoadRunnerOptionsV1): 
   if (response.status() >= 400) return { status: "blocked", reasonCode: "server_error" };
   const remaining = Math.max(1, options.timeoutMs - (Date.now() - startedAt));
   await page.waitForLoadState("load", { timeout: remaining }).catch(() => undefined);
+  await waitForRender(page, startedAt + options.timeoutMs);
   return { status: "observed" };
+}
+
+/**
+ * Muchas páginas piden sus módulos o vistas después de `load` y muestran mientras una pantalla de carga. Se espera a la
+ * red en calma y a que lo pintado se asiente; agotada la espera se lee lo que haya (la instantánea dice si está pintado).
+ */
+async function waitForRender(page: Page, loadDeadline: number): Promise<void> {
+  const deadline = Math.min(loadDeadline, Date.now() + RENDER_WAIT_MS);
+  const left = () => Math.max(1, deadline - Date.now());
+  await page.waitForLoadState("networkidle", { timeout: left() }).catch(() => undefined);
+  await page.waitForFunction(SETTLED_EXPRESSION, undefined, { timeout: left(), polling: 250 }).catch(() => undefined);
 }
 
 function emptyRequestLedger(): PrivacyBrowserRequestLedger {
@@ -152,7 +178,7 @@ function isTimeout(error: unknown): boolean {
 }
 
 type RawElement = { tag: string; hidden: boolean; attributes: Record<string, string> };
-type RawSnapshot = { htmlLang: string | null; title: string | null; elements: RawElement[] };
+type RawSnapshot = { htmlLang: string | null; title: string | null; elements: RawElement[]; painted?: boolean };
 type CdpNode = { nodeName: string; backendNodeId: number; attributes?: string[] };
 type CdpAxValue = { value?: string; sources?: CdpAxSource[] };
 type CdpAxSource = { type?: string; attribute?: string; nativeSource?: string; superseded?: boolean; value?: unknown };
@@ -219,6 +245,7 @@ export function snapshotOf(
     elements,
     ...(needing > 0 && exposed / needing < TREE_COVERAGE_MIN ? { treeUnavailable: true } : {}),
     ...(noticeObserved ? { noticeObserved: true } : {}),
+    ...(raw.painted === false ? { notPainted: true } : {}),
   };
 }
 
@@ -351,5 +378,6 @@ const READ_PAGE_EXPRESSION = `(() => {
     htmlLang: document.documentElement.getAttribute("lang"),
     title: titleElement === null ? null : titleElement.textContent,
     elements,
+    painted: ${PAINTED_EXPRESSION},
   };
 })()`;

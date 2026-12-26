@@ -16,8 +16,8 @@ import type { PublicAuditAccessibilityReasonCodeV1 } from "@desarrolloseguro/cor
 import { checkPublicAuditV2AccessibilityLanguage } from "./public-audit-v2-accessibility-check-language.js";
 import { checkPublicAuditV2AccessibilityPageTitle } from "./public-audit-v2-accessibility-check-page-title.js";
 import { checkPublicAuditV2AccessibilityImageAlternatives } from "./public-audit-v2-accessibility-check-image-alternative.js";
-import { checkPublicAuditV2AccessibilityFormFieldNames } from "./public-audit-v2-accessibility-check-form-field-name.js";
-import { checkPublicAuditV2AccessibilityLinkOrButtonNames } from "./public-audit-v2-accessibility-check-link-or-button-name.js";
+import { checkPublicAuditV2AccessibilityFormFieldNames, isFormFieldElement } from "./public-audit-v2-accessibility-check-form-field-name.js";
+import { checkPublicAuditV2AccessibilityLinkOrButtonNames, interactiveKindOf } from "./public-audit-v2-accessibility-check-link-or-button-name.js";
 import { checkPublicAuditV2AccessibilityViewportZoom } from "./public-audit-v2-accessibility-check-viewport-zoom.js";
 import { attributeValueV1 } from "./public-audit-v2-accessibility-check-element.js";
 import { blockedOutcome, type PublicAuditAccessibilityCheckOutcomeV1 } from "./public-audit-v2-accessibility-check-outcome.js";
@@ -42,6 +42,8 @@ export type AccessibilityPageSnapshotV1 = {
   treeUnavailable?: boolean;
   /** `true` si se vio un diálogo de aviso de cookies o privacidad. Sin él no se publica que un aviso cubriera la página. */
   noticeObserved?: boolean;
+  /** `true` si al agotar la espera no había texto ni controles visibles: se habría leído una pantalla de carga. */
+  notPainted?: boolean;
 };
 
 /** Datos de la carga que van a la evidencia. No contienen valores de la página. */
@@ -98,16 +100,33 @@ function outcomeOf(
       return checkPublicAuditV2AccessibilityPageTitle({ observation, title: snapshot.title });
     case "image_text_alternative_missing":
       if (snapshot.treeUnavailable === true) return blockedOutcome(unreadTreeReason(snapshot), variant);
+      if (nothingToEvaluate(snapshot, isImageElement)) return blockedOutcome("element_not_evaluable", variant);
       return checkPublicAuditV2AccessibilityImageAlternatives({ observation, variant, elements });
     case "form_field_name_missing":
       if (snapshot.treeUnavailable === true) return blockedOutcome(unreadTreeReason(snapshot));
+      if (nothingToEvaluate(snapshot, isFormFieldElement)) return blockedOutcome("element_not_evaluable");
       return checkPublicAuditV2AccessibilityFormFieldNames({ observation, elements });
     case "link_or_button_name_missing":
       if (snapshot.treeUnavailable === true) return blockedOutcome(unreadTreeReason(snapshot));
+      if (nothingToEvaluate(snapshot, (element) => interactiveKindOf(element) !== null)) {
+        return blockedOutcome("element_not_evaluable");
+      }
       return checkPublicAuditV2AccessibilityLinkOrButtonNames({ observation, elements });
     case "viewport_zoom_restricted":
       return checkPublicAuditV2AccessibilityViewportZoom({ observation, viewportMeta: viewportMetaOf(elements) });
   }
+}
+
+/**
+ * Una página observada pero sin pintar, o sin ningún elemento visible de la clase que mira la comprobación, no puede
+ * darla por superada. La bloqueada conserva su propia causa.
+ */
+function nothingToEvaluate(
+  { observation, elements, notPainted }: AccessibilityPageSnapshotV1,
+  belongs: (element: PublicAuditAccessibilityElementV1) => boolean,
+): boolean {
+  if (observation.status === "blocked") return false;
+  return notPainted === true || !elements.some((element) => !element.hidden && belongs(element));
 }
 
 /** La causa que nombra un aviso solo se publica si se observó uno. */

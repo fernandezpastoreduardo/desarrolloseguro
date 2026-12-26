@@ -37,7 +37,7 @@ export function checkPublicAuditV2AccessibilityFormFieldNames(
   return evaluatedIssueOutcome("form_field_name_missing", sampleCandidatesV1(unnamed), { fields: unnamed.length });
 }
 
-function isFormFieldElement(element: PublicAuditAccessibilityElementV1): boolean {
+export function isFormFieldElement(element: PublicAuditAccessibilityElementV1): boolean {
   if (element.tag === "textarea" || element.tag === "select") return true;
   if (element.tag !== "input") return false;
   const type = attributeValueV1(element, "type")?.toLowerCase() ?? "text";

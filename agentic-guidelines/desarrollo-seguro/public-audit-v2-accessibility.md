@@ -358,3 +358,9 @@ Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el des
 ## Causa «un aviso cubría la página» (2026-12-25, revisión dotese)
 
 `notice_covering_page` exige haber observado un diálogo visible de cookies, consentimiento o privacidad en esa carga. Sin él, un árbol de accesibilidad incompleto deja las comprobaciones de nombre no evaluables con `element_not_evaluable`, sin nombrar ningún aviso.
+
+## Página pintada y comprobaciones con elementos (nodo/A11Y-COLECTOR, 2026-12-26)
+
+- Tras `load`, el colector espera a la red en calma y a que haya texto o algún control visible con el número de nodos estable 500 ms. La espera es de 8 s como máximo y nunca pasa del plazo de la carga (15 s). Motivo: una aplicación que pide sus vistas después de `load` se medía sobre su pantalla de carga.
+- Si agotada la espera no hay texto ni controles visibles, imágenes, campos y enlaces quedan `not_evaluable` (`element_not_evaluable`). Idioma, título y zoom se evalúan.
+- Imágenes, campos y enlaces quedan también `not_evaluable` si no hay ningún elemento visible de su clase (con las imágenes, una `alt=""` no se expone y no cuenta): nunca «superado» sin haber evaluado nada. Publicado consta como «no evaluada».
