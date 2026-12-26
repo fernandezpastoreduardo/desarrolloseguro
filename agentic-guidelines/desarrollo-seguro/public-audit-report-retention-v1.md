@@ -33,6 +33,14 @@
    Migración `115_public_audit_inactivity_keeps_reports`: solo sustituye la función si la definición vigente todavía borra informes, así
    que no pisa la de la 107 de `mac/int5b` (que ya no los borra) en ningún orden de aplicación. Revertir el
    commit no restaura la función en una base ya migrada: hace falta otra migración.
+7. **La inactividad de 30 días tampoco borra los informes antiguos de dominio** (`domain-v1` a `domain-v3`), que
+   también tienen enlace público. Solo la purga de 90 días los borra (ejecuciones, checks y métricas). Sustituye
+   a lo dicho en la decisión 6 sobre ellos. Migración `116_public_audit_inactivity_keeps_domain_reports`:
+   - `ds_purge_orphan_public_scan_jobs` borra los trabajos completados `on_demand` de esos perfiles cuya ejecución
+     ya borró la purga de 90 días, para que no queden indefinidamente con su URL. El planificador llama a esta.
+   - `ds_purge_inactive_public_reports` queda como alias de la anterior. La 107 de `mac/int5b` vuelve a definirla
+     borrando ejecuciones si se aplica después; por eso el planificador y el permiso usan el nombre nuevo. Al
+     integrar `mac/int5b` hay que conservar ese nombre en ambos.
 
 ## Criterios de aceptación (PostgreSQL 19 efímero)
 
@@ -42,6 +50,8 @@
 3. Informe de 10 días con trabajo: no se toca.
 4. Informe de 100 días citado por el registro de evidencia, o solo por sus eventos: no se borra ni provoca error; los
    demás informes vencidos sí se purgan.
+8. A los 31 días, un informe de dominio `on_demand` sigue entero; a los 100 lo borra la purga de 90 días y después
+   se borra su trabajo.
 5. La purga de inactividad (30 días, dominios `on_demand`) no borra ningún informe publicado ni su referencia en el
    trabajo; la purga de 90 días ejecutada después sigue borrando el vencido y conserva el de 45 días.
 6. La migración 106 se aplica dos veces sin error.
