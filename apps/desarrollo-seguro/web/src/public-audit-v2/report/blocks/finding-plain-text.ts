@@ -37,13 +37,14 @@ export function selectPlainFindingText(finding: Finding, report: PublicAuditRepo
 }
 
 /**
- * Frase completa que el dictamen 43 §12 aprobó con su «Qué hacer» incluido y que no se recorta: seguimiento antes de
- * elegir con el aviso visible y seguimiento que sigue tras rechazar. El identificador que se envía tras rechazar lleva
- * además su texto provisional (GA-1 a GA-3). El resto de hallazgos solo llevan el título.
+ * Frase completa bajo la tarjeta: las que el dictamen 43 §12 aprobó con su «Qué hacer» incluido (seguimiento antes de
+ * elegir con el aviso visible y seguimiento que sigue tras rechazar) y el hecho del identificador que se envía tras
+ * rechazar (GA-1 a GA-3, sin consejo: R12). El resto de hallazgos solo llevan el título.
  */
-export function selectApprovedPlainDetail(finding: Finding, report: PublicAuditReport): KeyPointText | undefined {
+export function selectApprovedPlainDetail(finding: Finding, report: PublicAuditReport): (KeyPointText & { readonly happens: string }) | undefined {
   const approved = finding.findingCode === "tracking_storage_persists_after_reject" ||
     finding.findingCode === "tracking_identifier_after_reject" ||
     (finding.findingCode === "tracking_storage_before_choice" && selectNoticeState(report) === "visible");
-  return approved ? selectPlainFindingText(finding, report) : undefined;
+  // Las tres llevan siempre `happens`.
+  return approved ? selectPlainFindingText(finding, report) as KeyPointText & { readonly happens: string } : undefined;
 }

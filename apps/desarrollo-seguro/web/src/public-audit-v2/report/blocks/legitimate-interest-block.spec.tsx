@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import dictamen from "../../../../../../../agentic-guidelines/desarrollo-seguro/public-audit-v2-legitimate-interest-options.md?raw";
 import { findVocabularyViolations } from "../../test-support/published-vocabulary.js";
 import { LEGITIMATE_INTEREST_FIXTURE, publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
-import { REPORT_BLOCKS, renderReportBlocks } from "../report-block-registry.js";
+import { REPORT_BLOCKS, renderViewBlocks } from "../report-block-registry.js";
 import { LegitimateInterestBlock } from "./legitimate-interest-block.js";
 import { selectLegitimateInterestOptions } from "./legitimate-interest-presenter.js";
 
@@ -47,14 +47,14 @@ describe("LegitimateInterestBlock", () => {
     expect(text).not.toMatch(/€|artículo|LSSI|RGPD|incumpl|infracci/iu);
   });
 
-  it("does not paint without the field and sits after consent/browser state and data, before coverage", () => {
+  it("does not paint without the field and sits in the cookies view after consent and browser state", () => {
     expect(selectLegitimateInterestOptions(publicAuditReportV2Fixture("complete"))).toBeNull();
-    const without = render(<>{renderReportBlocks(publicAuditReportV2Fixture("browser-state"))}</>);
+    const without = render(<>{renderViewBlocks(publicAuditReportV2Fixture("browser-state"), "cookies")}</>);
     expect(without.container.querySelector("#legitimate-interest")).toBeNull();
     without.unmount();
 
     const report = { ...publicAuditReportV2Fixture("browser-state"), legitimateInterestOptions: LEGITIMATE_INTEREST_FIXTURE };
-    const { container } = render(<>{renderReportBlocks(report)}</>);
+    const { container } = render(<>{renderViewBlocks(report, "cookies")}</>);
     const ids = [...container.querySelectorAll("section[id]")].map((node) => node.id);
     const at = ids.indexOf("legitimate-interest");
     expect(at).toBeGreaterThan(-1);

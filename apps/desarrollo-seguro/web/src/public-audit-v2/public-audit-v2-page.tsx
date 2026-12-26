@@ -17,6 +17,7 @@ import {
   readPublicAuditV2Route,
   type PublicAuditV2Route,
 } from "./public-audit-v2-routes.js";
+import { useReportView } from "./report/views/use-report-view.js";
 import { PublicAuditV2RequestView } from "./public-audit-v2-request-view.js";
 import type { PublicAuditV2RequestApi } from "./public-audit-v2-admission-submit.js";
 import { PublicAuditV2ProgressPage } from "./progress/progress-page.js";
@@ -38,6 +39,7 @@ export type PublicAuditV2AdmissionClient = PublicAuditV2RequestApi & PublicAudit
 
 export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: { api?: PublicAuditV2ReadApi; admissionApi?: PublicAuditV2AdmissionClient }) {
   const [route, setRoute] = useState(readRoute);
+  const reportView = useReportView();
   const [state, setState] = useState<PageState>(() => initialState(route));
 
   const [automatic, setAutomatic] = useState(false);
@@ -95,11 +97,13 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     return (
       <PublicAuditV2Frame announcement={announcementMessage}>
         <div className="ds-audit-v2-report-page" ref={reportContainer}>
-          <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
-            <a href={PUBLIC_AUDIT_V2_ROUTE}>Analizar otra web</a>
-            <a href={buildEntryHref(state.report.hostname)}>Volver a analizar esta</a>
-          </nav>
-          {route.reused ? <p className="ds-audit-v2-report-page__reused" role="note">{REUSED_REPORT_NOTICE}</p> : null}
+          {reportView === "summary" ? <>
+            <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
+              <a href={PUBLIC_AUDIT_V2_ROUTE}>Analizar otra web</a>
+              <a href={buildEntryHref(state.report.hostname)}>Volver a analizar esta</a>
+            </nav>
+            {route.reused ? <p className="ds-audit-v2-report-page__reused" role="note">{REUSED_REPORT_NOTICE}</p> : null}
+          </> : null}
           <state.ReportView report={state.report} />
         </div>
       </PublicAuditV2Frame>

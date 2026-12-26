@@ -74,6 +74,6 @@ for (const attempted of [false, true]) {
     await page.goto(`/app/v2/?audit-report=${report.reportId}&audit-host=${report.hostname}`);
     const happens = attempted ? "intentó transmitir a un proveedor de seguimiento" : "se acreditó la transmisión a un proveedor de seguimiento";
     await expect(page.getByText(new RegExp(happens, "u")).first()).toBeVisible();
-    await expect(page.getByText("Revisar que el rechazo detenga esos envíos.")).toBeVisible();
+    await expect(page.getByText("Revisar que el rechazo detenga esos envíos.")).toHaveCount(0);
   });
 }

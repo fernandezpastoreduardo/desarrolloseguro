@@ -1,0 +1,52 @@
+@use "../../../styles/report-tokens" as tk;
+
+.ds-declared-data {
+  padding: tk.$space-s;
+  border: 2px solid var(--ds-accent);
+  border-radius: tk.$radius-card;
+  background: var(--ds-surface);
+  overflow-wrap: anywhere;
+
+  &__head {
+    display: flex;
+    gap: tk.$space-xs;
+    align-items: center;
+
+    .ds-pictogram {
+      flex: none;
+      width: 3rem;
+      height: auto;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: tk.$type-body;
+    }
+  }
+
+  &__area,
+  &__note {
+    margin: 0 0 tk.$space-3xs;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+
+  &__area {
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  ul {
+    margin: tk.$space-3xs 0;
+    padding-left: tk.$space-s;
+  }
+
+  summary {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    cursor: pointer;
+    font-weight: 600;
+  }
+}

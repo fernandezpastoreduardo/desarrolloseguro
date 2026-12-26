@@ -5,6 +5,9 @@ import { Pictogram } from "../../ui/pictogram.js";
 import { ReportBlock } from "../../ui/report-block.js";
 import { TechnicalDetails } from "../../ui/technical-details.js";
 import { CheckRowList, type CheckRow } from "./check-row-list.js";
+import { CONNECTION_GROUPS_COPY } from "../../copy/connection-groups-copy.js";
+import { ConnectionGroups } from "./connection-groups.js";
+import { selectConnectionGroups } from "./connection-groups-presenter.js";
 import { buildDataFlowsModel, type DataFlowRow, type DataFlowsModel } from "./data-flows-presenter.js";
 import "./data-flows.scss";
 
@@ -55,6 +58,8 @@ export function DataFlowsBlock({ report }: { report: Report }) {
     state: "measured",
   }));
   const rows = [...model.flows.map(flowRow), ...connections, ...attributionRows(model)];
+  const destinations = model.flows.length + connections.length;
+  const groups = selectConnectionGroups(report);
   return (
     <ReportBlock
       id={DATA_FLOWS_COPY.id}
@@ -76,10 +81,16 @@ export function DataFlowsBlock({ report }: { report: Report }) {
     >
       <p>{DATA_FLOWS_COPY.recipientDefinition}</p>
       {model.observationLabel === "" ? null : <p className="ds-data-flows__muted">{model.observationLabel}</p>}
-      {rows.length === 0 ? (model.thirdPartyConnections === null ? <p>{DATA_FLOWS_COPY.noFlows}</p> : null) : <CheckRowList rows={rows} label="Conexiones y destinatarios" />}
-      {model.flows.length > 0 && <ul className="ds-data-flows__destinations" aria-label="Atribuciones verificadas por destino">
-        {model.flows.map((flow) => <Attributions key={flow.id} flow={flow} />)}
-      </ul>}
+      {groups === null ? null : <ConnectionGroups model={groups} />}
+      {rows.length === 0 && model.thirdPartyConnections === null ? <p>{DATA_FLOWS_COPY.noFlows}</p> : null}
+      {rows.length === 0 ? null : (
+        <TechnicalDetails summary={CONNECTION_GROUPS_COPY.detail(destinations)}>
+          <CheckRowList rows={rows} label="Conexiones y destinatarios" />
+          {model.flows.length > 0 && <ul className="ds-data-flows__destinations" aria-label="Atribuciones verificadas por destino">
+            {model.flows.map((flow) => <Attributions key={flow.id} flow={flow} />)}
+          </ul>}
+        </TechnicalDetails>
+      )}
     </ReportBlock>
   );
 }

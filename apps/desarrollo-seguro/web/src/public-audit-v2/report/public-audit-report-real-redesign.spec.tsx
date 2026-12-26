@@ -63,9 +63,9 @@ describe("identificador tras rechazar en su tarjeta jurídica", () => {
   it.each([
     [false, "se acreditó la transmisión a un proveedor de seguimiento de un identificador ya guardado en el navegador."],
     [true, "la página intentó transmitir a un proveedor de seguimiento un identificador ya guardado en el navegador."],
-  ])("pinta qué pasa y qué hacer (envío bloqueado: %s)", (attempted, happens) => {
+  ])("pinta qué pasa, sin consejo al titular (R12; envío bloqueado: %s)", (attempted, happens) => {
     render(<PublicAuditReportView report={loadIdentifierAfterReject(attempted)} />);
     const card = screen.getByText(new RegExp(happens.replaceAll(".", "\\."), "u")).closest("article, li, section")!;
-    expect(card).toHaveTextContent("Revisar que el rechazo detenga esos envíos.");
+    expect(card).not.toHaveTextContent("Revisar que el rechazo detenga esos envíos.");
   });
 });

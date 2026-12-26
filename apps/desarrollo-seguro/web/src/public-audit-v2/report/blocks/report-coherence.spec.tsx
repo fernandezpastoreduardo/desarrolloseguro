@@ -6,6 +6,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { PublicAuditReportView } from "../public-audit-report.js";
 import saved from "./report-coherence-fixture-0f41bd10.json";
+import { showReportView } from "../../test-support/report-view-url.js";
 
 type Report = Parameters<typeof PublicAuditReportView>[0]["report"];
 
@@ -14,7 +15,7 @@ const show = (value: Record<string, unknown> = report()) => render(<PublicAuditR
 const region = (name: string) => screen.getByRole("region", { name });
 
 describe("coherencia del informe guardado 0f41bd10", () => {
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); showReportView("summary"); });
 
   it("se abre y conserva la nota", () => {
     expect(show()).toHaveTextContent("Evaluación global: 100 de 100");
@@ -61,6 +62,7 @@ describe("coherencia del informe guardado 0f41bd10", () => {
   });
 
   it("5. con un aviso visible sin opciones no dice que no hay mecanismos", () => {
+    showReportView("cookies");
     const container = show();
     expect(container).toHaveTextContent("sin botones para elegir");
     expect(container).not.toHaveTextContent("ni mecanismos destinados a gestionarlo");
@@ -68,6 +70,7 @@ describe("coherencia del informe guardado 0f41bd10", () => {
   });
 
   it("5 bis. sin aviso visible se mantiene el literal del dictamen 16", () => {
+    showReportView("cookies");
     const value = report();
     delete value.consentNotice;
     expect(show(value)).toHaveTextContent("ni mecanismos destinados a gestionarlo");

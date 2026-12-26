@@ -51,8 +51,10 @@ describe("DataFlowsBlock", () => {
 
   it("keeps the public evidence list inside a closed technical disclosure", () => {
     const { container } = render(<DataFlowsBlock report={publicAuditReportV2Fixture()} />);
-    const details = container.querySelector("details");
-    expect(details).not.toBeNull();
+    // Dos plegables cerrados: «Dominio a dominio» y el detalle técnico.
+    for (const fold of container.querySelectorAll("details")) expect(fold).not.toHaveAttribute("open");
+    const details = [...container.querySelectorAll("details")].at(-1);
+    expect(details).toBeDefined();
     expect(details).not.toHaveAttribute("open");
     expect(within(details as HTMLElement).getByText(/Detalle técnico: evidencia pública resumida/u)).toBeInTheDocument();
     expect(within(details as HTMLElement).getByText(/no se publican/u)).toBeInTheDocument();

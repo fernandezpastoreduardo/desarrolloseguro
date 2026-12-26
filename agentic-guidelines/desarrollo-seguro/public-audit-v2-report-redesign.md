@@ -1,6 +1,6 @@
 # V2: rediseño del informe público (resumen y vistas por tema)
 
-Estado: **en implementación** (2026-12-26): RD-1, RD-3, RD-4 y RD-7 hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
+Estado: **en implementación** (2026-12-26): RD-1, RD-2, RD-3, RD-4, RD-5, RD-6, RD-7 y RD-15 (apagada) hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
 
 ## 1. Decisiones del usuario (2026-12-26)
 
@@ -19,6 +19,13 @@ Estado: **en implementación** (2026-12-26): RD-1, RD-3, RD-4 y RD-7 hechas. Lá
 | R11 | Solo se conservan el logotipo y el turquesa oscuro. SCSS, sin dependencias nuevas, SOLID, Lighthouse ≥ 96. |
 | R12 | (Respuesta a P3) El informe se dirige a quien visita: se quitan los «Qué hacer» dirigidos al titular en los hallazgos, salvo las dos frases que forman parte de literales del dictamen 43 §12 (ver RD-2 y P12). |
 | R13 | (Respuesta a P9) Ante envíos antes de elegir o tras rechazar, el único consejo al visitante es reclamar ante la AEPD, con enlace a su sede y sin hablar de sanciones. Ni protección del navegador ni ejercicio de derechos. |
+| R14 | (P10) Una vista única «Evidencias técnicas» reúne cookies, peticiones, dominios, cabeceras, huellas y horas hoy dispersas. |
+| R15 | (P11) Aprobado el orden de los otros hechos de RD-2. |
+| R16 | (P13) El consejo de la AEPD solo con incumplimiento acreditado. |
+| R17 | (P5) Los pendientes de confirmar y las pistas de revisión van en la vista de su tema, no en el resumen. |
+| R18 | (P6) El interés legítimo va en «Cookies y aviso». |
+| R19 | P1, P2, P4, P7, P8 y P12 se consultarán al abogado más adelante; entretanto valen los textos actuales y los provisionales. |
+| R20 | El listado de datos que la web declara recoger si aceptas es un hallazgo importante de **Transparencia**, no jurídico: hueco propio tras los jurídicos, visible siempre que haya dato, fuera del tope de «Lo que debes saber» (RD-15). |
 
 ## 2. Qué sustituye de `public-audit-v2-report-ui.md`
 
@@ -36,7 +43,7 @@ Siguen vigentes: D-UI-2, D-UI-3, D-UI-6, D-UI-7, D-UI-8, §5 (textos literales y
 
 ## 3. Modelo de vistas
 
-- **Ruta:** la actual `/app/v2/?audit-report=<id>&audit-host=<dominio>` es el resumen. Una vista de tema añade `audit-view=<slug>`. Slugs: `cookies`, `conexiones`, `seguridad`, `velocidad`, `accesibilidad`, `transparencia`, `metodo`. Un slug desconocido muestra el resumen.
+- **Ruta:** la actual `/app/v2/?audit-report=<id>&audit-host=<dominio>` es el resumen. Una vista de tema añade `audit-view=<slug>`. Slugs: `cookies`, `conexiones`, `seguridad`, `velocidad`, `accesibilidad`, `transparencia`, `metodo`, `evidencias`. Un slug desconocido muestra el resumen.
 - Cambiar de vista usa `pushState` sin recargar ni volver a pedir el informe; «Atrás» vuelve a la anterior. Recargar una vista la reconstruye desde la URL. No se guarda nada en el navegador.
 - Cada vista tiene un único `h1`, que recibe el foco al abrirse, y un enlace «‹ <dominio>» al resumen. La cabecera y el pie son los del sitio.
 - Cada vista abre con su resultado en llano y un recurso visual (norma 29); lo técnico va en plegables cerrados.
@@ -46,7 +53,7 @@ Siguen vigentes: D-UI-2, D-UI-3, D-UI-6, D-UI-7, D-UI-8, §5 (textos literales y
 
 ## 4. Unidades, por orden de valor visible
 
-Orden y dependencias: RD-1 a RD-4 son independientes entre sí. RD-5 crea las vistas; RD-6 y RD-8 a RD-12 dependen de RD-5 (RD-12, además, de RD-3). RD-7 es independiente. RD-13 va al final.
+Orden y dependencias: RD-1 a RD-4 son independientes entre sí. RD-5 crea las vistas; RD-6 y RD-8 a RD-12 dependen de RD-5 (RD-12, además, de RD-3). RD-14 depende de RD-5 y va antes de RD-13. RD-7 es independiente. RD-13 va al final.
 
 Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 
@@ -77,6 +84,15 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **Archivos:** `…/report/blocks/key-points-{presenter,block}.ts(x)`, `key-points.scss`, `…/copy/key-points-copy.ts`; una fuente por tipo de hecho en `…/report/blocks/facts/` y un selector que aplica el orden y el tope.
 - **Aceptación:** con 5 hallazgos jurídicos salen los 5 y ningún otro hecho; con 2 jurídicos, como máximo 2 más; sin jurídicos, hasta 4; no aparece «según el orden de la metodología» ni «Hay N hechos más» para los jurídicos; los hechos que no caben siguen en su bloque o vista.
 - **Pruebas:** `key-points-presenter.spec.ts` parametrizada por combinaciones; casos reales de pagar o aceptar y de dos hallazgos jurídicos.
+- **Hecho:** el botón sustituto (REJ2) no se repite si ya lo dicen la nota L4 o el hallazgo de persistencia. «Hay N hechos más…» solo cuenta técnicos que no caben tras otro técnico que sí salió. El destacado de datos declarados (RD-15) no cuenta para el tope.
+
+### RD-15. Datos que la web declara recoger (Transparencia)
+
+- **Alcance:** destacado propio en el resumen, después de los hallazgos jurídicos y antes de «Lo que debes saber» (R20). Rótulo «Transparencia»: sin «Hallazgo jurídico acreditado», precepto, organismo, «Qué hacer», AEPD ni lenguaje de incumplimiento, y no cuenta en el recuento de incumplimientos ni en el tope de cuatro. Lista corta de cuatro y el resto en «Ver todo»; solo nombres de datos, sin citas ni destinatarios.
+- **Contrato** (opcional, `transparencyMeasurement.declaredData`; ausente = no pintar): `status` `"declared" | "none_recognized" | "unreadable" | "not_applicable"`; `reason` `null | "no_notice" | "no_accept_option" | "notice_unread" | "time_limit" | "read_error"`; `sourcesRead` `("notice" | "panel")[]`; `sourcesNotRead` `{source, reason: "time_limit" | "read_error" | "not_offered"}[]`; `items` `{code, recipients: ("partners" | "providers" | "third_parties" | "collaborators")[] no vacío, sources: ("notice" | "panel")[] no vacío}[]`. `declared` ⇔ `items` no vacío.
+- **Orden de pintado:** `precise_location`, `location`, `browsing_data`, `ip_address`, `cookie_identifiers`, `unique_identifiers`, `device_identifiers`, `device_characteristics`, `devices_used`, `interactions`, `profile_data`, `email`, `phone`, `name`, `registration_data`, `personal_data`.
+- Solo `declared` pinta. Con alguna fuente sin leer por `time_limit` o `read_error` se dice que puede faltar algo (RS-18).
+- **Pendiente (motor):** `core` valida las claves de `transparencyMeasurement` de forma cerrada; hay que añadir `declaredData` a su contrato antes de publicarlo, o el informe no se podrá mostrar.
 
 ### RD-3. Hallazgos jurídicos y normativa arriba
 
@@ -85,8 +101,8 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **No cambia:** las dos frases «Qué hacer» del dictamen 43 §12 (RD-2), título, «Se ha acreditado un hecho incompatible…», descripción, requisito, vía de actuación, fecha, condiciones, descargo en cada tarjeta, severidad como criterio interno, fuentes, aviso de ausencia de aviso y bloque común una sola vez.
 - **Archivos:** `…/report/{report-layout.tsx,report-block-registry.tsx,public-audit-report-findings-section.tsx,deferred-report-blocks.tsx}`, `…/report/blocks/legal-findings-{block,presenter}.ts(x)`.
 - **Aceptación:** primer elemento tras la nota y el aviso de la nota; ningún `details` contiene un hallazgo jurídico ni el bloque común; «Consultar el hallazgo que determina este límite.» sigue enfocando su tarjeta; sin candidatos convertidos en hallazgo.
-- **Hecho:** los dos literales del dictamen 43 §12 se muestran completos en su tarjeta («Qué pasa» y «Qué hacer»), tal como salían en «Lo más importante». Las tarjetas cortas jurídicas salen de ese apartado; sus variantes sin aviso o sin saberlo (SA-1 y SA-2) quedan reducidas a la frase llana (R12).
 - **Pruebas:** `legal-findings-block.spec`, `public-audit-report-legal-finding.spec`, `verdict-coverage-cap-link.spec`, e2e de enfoque.
+- **Hecho:** los dos literales del dictamen 43 §12 se muestran completos en su tarjeta («Qué pasa» y «Qué hacer»), tal como salían en «Lo más importante». Las tarjetas cortas jurídicas salen de ese apartado; sus variantes sin aviso o sin saberlo (SA-1 y SA-2) quedan reducidas a la frase llana (R12).
 
 ### RD-4. Notas por partes en dos grupos
 
@@ -95,16 +111,19 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - Privacidad sin cifra se muestra con su estado vigente. La nota provisional de Privacidad con lo observado antes de elegir **no** se anuncia hasta que el motor la calcule.
 - **Archivos:** `…/report/blocks/dimension-summary-{block,item,model}.ts(x)`, `security-dimension-row.tsx`, `dimension-summary.scss`, `…/copy/dimension-summary-copy.ts`.
 - **Aceptación:** sin cifra no hay barra ni 0; una fixture sintética con Transparencia puntuando la coloca en el primer grupo; lector de pantalla «Parte: valor o estado».
-- **Hecho:** la pertenencia sale de `dimension-grouping-presenter.ts`: con nota única, las claves con peso o con estado `scored`; sin ella, Privacidad, Cumplimiento legal y Rendimiento (y Seguridad con la rúbrica V3). Sin notas publicadas no hay grupos.
 - **Pruebas:** specs `dimension-summary-*`, `security-dimension-card`, `single-global-figure`.
+- **Hecho:** la pertenencia sale de `dimension-grouping-presenter.ts`: con nota única, las claves con peso o con estado `scored`; sin ella, Privacidad, Cumplimiento legal y Rendimiento (y Seguridad con la rúbrica V3). Sin notas publicadas no hay grupos.
 
 ### RD-5. Vistas propias y «Cookies y aviso»
 
-- **Alcance:** infraestructura de §3, lista «Ver con detalle» y primera vista. Recorrido de tres pasos (al entrar; el aviso y sus botones; tras rechazar) que une «El aviso de cookies» y «Qué guarda tu navegador» (ambas fases), con tres cifras, proveedores reconocidos y plegables de dominios, tabla de evidencias y condiciones. «Tras aceptar» y «Tras retirar» quedan como la línea aprobada (dictamen 43 §15). Aquí van también las opciones de interés legítimo (literal del dictamen 6), pendiente de P6.
+- **Alcance:** infraestructura de §3, lista «Ver con detalle» y primera vista. Recorrido de tres pasos (al entrar; el aviso y sus botones; tras rechazar) que une «El aviso de cookies» y «Qué guarda tu navegador» (ambas fases), con tres cifras, proveedores reconocidos y plegables de dominios, tabla de evidencias y condiciones. «Tras aceptar» y «Tras retirar» quedan como la línea aprobada (dictamen 43 §15). Aquí van también las opciones de interés legítimo (literal del dictamen 6; R18).
 - **No cambia:** literales de la etapa de consentimiento (dictamen 16), oferta del primer paso, frase de la alternativa de pago (una vez en la vista), «Se publican nombres… Nunca se publican sus valores.», nota de claves no reconocidas, «sin atribuirles finalidad ni acusación», fecha y condiciones junto al dato.
 - **Archivos:** `…/public-audit-v2-routes.ts`, `…/public-audit-v2-page.tsx`, `…/report/{report-view,report-layout,report-block,report-block-registry}.ts(x)`, nueva carpeta `…/report/views/`, `consent-journey-*`, `consent-notice-*`, `public-audit-report-browser-state-section.tsx`, `browser-state-*`, `legitimate-interest-*`.
 - **Aceptación:** criterios de §3; el bloque sale del resumen y está íntegro en la vista; una sola petición de informe al navegar.
 - **Pruebas:** `public-audit-v2-routes.spec`, e2e nuevo de navegación (atrás, recarga, foco, slug inválido).
+
+- **Hecho:** la vista reutiliza los bloques actuales en tres pasos numerados (sin reescribir sus textos). Pendientes de cookies: códigos `tracking_*` (salvo los de peticiones), `analytics_*`, `consent_*`, `no_notice_*` y las pistas de almacenamiento y de señales de consentimiento. La vista va en la URL (`audit-view`), sin guardar nada en el navegador.
+- **Pendientes y pistas (R17):** cada unidad de vista (RD-5, RD-6, RD-10 y las demás que tengan) se lleva los de su tema, con su rótulo y literales actuales, sin presentarlos como acreditados; `pending-findings-*` los filtra por tema. Uno sin vista propia se queda en el resumen.
 
 ### RD-6. «Con quién se conecta»
 
@@ -112,14 +131,16 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **Aceptación:** la suma de grupos es el total; no se deduce empresa por el nombre del dominio; no se afirma qué recibió ni qué hizo cada empresa; declaraciones del CMP siempre atribuidas al sitio.
 - **Archivos:** `data-flows-{block,presenter}.ts(x)`, `data-flows.scss`, `browser-state-provider-names.ts`.
 - **Pruebas:** presentador de agrupación; fixture con 26 dominios.
+- **Hecho:** total de dominios de terceros observados, una barra por proveedor reconocido (con su categoría) y «no identificado» para el resto; el catálogo no tiene empresa, así que se agrupa por servicio. Un dominio con dos proveedores reconocidos cuenta una vez, en un grupo que los nombra. La lista dominio a dominio queda plegada. Las pistas y pendientes de peticiones pasan a esta vista.
+- **Rendimiento:** cada vista abre con una frase de entrada (RS-21) en su cabecera; es el mayor texto pintado antes de que lleguen los bloques diferidos y sin ella las vistas quedaban en 94-95 en móvil.
 
 ### RD-7. «Qué puedes hacer»
 
-- **Alcance:** bloque del resumen para quien visita (R3). Dos consejos, excluyentes y en este orden: (1) con un hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar, **solo** RS-15 (R13), con enlace a la sede de la AEPD (`https://sedeaepd.gob.es/`, comprobarlo en un navegador al implementar); (2) si no lo hay, RS-10, cuando el aviso ofrecía aceptar y pagar y además «Configurar». Sin consejo aplicable, no se pinta el bloque. Las peticiones a terceros sin hallazgo acreditado no activan RS-15 (P13).
+- **Alcance:** bloque del resumen para quien visita (R3). Dos consejos, excluyentes y en este orden: (1) con un hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar, **solo** RS-15 (R13), con enlace a la sede de la AEPD (`https://sedeaepd.gob.es/`, comprobarlo en un navegador al implementar); (2) si no lo hay, RS-10, cuando el aviso ofrecía aceptar y pagar y además «Configurar». Sin consejo aplicable, no se pinta el bloque. Las peticiones a terceros sin hallazgo acreditado no activan RS-15 (R16).
 - Este bloque no usa los «Qué hacer» del titular (R12).
-- **Hecho:** `visitor-advice-presenter.ts` activa RS-15 con cualquier hallazgo `tracking_*` o `no_notice_unexempt_cookies_before_choice` acreditado y jurídico (decisión del usuario: «solo con incumplimiento acreditado»).
 - **Archivos:** nuevos `…/report/blocks/visitor-advice-{presenter,block}.ts(x)` y `…/copy/visitor-advice-copy.ts`.
 - **Aceptación:** cada consejo declara la observación que lo activa; prueba negativa sin ella; ningún consejo afirma el efecto de una opción no probada; con RS-15 no sale ningún otro consejo, y el texto no menciona sanciones, multas, protección del navegador ni ejercicio de derechos; el enlace es un `a` normal, sin parámetros con datos del informe.
+- **Hecho:** `visitor-advice-presenter.ts` activa RS-15 con cualquier hallazgo `tracking_*` o `no_notice_unexempt_cookies_before_choice` acreditado y jurídico (decisión del usuario: «solo con incumplimiento acreditado»).
 
 ### RD-8. Vista «Transparencia»
 
@@ -153,10 +174,18 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **Aceptación:** la columna «No medido o incompleto» sigue apareciendo cuando hay huecos; reconocimiento visual asistido y su descargo breve se muestran junto a la observación que sustentan, no solo aquí; el resumen enlaza siempre a esta vista.
 - **Archivos:** `method-*`, `coverage-*`, `sources-*`, `score-basis-*`.
 
+### RD-14. Vista «Evidencias técnicas»
+
+- **Alcance:** una sola vista (R14) para quien quiere comprobar o reproducir: cookies y claves de almacenamiento, peticiones y dominios, cabeceras y TLS, huellas y referencias de evidencia, y horas de observación, por fase. Las tablas plegadas en las vistas de tema pasan aquí y cada tema enlaza a esta vista; hasta que exista, se quedan donde estén.
+- **No cambia:** solo se muestra lo que el informe ya publica (nunca valores, URLs completas ni nombres de claves no reconocidas). La fecha y las condiciones de medición siguen además junto a cada hallazgo y cada dato, y las referencias de evidencia siguen en «Normativa y procedimiento».
+- **Archivos:** nueva `…/report/views/evidence-*`, `public-audit-v2-routes.ts`, `browser-state-table.tsx`, `connection-security-evidence.ts`, `ui/responsive-table.*`, `scripts/lighthouse-targets.mjs`.
+- **Aceptación:** cada fila de `evidence` del informe aparece una vez; tablas sin desbordamiento a 390 px; secciones plegadas por tipo; sin datos, la vista no aparece en «Ver con detalle».
+- **Pruebas:** presentador (completitud y privacidad), componente y e2e de navegación.
+
 ### RD-13. Cierre visual y jerga
 
 - **Alcance:** retirar estilos y componentes sin uso, aplicar la identidad nueva a lo que quede (R11), revisar las fuentes en inglés (se muestran marcadas con `lang="en"` si son título oficial) y actualizar `doc/`.
-- **Aceptación:** sin SCSS ni componentes huérfanos; sin literales de color; recorrido completo de las ocho pantallas en 390 y 1440; Sonar local.
+- **Aceptación:** sin SCSS ni componentes huérfanos; sin literales de color; recorrido completo del resumen y las ocho vistas en 390 y 1440; Sonar local.
 
 ## 5. Dónde queda cada bloque actual
 
@@ -172,18 +201,20 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 | «Qué hacer» del titular | Se quita (R12); quedan las dos frases del dictamen 43 §12 en su tarjeta jurídica | RD-2 |
 | Hallazgos jurídicos, ausencia de aviso y su descargo | Resumen, sin plegar | RD-3 |
 | Normativa y procedimiento, con rectificación | Resumen, sin plegar, una vez | RD-3 |
-| Pendientes de confirmar, pistas de revisión y «antes de elegir no concluyente» | Resumen, tras «Lo que debes saber», sin cambios (P5) | — |
+| Pendientes de confirmar y pistas de revisión | La vista de su tema (R17); en el resumen hasta que exista | RD-5, RD-6, RD-10 |
+| «Antes de elegir no concluyente» (explica la falta de cifra) | Resumen, junto a la nota | RD-1 |
 | Notas por partes | Resumen | RD-4 |
 | Fichas de recuento y descargo de observación acotada | Método | RD-12 |
 | El aviso de cookies y etapa de consentimiento | Cookies y aviso | RD-5 |
 | Qué guarda tu navegador (antes y tras rechazar) | Cookies y aviso | RD-5 |
-| Opciones de interés legítimo | Cookies y aviso (P6) | RD-5 |
+| Opciones de interés legítimo | Cookies y aviso (R18) | RD-5 |
 | Datos y destinatarios | Con quién se conecta | RD-6 |
 | Transparencia | Transparencia | RD-8 |
 | Rendimiento | Velocidad | RD-9 |
 | Seguridad de la conexión y otros hechos acreditados | Seguridad | RD-10 |
 | Accesibilidad | Accesibilidad | RD-11 |
 | Cómo se formó la nota, cobertura, método, fuentes | Cómo lo medimos | RD-12 |
+| Tablas de evidencias, dominios uno a uno, cabeceras y TLS, huellas y horas | Evidencias técnicas | RD-14 |
 | «Analizar otra web», «Volver a analizar esta», aviso de informe existente | Resumen | — |
 | «Solicitar revisión o rectificación» | Pie del resumen y donde hoy figura | RD-1 |
 
@@ -202,7 +233,7 @@ Se copian a `textos-a-comprobar-por-el-abogado.md` con estos identificadores al 
 | RS-8 | Aún no puntúan: no cambian la nota |
 | RS-9 | Qué puedes hacer |
 | RS-10 | Además de aceptar o pagar, el aviso tenía la opción «Configurar». No comprobamos qué ocurre al usarla. |
-| RS-11 | Ver con detalle · Cookies y aviso · Con quién se conecta · Seguridad · Velocidad · Accesibilidad · Transparencia · Cómo lo medimos y sus límites |
+| RS-11 | Ver con detalle · Cookies y aviso · Con quién se conecta · Seguridad · Velocidad · Accesibilidad · Transparencia · Cómo lo medimos y sus límites · Evidencias técnicas |
 | RS-12 | Al entrar, sin tocar nada · A los {s} segundos apareció el aviso · Quién aparece antes de elegir |
 | RS-13 | Lo que restaría cuando esta parte puntúe (aún no cuenta) |
 | RS-14 | Todavía no puntúa |
@@ -224,23 +255,13 @@ Se copian a `textos-a-comprobar-por-el-abogado.md` con estos identificadores al 
 
 No se responden por inferencia. Hasta que se respondan vale el comportamiento indicado en las unidades.
 
-Para el abogado:
+Para el abogado (se consultarán más adelante, R19):
 
 - **P1.** ¿Puede el descargo de cada tarjeta jurídica mostrarse una sola vez para todas?
 - **P2.** ¿Puede desaparecer el distintivo «Observación completa; nota provisional» si la nota ya lleva «Provisional»?
 - **P4.** Un literal que pasa de la vista única a una vista de tema, sin plegar, ¿sigue contando como visible (dictámenes 18 y 43 §4)?
 - **P7.** El tope tras rechazar dice «continuaron instalándose o transmitiéndose», pero en talentoypersonas.com el hallazgo solo acredita que seguían presentes; además dice «Rechazar» y el botón era «Rechazar no esenciales». ¿Qué literal corresponde?
 - **P8.** ¿Puede ir RS-7 en el resumen sin el texto de condiciones de prueba de rendimiento (dictamen 18)?
+- **P12.** ¿Pueden quitarse las dos frases «Qué hacer» de los literales del dictamen 43 §12, puesto que el informe se dirige a quien visita?
 
-Para el usuario:
-
-- **P12.** ¿Pueden quitarse las dos frases «Qué hacer» de los literales del dictamen 43 §12, puesto que el informe se dirige a quien visita? (para el abogado)
-
-(P3 quedó respondida: R12.)
-- **P5.** Los pendientes de confirmar y las pistas de revisión, ¿se quedan en el resumen o pasan a una vista?
-- **P6.** ¿En qué vista va el interés legítimo?
-- **P13.** ¿Activan también RS-15 los envíos observados que no son un hallazgo acreditado (por ejemplo, peticiones a terceros antes de elegir)?
-
-(P9 quedó respondida: R13.)
-- **P10.** La lámina lista una vista «Evidencias técnicas» sin decir qué contiene. ¿Se crea, y con qué, o las evidencias quedan plegadas en cada tema?
-- **P11.** ¿Vale el orden de los hechos no jurídicos de RD-2 y que la velocidad entre solo con valoración «Mala»?
+Respondidas: P3 = R12, P5 = R17, P6 = R18, P9 = R13, P10 = R14, P11 = R15, P13 = R16. No quedan preguntas abiertas para el usuario.

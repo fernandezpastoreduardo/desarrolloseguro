@@ -1,4 +1,11 @@
 /** Copy del bloque «Seguridad de la conexión» (lámina UI-0 aprobada, bloque 130). */
+/** Frases del dictamen 52, palabra por palabra, por hallazgo acreditado (la de HSTS, tal como se publicaba: con su entradilla). */
+export const CONNECTION_FINDING_SENTENCES: Readonly<Record<string, string>> = {
+  security_header_hsts_absent: "El servidor no envía al navegador: HSTS (indica al navegador que use la conexión cifrada mientras la política sea válida).",
+  tls_certificate_not_verifiable: "El certificado no pudo validarse con una entidad de confianza reconocida.",
+  dns_no_public_address: "El nombre de la web apunta, en esta observación, a direcciones no accesibles desde Internet.",
+};
+
 export const CONNECTION_SECURITY_COPY = {
   id: "connection-security",
   eyebrow: "La conexión",

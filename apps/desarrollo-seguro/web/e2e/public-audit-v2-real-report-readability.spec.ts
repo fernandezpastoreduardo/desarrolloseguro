@@ -23,14 +23,17 @@ for (const [scheme, width] of [["light", 1280], ["dark", 390], ["light", 320]] a
       await expect(checks.getByRole("listitem")).toHaveCount(4);
       for (const row of await checks.getByRole("listitem").all()) await expect(row).toHaveAttribute("data-state", "measured");
       await expect(checks.getByText("Incompleto")).toHaveCount(0);
+      await expect(page.locator(".ds-dimension-summary__state").filter({ hasText: /^(Próximamente|Previsto)$/u })).toHaveCount(3);
+      await expect(page.getByRole("heading", { name: "Lo que debes saber" })).toBeVisible();
+      await expect(page.getByText(/Todas las fases se completaron/u)).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Fuentes" })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+      await page.getByRole("link", { name: "Cookies y aviso" }).click();
       // Nueve cookies distintas, no dieciocho: la captura de dos perfiles no se suma.
       const stats = page.getByRole("region", { name: /Qué guarda tu navegador/u }).first();
       await expect(stats.getByText("18")).toHaveCount(0);
-      await expect(page.locator(".ds-dimension-summary__state").filter({ hasText: /^(Próximamente|Previsto)$/u })).toHaveCount(3);
-      await expect(page.getByRole("heading", { name: "Lo más importante" })).toBeVisible();
-      await expect(page.getByText(/Todas las fases se completaron/u)).toHaveCount(0);
       await expect(page.getByText(/no forman parte de esta versión del informe/u)).toHaveCount(1);
-      await expect(page.getByRole("heading", { name: "Fuentes" })).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
 

@@ -7,6 +7,7 @@ import {
   reportWithStorageBeforeAndAfterReject,
 } from "./production-report-fixtures.js";
 import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
+import { showReportView } from "../../test-support/report-view-url.js";
 
 const show = (report: Parameters<typeof PublicAuditReportView>[0]["report"]) => render(<PublicAuditReportView report={report} />).container;
 const region = (name: string) => screen.getByRole("region", { name });
@@ -14,9 +15,10 @@ const LUNA = "El análisis asistido no forma parte de esta versión del informe 
 const TWO_FACTS = "Se han observado dos hechos diferenciados: determinadas tecnologías se instalaron o transmitieron antes de la elección y seguían presentes en el navegador después de seleccionar «Rechazar». La metodología evalúa ambos hechos por separado.";
 
 describe("textos de informes reales (LOTE4B)", () => {
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); showReportView("summary"); });
 
   it("aceptar y retirar, no ejecutados por diseño, no se presentan como fallo de esta vez", () => {
+    showReportView("cookies");
     const container = show(reportAsSeenInProduction());
     // Una sola línea en lugar de dos tarjetas «No medido»; no son un fallo de esta vez.
     for (const phase of ["accepted", "withdrawn"]) expect(container.querySelector(`.ds-consent-journey__phase[data-phase="${phase}"]`)).toBeNull();
@@ -34,6 +36,7 @@ describe("textos de informes reales (LOTE4B)", () => {
   });
 
   it("sin terceros con la captura observada: lo dice, no «No evaluable»", () => {
+    showReportView("conexiones");
     show(reportAsSeenInProduction());
     const block = region("Datos y destinatarios");
     expect(block).toHaveTextContent("No se observaron conexiones a terceros.");

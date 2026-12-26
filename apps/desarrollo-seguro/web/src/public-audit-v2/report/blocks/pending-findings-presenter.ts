@@ -33,9 +33,11 @@ function identifierProof(report: PublicAuditReport, evidenceRefs: readonly strin
 }
 
 /** Candidatos y pistas de Luna: ninguno forma parte de la puntuación. Sin ninguno, el bloque no se pinta. */
-export function selectPendingFindings(report: PublicAuditReport): PendingFindingsModel | null {
+export function selectPendingFindings(
+  report: PublicAuditReport, include: (topic: { findingCode: string } | { summaryCode: string }) => boolean = () => true,
+): PendingFindingsModel | null {
   const candidates = report.findings
-    .filter(({ status }) => status === "candidate")
+    .filter((finding) => finding.status === "candidate" && include({ findingCode: finding.findingCode }))
     .map((finding): PendingCandidateModel => {
       const copy = resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions,
         "evidence" in report && isPublicAuditAttemptedOnlyFindingV1(finding, report.evidence));
@@ -50,7 +52,7 @@ export function selectPendingFindings(report: PublicAuditReport): PendingFinding
           : null,
       };
     });
-  const hints = ("modelAdvisories" in report ? report.modelAdvisories : []).map((advisory): ReviewHintModel => {
+  const hints = ("modelAdvisories" in report ? report.modelAdvisories : []).filter(({ summaryCode }) => include({ summaryCode })).map((advisory): ReviewHintModel => {
     const copy = resolvePublicAuditModelAdvisoryCopyV2(advisory.summaryCode);
     return {
       advisoryRef: advisory.advisoryRef,

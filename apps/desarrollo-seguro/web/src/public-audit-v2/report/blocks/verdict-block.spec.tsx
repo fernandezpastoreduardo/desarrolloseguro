@@ -71,7 +71,8 @@ describe("Cabecera y veredicto del informe", () => {
 
   it("no pinta anclas, barra de secciones, cabecera ni pie propios", () => {
     const { container } = render(<PublicAuditReportView report={publicAuditReportV2Fixture("browser-state")} />);
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    // La única navegación es «Ver con detalle», que lleva a vistas y no a anclas.
+    expect(screen.getAllByRole("navigation").map((nav) => nav.getAttribute("aria-labelledby"))).toEqual(["ds-report-views-title"]);
     // Los `<header>` de cada ReportBlock (dentro de su `<section>`) son cabeceras de bloque, no la del sitio.
     const siteHeaders = [...container.querySelectorAll("header")]
       .filter((header) => !header.classList.contains("ds-report-block__header") && header.closest("section") === null);
@@ -103,13 +104,13 @@ describe("Cabecera y veredicto del informe", () => {
     expect(container.querySelector(".ds-verdict__text h3")).not.toBeNull();
   });
 
-  it("«accredited_findings» no pinta la frase vacía «Hallazgos acreditados»: lo sustituye «Lo más importante»", () => {
+  it("«accredited_findings» no pinta la frase vacía «Hallazgos acreditados»: lo sustituye «Lo que debes saber»", () => {
     const report = publicAuditReportV2Fixture("complete");
     expect(report.summaryCode).toBe("accredited_findings");
     expect(selectVerdict(report).summary).toBeNull();
     render(<PublicAuditReportView report={report} />);
     expect(screen.queryByText("El informe incluye hechos respaldados por la evidencia publicada.")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Lo más importante" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Lo que debes saber" })).toBeInTheDocument();
   });
 
   // Todos los informes publicados (V1 y V2, con o sin nota) analizaron solo la portada: el aviso no depende de ningún dato.

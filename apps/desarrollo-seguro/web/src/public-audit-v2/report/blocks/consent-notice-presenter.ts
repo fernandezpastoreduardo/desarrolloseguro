@@ -24,7 +24,7 @@ export function buildConsentNoticeModel(report: Report): ConsentNoticeModel | nu
 }
 
 /** El botón sustituto de «Rechazar» y lo observado después. Si se pulsó «rechazar», lo cuentan las fases. */
-function choiceSentences(report: Report): string[] {
+export function choiceSentences(report: Report): string[] {
   const choice = "consentChoice" in report ? report.consentChoice : undefined;
   if (choice === undefined || choice.buttonLabel === null || !choice.trackingObserved) return [];
   const observed = CONSENT_EQUIVALENT_CHOICE_COPY.observed(choice.buttonLabel);

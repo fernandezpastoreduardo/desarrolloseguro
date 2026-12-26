@@ -4,11 +4,10 @@
   margin-top: tk.$space-m;
 
   &__title {
-    margin: 0 0 tk.$space-3xs;
+    margin: 0 0 tk.$space-xs;
     font-size: tk.$type-h3;
   }
 
-  &__intro,
   &__nothing,
   &__more {
     margin: 0 0 tk.$space-xs;
@@ -25,11 +24,17 @@
   }
 
   &__item {
+    display: flex;
+    gap: tk.$space-xs;
     padding: tk.$space-s;
     border: 1px solid var(--ds-border);
-    border-left-width: 4px;
     border-radius: tk.$radius-card * 0.75;
     background: var(--ds-surface);
+
+    > div {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
 
     h4 {
       margin: 0 0 tk.$space-3xs;
@@ -40,31 +45,10 @@
       margin: 0 0 tk.$space-3xs;
     }
 
-    &[data-severity="grave"],
-    &[data-severity="critical"] {
-      border-left-color: var(--ds-danger);
-    }
-
-    &[data-severity="moderate"] {
-      border-left-color: var(--ds-accent);
-    }
-  }
-
-  &__notes {
-    padding: tk.$space-s;
-    border: 1px dashed var(--ds-border);
-    border-radius: tk.$radius-card * 0.75;
-
-    h4 {
-      margin: 0 0 tk.$space-3xs;
-      font-size: tk.$type-body;
-    }
-
-    ul {
-      display: grid;
-      gap: tk.$space-3xs;
-      margin: 0;
-      padding-left: tk.$space-s;
+    .ds-pictogram {
+      flex: none;
+      width: 3rem;
+      height: auto;
     }
   }
 

@@ -1,0 +1,109 @@
+@use "../../styles/report-tokens" as tk;
+
+.ds-report-views {
+  grid-column: 1 / -1;
+
+  ul {
+    display: grid;
+    gap: tk.$space-xs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__link {
+    display: flex;
+    gap: tk.$space-xs;
+    min-height: 44px;
+    padding: tk.$space-xs tk.$space-s;
+    align-items: center;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-card;
+    background: var(--ds-surface);
+    font-weight: 600;
+    text-decoration: none;
+
+    .ds-pictogram {
+      flex: none;
+      width: 3rem;
+      height: auto;
+    }
+
+    span:last-child {
+      margin-left: auto;
+    }
+  }
+}
+
+.ds-report-view-header {
+  margin-bottom: tk.$space-s;
+
+  &__back {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    font-weight: 600;
+  }
+
+  &__intro {
+    margin: tk.$space-s 0 0;
+    font-size: tk.$type-lead;
+  }
+
+  > div {
+    display: flex;
+    gap: tk.$space-s;
+    align-items: center;
+
+    .ds-pictogram {
+      flex: none;
+      width: 3.5rem;
+      height: auto;
+    }
+
+    h1 {
+      min-width: 0;
+      margin: 0;
+    }
+  }
+}
+
+// Recorrido de una vista: cada paso lleva su número y el momento en que se observó.
+.ds-report-view-steps {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: tk.$space-s;
+  margin: 0;
+  padding: 0;
+  counter-reset: ds-step;
+  list-style: none;
+
+  > li {
+    min-width: 0;
+    counter-increment: ds-step;
+  }
+
+  > li.ds-report-view-steps__extra {
+    counter-increment: none;
+  }
+
+  &__label {
+    display: flex;
+    gap: tk.$space-xs;
+    margin: 0 0 tk.$space-xs;
+    align-items: center;
+    font-weight: 700;
+
+    &::before {
+      content: counter(ds-step);
+      display: grid;
+      flex: none;
+      width: 2rem;
+      height: 2rem;
+      place-items: center;
+      border: 2px solid var(--ds-accent);
+      border-radius: 50%;
+      color: var(--ds-accent);
+    }
+  }
+}

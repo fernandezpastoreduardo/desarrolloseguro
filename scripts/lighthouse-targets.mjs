@@ -24,6 +24,9 @@ export function lighthouseTargets({ staticSiteGate = resolveStaticSiteGate() } =
     // Informe V2 con API simulada. Fue informativo (excepción del desarrollador de 2026-12-19, 95-96 en móvil)
     // hasta UI-21, que recortó lo que se descarga antes del primer pintado (ver lighthouse-laboratory.md).
     { label: "v2-report", path: `/app/v2/?audit-report=${LIGHTHOUSE_REPORT_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}`, gate: GATE_BLOCKING },
+    // Vistas de tema del informe (RD-5 en adelante).
+    { label: "v2-report-cookies", path: `/app/v2/?audit-report=${LIGHTHOUSE_REPORT_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}&audit-view=cookies`, gate: GATE_BLOCKING },
+    { label: "v2-report-conexiones", path: `/app/v2/?audit-report=${LIGHTHOUSE_REPORT_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}&audit-view=conexiones`, gate: GATE_BLOCKING },
     // Vista de progreso con URL propia (UI-9a).
     { label: "v2-progress", path: `/app/v2/?audit-job=${LIGHTHOUSE_JOB_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}`, gate: GATE_BLOCKING },
     { label: "home", path: "/desarrollo-seguro/", gate: staticSiteGate },

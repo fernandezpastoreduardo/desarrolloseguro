@@ -75,6 +75,15 @@
   padding: 48px 0 64px;
 }
 
+// Una vista de tema es una sola columna de lectura: las tablas quedan apiladas en lugar de partir palabras.
+.ds-audit-report__main:not([data-view="summary"]) {
+  max-width: 42rem;
+
+  .ds-audit-report__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .ds-audit-report__muted {
   color: var(--ds-text-muted);
 }

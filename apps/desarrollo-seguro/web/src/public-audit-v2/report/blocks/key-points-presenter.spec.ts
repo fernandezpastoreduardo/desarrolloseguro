@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
 import { KEY_POINTS_COPY } from "../../copy/key-points-copy.js";
+import { TRANSPARENCY_COPY, TRANSPARENCY_SIGNAL_TEXTS } from "../../copy/transparency-copy.js";
 import { selectPlainFindingText } from "./finding-plain-text.js";
 import { selectKeyPoints } from "./key-points-presenter.js";
 
@@ -11,147 +12,137 @@ const finding = (findingCode: string, severity: Finding["severity"], classificat
   ...publicAuditReportV2Fixture("complete").findings[0]!,
   findingId: `00000000-0000-4000-8000-00000000000${n}`, findingCode, severity, classification, status: "accredited",
 }) as Finding;
+const legal = (n: number) => finding("tracking_storage_before_choice", "grave", "legal", n);
+const technical = (n: number) => finding("tls_certificate_expired", "grave", "technical", n);
 
-const withFindings = (findings: Finding[], mode: "complete" | "incomplete" = "complete"): Report =>
-  ({ ...publicAuditReportV2Fixture(mode), findings }) as Report;
+/** Informe sin peticiones ni mediciones propias de la fixture: cada caso añade solo lo suyo. */
+const withFindings = (findings: Finding[], extra: object = {}, mode: "complete" | "incomplete" = "complete"): Report =>
+  ({ ...publicAuditReportV2Fixture(mode), findings, evidence: [], consentStage: undefined, ...extra }) as unknown as Report;
 
-describe("selectKeyPoints", () => {
-  it("groups the missing headers in one point and sorts the most serious first", () => {
+const request = (n: number, providerId: string | null, outcome = "completed") => ({
+  evidenceRef: `00000000-0000-4000-8000-0000000000${10 + n}`, phase: "before_consent", type: "third_party_request",
+  hostname: `h${n}.example`, outcome,
+  recognition: providerId === null ? null : { origin: "curated", providerId, category: "analytics" },
+});
+const pay = { consentNotice: { options: ["accept", "configure", "pay"], declaredPartners: 889 } };
+const lcp = (lcpMs: number, status = "measured") => ({ performanceMeasurements: [{ profile: "mobile", status, metrics: { lcpMs } }] });
+const ids = (report: Report) => selectKeyPoints(report).points.map(({ id }) => id);
+
+describe("selectKeyPoints: tope y orden (RD-2)", () => {
+  const busy = { ...pay, evidence: [request(1, "google-analytics")], ...lcp(6000) };
+
+  it.each([
+    [0, ["paid-reject", "third-party-requests", "partners", "00000000-0000-4000-8000-000000000009"]],
+    [2, ["paid-reject", "third-party-requests"]],
+    [3, ["paid-reject"]],
+    [5, []],
+  ])("con %i jurídicos deja los demás hechos hasta un total de cuatro", (count, expected) => {
+    const legals = Array.from({ length: count }, (_, index) => legal(index + 1));
+    expect(ids(withFindings([...legals, technical(9)], busy))).toEqual(expected);
+  });
+
+  it("la velocidad entra al final y solo si ya se valora «Mala»", () => {
+    expect(selectKeyPoints(withFindings([], lcp(6240))).points[0]!.sentences)
+      .toEqual(["En un móvil de prueba, lo principal de la página tardó 6,2 segundos en verse."]);
+    expect(ids(withFindings([], lcp(3000)))).toEqual([]);
+    expect(ids(withFindings([], lcp(9000, "not_measured_failed")))).toEqual([]);
+  });
+
+  it("agrupa las cabeceras en un punto, ordena por gravedad y no enseña siglas ni «Qué hacer»", () => {
     const model = selectKeyPoints(withFindings([
       finding("security_header_hsts_absent", "moderate", "technical", 1),
       finding("security_header_nosniff_absent", "low", "technical", 2),
-      finding("tls_certificate_expired", "grave", "technical", 3),
+      technical(3),
     ]));
-    expect(model.points.map(({ id }) => id)).toEqual(["00000000-0000-4000-8000-000000000003", "security-headers"]);
-    expect(model.points[0]).toMatchObject({ tag: "Hallazgo técnico", severity: "grave" });
-    expect(model.points[1]).toMatchObject({ tag: "Hallazgo técnico", title: "Faltan 2 protecciones de seguridad en la web" });
-    expect(model.points[1]!.todo).toMatch(/administre el servidor/u);
+    expect(model.points.map(({ title }) => title)).toEqual([
+      "El certificado de la conexión cifrada está caducado", "Faltan 2 protecciones de seguridad en la web",
+    ]);
+    expect(model.points.every(({ tag, sentences }) => tag === "Hallazgo técnico" && sentences.length === 0)).toBe(true);
+    expect(JSON.stringify(model)).not.toMatch(/HSTS|nosniff|infracci|sanci|multa|jurídic|administre/iu);
   });
 
-  it("shows at most three points and counts the rest", () => {
-    const model = selectKeyPoints(withFindings([
-      finding("tls_certificate_expired", "grave", "technical", 1),
-      finding("https_redirect_missing", "moderate", "technical", 2),
-      finding("http_server_error", "moderate", "technical", 3),
-      finding("dns_no_public_address", "low", "technical", 4),
-      finding("security_header_hsts_absent", "low", "technical", 5),
-    ]));
-    expect(model.points).toHaveLength(3);
-    expect(model.omitted).toBe(2);
+  it("una cabecera presente que no protege no «falta» (H2)", () => {
+    const evidenceRef = "00000000-0000-4000-8000-0000000000e1";
+    const headers = { evidenceRef, type: "headers", cspPresent: true, cspDirectives: "frame-ancestors", csp: false };
+    const csp = { ...finding("security_header_csp_absent", "moderate", "technical", 1), evidenceRefs: [evidenceRef] } as Finding;
+    const title = (findings: Finding[]) => selectKeyPoints(withFindings(findings, { evidence: [headers] })).points[0]!.title;
+    expect(title([csp])).toBe("Una protección de seguridad de la web no es suficiente");
+    expect(title([csp, finding("security_header_nosniff_absent", "low", "technical", 2)]))
+      .toBe("Hay 2 protecciones de seguridad que revisar en la web");
+    expect(title([finding("security_header_nosniff_absent", "low", "technical", 2)])).toBe("Falta una protección de seguridad en la web");
   });
 
-  it("with a complete observation but unevaluated parts it does not say there is nothing to fix", () => {
+  it("cuenta los técnicos que no caben solo cuando salió alguno", () => {
+    const five = [technical(1), finding("https_redirect_missing", "moderate", "technical", 2),
+      finding("http_server_error", "moderate", "technical", 3), finding("dns_no_public_address", "low", "technical", 4),
+      finding("security_header_hsts_absent", "low", "technical", 5)];
+    expect(selectKeyPoints(withFindings(five))).toMatchObject({ omitted: 1 });
+    expect(selectKeyPoints(withFindings([legal(1), legal(2), legal(3), legal(4), technical(9)])).omitted).toBe(0);
+  });
+});
+
+describe("selectKeyPoints: hechos sin hallazgo", () => {
+  it("peticiones a terceros: recuento, proveedores de catálogo y orden observado", () => {
+    const report = withFindings([], {
+      evidence: [request(1, "google-analytics"), request(2, null), request(3, null, "failed")],
+      consentNotice: { options: ["accept", "reject"], trackingOrder: "no_tracking_cookies" },
+    });
+    expect(selectKeyPoints(report).points[0]!.sentences).toEqual([
+      "Antes de elegir, el navegador de prueba intentó hacer 3 peticiones a terceros.",
+      "Identificamos el proveedor de 1: Google Analytics (analítica). Del resto no indicamos proveedor ni finalidad.",
+      "No vimos cookies de seguimiento al entrar.",
+    ]);
+  });
+
+  it("sin proveedor de catálogo no identifica ni habla del resto", () => {
+    expect(selectKeyPoints(withFindings([], { evidence: [request(1, null)] })).points[0]!.sentences)
+      .toEqual(["Antes de elegir, el navegador de prueba hizo 1 petición a terceros."]);
+  });
+
+  it("pago para rechazar (dictamen 53) y socios declarados desde 251, sin lenguaje de incumplimiento", () => {
+    const points = selectKeyPoints(withFindings([], pay)).points;
+    expect(points.map(({ title }) => title)).toEqual([KEY_POINTS_COPY.paidRejectTitle, KEY_POINTS_COPY.partnersTitle]);
+    expect(points[0]!.sentences).toEqual([TRANSPARENCY_SIGNAL_TEXTS["TR-B4"]]);
+    expect(points[1]!.sentences).toEqual([TRANSPARENCY_COPY.partnerStatement(889)]);
+    expect(JSON.stringify(points)).not.toMatch(/incumpl|infracci/iu);
+    expect(ids(withFindings([], { consentNotice: { options: ["accept", "reject", "pay"], declaredPartners: 250 } }))).toEqual([]);
+  });
+
+  it("botón sustituto de «Rechazar»: se dice salvo que ya lo diga la nota bajo la cifra o un hallazgo", () => {
+    const choice = { consentChoice: { choice: "necessary_only", buttonLabel: "Solo necesarias", trackingObserved: true } };
+    expect(ids(withFindings([], choice))).toEqual(["substitute-reject"]);
+    expect(selectKeyPoints(withFindings([], choice), true).points).toEqual([]);
+    expect(ids(withFindings([finding("tracking_storage_persists_after_reject", "grave", "legal", 1)], choice))).toEqual([]);
+  });
+
+  it("sin aviso exigible repite el párrafo de la etapa de consentimiento", () => {
+    const stage = { consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" } };
+    expect(selectKeyPoints(withFindings([], stage)).points[0]!.sentences[0])
+      .toMatch(/^Durante las dos cargas independientes realizadas no se han identificado tecnologías sujetas/u);
+  });
+});
+
+describe("selectKeyPoints: sin hallazgos acreditados", () => {
+  it("lo dice, completo o no, aunque haya otros hechos", () => {
+    expect(selectKeyPoints(withFindings([])).nothing).toMatch(/^Sin hallazgos acreditados\./u);
+    expect(selectKeyPoints(withFindings([], pay)).nothing).toMatch(/^Sin hallazgos acreditados\./u);
+    expect(selectKeyPoints(withFindings([], {}, "incomplete")).nothing).toMatch(/partes que no se pudieron comprobar/iu);
+    expect(selectKeyPoints(withFindings([legal(1)])).nothing).toBeNull();
+  });
+
+  it("con partes sin evaluar no dice que no haya nada que corregir", () => {
     const base = publicAuditReportV2Fixture("complete");
-    const single = (score: object) => ({ ...base, findings: [], score: { ...base.score, ...score } }) as unknown as Report;
+    const single = (score: object) => withFindings([], { score: { ...base.score, ...score } });
     for (const score of [
       { state: "not_evaluable", value: null },
       { state: "scored", value: 90, provisional: true },
       { state: "scored", value: 100, provisional: false, dimensions: { privacy: { status: "scored", score: 100 }, legal: { status: "not_evaluated" } } },
     ]) {
-      const { nothing } = selectKeyPoints(single(score));
-      expect(nothing).toMatch(/partes sin evaluar/iu);
-      expect(nothing).not.toMatch(/Sin hallazgos acreditados/u);
+      expect(selectKeyPoints(single(score)).nothing).toMatch(/partes sin evaluar/iu);
     }
-    const done = selectKeyPoints(single({ state: "scored", value: 100, provisional: false, dimensions: { privacy: { status: "scored", score: 100 }, legal: { status: "scored", score: 100 } } }));
-    expect(done.nothing).toMatch(/^Sin hallazgos acreditados\./u);
-    const zeroWeight = selectKeyPoints(single({ state: "scored", value: 100, provisional: false, dimensions: {
-      privacy: { status: "scored", score: 100 }, legal: { status: "scored", score: 100 }, performance: { status: "scored", score: 100 }, security: { status: "scored", score: 100 },
-      transparency: { status: "not_evaluated" }, accessibility: { status: "not_evaluated" },
-    } }));
-    expect(zeroWeight.nothing).toMatch(/^Sin hallazgos acreditados\./u);
-  });
-
-  it("never uses sanction words or calls technical facts legal", () => {
-    const model = selectKeyPoints(withFindings([finding("tls_certificate_expired", "grave", "technical", 1), finding("security_header_csp_absent", "moderate", "technical", 2)]));
-    const text = JSON.stringify(model);
-    expect(text).not.toMatch(/infracci|sanci|multa|jurídic/iu);
-  });
-
-  it("leaves the accredited legal findings to their full card and never says there is nothing", () => {
-    const alone = selectKeyPoints(withFindings([finding("tracking_storage_before_choice", "grave", "legal", 1)]));
-    expect(alone.points).toEqual([]);
-    expect(alone.nothing).toBeNull();
-    const mixed = selectKeyPoints(withFindings([
-      finding("tracking_storage_before_choice", "grave", "legal", 1), finding("tls_certificate_expired", "grave", "technical", 2),
-    ]));
-    expect(mixed.points.map(({ tag }) => tag)).toEqual(["Hallazgo técnico"]);
-    expect(mixed.omitted).toBe(0);
-  });
-
-  it("says so when there is nothing accredited, complete or not", () => {
-    expect(selectKeyPoints(withFindings([])).nothing).toMatch(/Sin hallazgos acreditados/u);
-    expect(selectKeyPoints(withFindings([], "incomplete")).nothing).toMatch(/partes que no se pudieron comprobar/iu);
-  });
-});
-
-describe("selectKeyPoints: textos del dictamen 52", () => {
-  it("dictamen 52: entradilla, HSTS, certificado no verificable y DNS", () => {
-    const base = finding("security_header_hsts_absent", "grave", "technical", 1);
-    const happens = (code: string) => selectKeyPoints(withFindings([{ ...base, findingCode: code } as Finding])).points[0]!.happens;
-    expect(KEY_POINTS_COPY.intro).toBe("Lo primero que conviene mirar, según el orden de la metodología.");
-    expect(happens("security_header_hsts_absent")).toContain("HSTS (indica al navegador que use la conexión cifrada mientras la política sea válida)");
-    expect(happens("tls_certificate_not_verifiable")).toBe("El certificado no pudo validarse con una entidad de confianza reconocida.");
-    expect(happens("dns_no_public_address")).toBe("El nombre de la web apunta, en esta observación, a direcciones no accesibles desde Internet.");
-  });
-});
-
-describe("selectKeyPoints: Transparencia arriba", () => {
-  const withNotice = (notice: object, findings: Finding[] = []): Report => ({
-    ...withFindings(findings), consentNotice: { options: ["accept", "configure", "pay"], ...notice },
-  }) as unknown as Report;
-
-  it("sube el pago para rechazar y los socios declarados sin convertirlos en hallazgo", () => {
-    const model = selectKeyPoints(withNotice({ declaredPartners: 889 }, [finding("security_header_hsts_absent", "low", "technical", 1)]));
-    expect(model.notes.map(({ id }) => id)).toEqual(["paid-reject", "partners"]);
-    expect(model.notes[1]!.text).toContain("889 socios");
-    expect(model.points).toHaveLength(1);
-    expect(model.omitted).toBe(0);
-    expect(JSON.stringify(model.notes)).not.toMatch(/incumpl|infracci/iu);
-  });
-
-  it("no sube nada con rechazo disponible y pocos socios", () => {
-    expect(selectKeyPoints(withNotice({ options: ["accept", "reject", "pay"], declaredPartners: 250 })).notes).toEqual([]);
-    expect(selectKeyPoints(withFindings([])).notes).toEqual([]);
-  });
-
-  it("una política de contenido que existe pero no protege no se presenta como no enviada (H2)", () => {
-    const base = publicAuditReportV2Fixture("complete");
-    const evidenceRef = "00000000-0000-4000-8000-0000000000e1";
-    const headers = { evidenceRef, type: "headers", cspPresent: true, cspDirectives: "frame-ancestors", csp: false };
-    const csp = { ...finding("security_header_csp_absent", "moderate", "technical", 1), evidenceRefs: [evidenceRef] } as Finding;
-    const select = (findings: Finding[]) =>
-      selectKeyPoints({ ...base, findings, evidence: [headers] } as unknown as Report).points[0]!.happens;
-
-    const onlyCsp = select([csp]);
-    expect(onlyCsp).not.toContain("no envía");
-    expect(onlyCsp).toContain("Sí existe una cabecera Content-Security-Policy, pero solo define:");
-    expect(onlyCsp).toContain("frame-ancestors");
-
-    const both = select([csp, finding("security_header_nosniff_absent", "low", "technical", 2)]);
-    expect(both).toContain("El servidor no envía al navegador: nosniff");
-    expect(both).not.toContain("política de contenido (");
-    expect(both).toContain("Sí existe una cabecera Content-Security-Policy");
-  });
-
-  it("con la cabecera presente que no protege, ni el título dice que falta ni la acción que se añade (H2)", () => {
-    const base = publicAuditReportV2Fixture("complete");
-    const evidenceRef = "00000000-0000-4000-8000-0000000000e1";
-    const headers = { evidenceRef, type: "headers", cspPresent: true, cspDirectives: "frame-ancestors", csp: false };
-    const csp = { ...finding("security_header_csp_absent", "moderate", "technical", 1), evidenceRefs: [evidenceRef] } as Finding;
-    const select = (findings: Finding[]) =>
-      selectKeyPoints({ ...base, findings, evidence: [headers] } as unknown as Report).points[0]!;
-
-    const only = select([csp]);
-    expect(only.title).toBe("Una protección de seguridad de la web no es suficiente");
-    expect(only.todo).not.toContain("añade");
-
-    const mixed = select([csp, finding("security_header_nosniff_absent", "low", "technical", 2)]);
-    expect(mixed.title).toBe("Hay 2 protecciones de seguridad que revisar en la web");
-    expect(mixed.todo).toContain("añade las que faltan y corrige las que no bastan");
-
-    const absent = select([finding("security_header_nosniff_absent", "low", "technical", 2)]);
-    expect(absent.title).toBe("Falta una protección de seguridad en la web");
-    expect(absent.todo).toContain("las añade");
+    expect(selectKeyPoints(single({ state: "scored", value: 100, provisional: false, dimensions: {
+      privacy: { status: "scored", score: 100 }, transparency: { status: "not_evaluated" }, accessibility: { status: "not_evaluated" },
+    } })).nothing).toMatch(/^Sin hallazgos acreditados\./u);
   });
 });
 

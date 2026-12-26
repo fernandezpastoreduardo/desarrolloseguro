@@ -38,24 +38,25 @@ for (const { width, height } of VIEWPORTS) {
       // Se sustituye el host en todo el informe para que siga siendo coherente y pase el parser del contrato.
       const report: unknown = JSON.parse(JSON.stringify(publicAuditReportV2Fixture("browser-state")).replaceAll("example.org", HOST));
       await page.route(`${API}/reports/${REPORT}`, (route) => route.fulfill({ json: report }));
-      await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
-      await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
-      await expect(page.locator(".ds-audit-report__columns:not([aria-busy])")).toBeVisible();
-      await page.evaluate(async () => {
-        document.querySelectorAll("details").forEach((details) => { details.open = true; });
-        await document.fonts.ready;
-      });
-      await expect(page.locator(".ds-fact__meta").first()).toBeVisible();
-      await expect(page.locator(".ds-responsive-table__table").first()).toBeVisible();
-
-      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      expect.soft(await splitWords(page, ".ds-fact__meta")).toEqual([]);
-      expect.soft(await splitWords(page, ".ds-responsive-table__table")).toEqual([]);
-      // Ninguna tabla se sale de su columna.
-      expect.soft(await page.evaluate(() => [...document.querySelectorAll(".ds-responsive-table__table")]
-        .filter((table) => table.getBoundingClientRect().right > table.parentElement!.getBoundingClientRect().right + 0.5).length)).toBe(0);
+      // El resumen y cada vista de tema, con sus plegables abiertos.
       const shotsDir = process.env.DS_E2E_SHOTS_DIR;
-      if (shotsDir) await page.screenshot({ path: `${shotsDir}/layout-${width}-${colorScheme}.png`, fullPage: true, animations: "disabled" });
+      for (const [view, proof] of [["", ".ds-fact__meta"], ["cookies", ".ds-responsive-table__table"], ["conexiones", ".ds-connection-groups"]] as const) {
+        await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}${view ? `&audit-view=${view}` : ""}`);
+        await expect(page.locator(".ds-audit-report__columns:not([aria-busy])")).toBeVisible();
+        await page.evaluate(async () => {
+          document.querySelectorAll("details").forEach((details) => { details.open = true; });
+          await document.fonts.ready;
+        });
+        await expect(page.locator(proof).first()).toBeVisible();
+
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        expect.soft(await splitWords(page, ".ds-fact__meta")).toEqual([]);
+        expect.soft(await splitWords(page, ".ds-responsive-table__table")).toEqual([]);
+        // Ninguna tabla se sale de su columna.
+        expect.soft(await page.evaluate(() => [...document.querySelectorAll(".ds-responsive-table__table")]
+          .filter((table) => table.getBoundingClientRect().right > table.parentElement!.getBoundingClientRect().right + 0.5).length)).toBe(0);
+        if (shotsDir) await page.screenshot({ path: `${shotsDir}/layout-${view || "resumen"}-${width}-${colorScheme}.png`, fullPage: true, animations: "disabled" });
+      }
       await context.close();
     });
   }

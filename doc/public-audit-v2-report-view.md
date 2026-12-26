@@ -116,6 +116,14 @@ cuando el fallo impide concluir y el literal de la causa no la incluye ya, y «D
 «Reintentar» pide un análisis nuevo del mismo dominio y abre su seguimiento; nunca se reintenta solo. Especificación:
 `agentic-guidelines/desarrollo-seguro/public-audit-v2-failure-categories.md`, sección 9.
 
+## Vistas por tema
+
+La página del informe es un resumen; en «Ver con detalle» se abre cada tema en su propia vista, con la misma dirección más `audit-view=<tema>`. «Atrás» y recargar funcionan y no se vuelve a pedir el informe. **Cookies y aviso** (`cookies`) recorre en pasos lo observado al entrar, el aviso y lo observado tras rechazar, con las opciones de interés legítimo y los pendientes de ese tema.
+
+**Con quién se conecta** (`conexiones`) dice a cuántos dominios de terceros se conectó el navegador, los agrupa por el servicio que reconoce el catálogo (el resto figura como no identificado; no se deduce por el nombre) y deja la lista dominio a dominio plegada.
+
+Si la web declara qué datos recoge, el resumen lo destaca como Transparencia tras los hallazgos jurídicos (hoy el motor no publica ese dato y no se ve nada).
+
 ## Lo que se ve arriba
 
-Bajo la nota y los hallazgos jurídicos, «Lo más importante» resume hasta tres hechos acreditados no jurídicos. Aparte, como información de transparencia que no cambia la nota, indica si para rechazar en el primer paso hay que pagar y cuántos socios declara el aviso cuando son más de 250. El contador «Comprobaciones sin medir» incluye las comprobaciones de la nota que no se pudieron hacer, y en «Notas por partes» se explica cuáles (salvo la frase que ya esté dicha bajo la nota). Si para rechazar en el primer paso hay que pagar, «Privacidad» solo tiene nota si hay algo que restar de lo observado antes de elegir (si no, «Sin nota»), la nota queda provisional y se dice que el comportamiento posterior al rechazo no se pudo comprobar.
+Bajo la nota y los hallazgos jurídicos, «Lo que debes saber» da una tarjeta corta por hecho, hasta un total de cuatro contando los jurídicos (que salen todos aunque lo superen y tienen su propia tarjeta). Orden: pagar o usar otro botón para rechazar; que no se exigía aviso; peticiones a terceros antes de elegir; más de 250 socios declarados; hallazgos técnicos (las cabeceras juntas, sin siglas); y el tiempo del contenido principal en móvil cuando se valora «Mala». El informe se dirige a quien visita: no trae consejos para el titular, salvo las dos frases «Qué hacer» de los literales aprobados. El contador «Comprobaciones sin medir» incluye las comprobaciones de la nota que no se pudieron hacer, y en «Notas por partes» se explica cuáles (salvo la frase que ya esté dicha bajo la nota). Si para rechazar en el primer paso hay que pagar, «Privacidad» solo tiene nota si hay algo que restar de lo observado antes de elegir (si no, «Sin nota»), la nota queda provisional y se dice que el comportamiento posterior al rechazo no se pudo comprobar.
