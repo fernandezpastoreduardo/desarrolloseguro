@@ -38,6 +38,7 @@ const [compose, nginx, postgresHba, dockerfile, caddyFragment, workflow, auditLa
   readFile(".github/workflows/ci.yml", "utf8"),
   readFile("scripts/run-development-security-public-audit-lab-01.sh", "utf8"),
 ]);
+const auditLab4 = await readFile("scripts/run-development-security-public-audit-lab-04.sh", "utf8");
 const sandboxVerifier = await readFile(
   "scripts/verify-executor-sandbox.sh",
   "utf8",
@@ -56,8 +57,9 @@ function serviceBlock(serviceName) {
 
 const database = serviceBlock("development-security-database");
 
-// Límite de logs json-file (agentic-guidelines/desarrollo-seguro/ops-compose-log-limits.md). La BD queda fuera:
-// su límite lo pone la ventana manual, porque cambiar su bloque la haría recreable fuera de ella.
+// Registros en journald (agentic-guidelines/desarrollo-seguro/ops-compose-log-limits.md): su límite de edad es el del
+// journal del host. La BD queda fuera del compose base: la pasa la ventana manual, porque cambiar su bloque la haría
+// recreable fuera de ella. La variable solo existe para laboratorios sin journald; el despliegue la fija.
 const DATABASE_SERVICE = "development-security-database";
 const serviceNames = [
   ...compose.slice(compose.search(/^services:$/mu),compose.indexOf("\nnetworks:\n"))
@@ -66,13 +68,20 @@ const serviceNames = [
 assert.ok(serviceNames.length >= 10, "Compose services must be discovered for the log limit policy");
 assert.match(
   compose,
-  /^x-ds-logging: &ds-logging\n  driver: json-file\n  options:\n    max-size: "50m"\n    max-file: "5"$/mu,
-  "Compose must define the shared json-file log limit once",
+  /^x-ds-logging: &ds-logging\n  driver: \$\{DEVELOPMENT_SECURITY_LOG_DRIVER:-journald\}\n\n/mu,
+  "Compose must define the shared journald driver once, without json-file options",
 );
+assert.doesNotMatch(compose, /max-size|max-file|driver: json-file/u);
+const databaseOverride = await readFile("docker/log-rotation/compose.db-logging.yaml", "utf8");
+assert.match(databaseOverride, /^    logging:\n      driver: journald$/mu, "the window moves the database to journald");
+assert.doesNotMatch(databaseOverride, /max-size|max-file|json-file|\$\{/u);
+const deployScript = await readFile("scripts/deploy-development-security-analysis.sh", "utf8");
+assert.match(deployScript, /^export DEVELOPMENT_SECURITY_LOG_DRIVER=journald$/mu, "production never inherits another driver");
+assert.match(auditLab4, /^export DEVELOPMENT_SECURITY_LOG_DRIVER=json-file$/mu, "the local lab must not need journald");
 for (const name of serviceNames.filter((service) => service !== DATABASE_SERVICE)) {
-  assert.match(serviceBlock(name), /^    logging: \*ds-logging$/mu, `${name} must limit its json-file logs`);
+  assert.match(serviceBlock(name), /^    logging: \*ds-logging$/mu, `${name} must log to journald`);
 }
-assert.doesNotMatch(database, /^    logging:/mu, "the database log limit is applied only by its manual window");
+assert.doesNotMatch(database, /^    logging:/mu, "the database driver changes only in its manual window");
 const migration = serviceBlock("development-security-migrate");
 const api = serviceBlock("development-security-api");
 const web = serviceBlock("development-security-web");
@@ -402,7 +411,7 @@ if (!composeCli.error) {
     const resolved = spawnSync(
       "docker",
       ["compose", "--file", COMPOSE_PATH, "--profile", "internal-audit", "config", "--format", "json"],
-      { encoding: "utf8", env: { ...process.env, DEVELOPMENT_SECURITY_SECRETS_DIR: secretDirectory } },
+      { encoding: "utf8", env: { ...process.env, DEVELOPMENT_SECURITY_LOG_DRIVER: "", DEVELOPMENT_SECURITY_SECRETS_DIR: secretDirectory } },
     );
     assert.equal(resolved.status, 0, `docker compose config --format json failed: ${resolved.stderr}`);
     const services = Object.entries(JSON.parse(resolved.stdout).services);
@@ -410,8 +419,8 @@ if (!composeCli.error) {
     for (const [name, service] of services) {
       assert.deepEqual(
         service.logging,
-        name === DATABASE_SERVICE ? undefined : { driver: "json-file", options: { "max-file": "5", "max-size": "50m" } },
-        `${name} resolved log limit`,
+        name === DATABASE_SERVICE ? undefined : { driver: "journald" },
+        `${name} resolved log driver`,
       );
     }
   } finally {

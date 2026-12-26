@@ -1,4 +1,4 @@
-# Límite de logs json-file del contenedor de la BD (rotación: max-size 50m, max-file 5).
+# Registros del contenedor de la BD en journald, como el resto de servicios (ops-compose-log-limits.md).
 # Uso (detalle en agentic-guidelines/desarrollo-seguro/ops-log-rotation-window.md):
 # - Lo aplica una sola vez scripts/ops/db-log-window.sh, dentro de la ventana, con --force-recreate.
 # - Después, el despliegue lo carga SOLO si el contenedor lleva el marcador de abajo (label que pone este mismo fichero).
@@ -10,7 +10,4 @@ services:
     labels:
       ds.ops.log-rotation: "v1"
     logging:
-      driver: json-file
-      options:
-        max-size: "50m"
-        max-file: "5"
+      driver: journald

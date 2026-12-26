@@ -4,7 +4,7 @@
 set -u
 D="${DOUBLE_DIR:?DOUBLE_DIR vacío}"
 BASE='{"Type":"json-file","Config":{}}'
-APPLIED='{"Type":"json-file","Config":{"max-file":"5","max-size":"50m"}}'
+APPLIED='{"Type":"journald","Config":{}}'
 args="$*"
 echo "docker $args" >> "$D/calls.log"
 logcfg() { cat "$D/logcfg" 2>/dev/null || printf '%s' "$BASE"; }
@@ -33,6 +33,10 @@ volumes:
   development-security-postgres:
     name: ${DOUBLE_CFG_VOLUME:-development-security-postgres-pg19}
 YAML
+        if [[ "$args" == *db-logging* ]]; then
+          # El bloque logging va dentro del servicio: se intercala antes de «volumes:» de primer nivel.
+          printf 'services:\n  development-security-database:\n    logging:\n      driver: %s\n' "${DOUBLE_CFG_LOG_DRIVER:-journald}"
+        fi
         exit 0 ;;
       *" config --hash"*) echo "${DOUBLE_SERVICE_NAME:-development-security-database} ${DOUBLE_CFG_HASH_DESIRED:-h1}"; exit 0 ;;
       *--force-recreate*)
@@ -85,6 +89,7 @@ YAML
         exit 0 ;;
       *) exit 0 ;;
     esac ;;
+  info*) printf '%s\n' ${DOUBLE_LOG_PLUGINS:-json-file journald}; exit 0 ;;
   "image inspect"*) echo "${DOUBLE_TAG_ID:-sha256:img1}"; exit 0 ;;
   logs*) echo 'PostgreSQL init process complete; ready for start up.'; exit 0 ;;
   rm*|cp*|stop*) exit 0 ;;

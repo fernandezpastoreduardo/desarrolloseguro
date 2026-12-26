@@ -110,6 +110,12 @@ for (const mode of ['plan', 'apply', 'rollback']) {
   });
 }
 
+test('override de la ventana: la BD pasa a journald, sin opciones de json-file', () => {
+  const text = fs.readFileSync(overrideFile, 'utf8');
+  assert.match(text, /^    logging:\n      driver: journald$/mu);
+  assert.doesNotMatch(text, /max-size|max-file|json-file/u);
+});
+
 const mismatches = [
   ['el volumen montado no es el esperado', { DOUBLE_RUNNING_VOLUME: 'otro-volumen' }, 'volume_mismatch'],
   ['el compose montaría otro volumen', { DOUBLE_CFG_VOLUME: 'development-security-postgres' }, 'volume_mismatch'],
@@ -128,6 +134,30 @@ for (const mode of ['plan', 'apply', 'rollback']) {
       assertUntouched(sb);
     });
   }
+}
+
+test('ventana rollback: no depende de journald', () => {
+  const sb = windowSandbox({ DOUBLE_LOG_PLUGINS: 'json-file local' });
+  const r = sb.run('rollback');
+  assert.equal(r.rc, 0, r.out);
+});
+
+for (const mode of ['plan', 'apply']) {
+  test(`ventana ${mode}: si el daemon no admite journald, aborta (rc 8) sin tocarla`, () => {
+    const sb = windowSandbox({ DOUBLE_LOG_PLUGINS: 'json-file local' });
+    const r = sb.run(mode);
+    assert.equal(r.rc, 8, r.out);
+    assert.match(r.out, /reason=journald_unavailable/);
+    assertUntouched(sb);
+  });
+
+  test(`ventana ${mode}: si el override no deja la BD en journald, aborta (rc 8) sin tocarla`, () => {
+    const sb = windowSandbox({ DOUBLE_CFG_LOG_DRIVER: 'json-file' });
+    const r = sb.run(mode);
+    assert.equal(r.rc, 8, r.out);
+    assert.match(r.out, /reason=log_driver_mismatch/);
+    assertUntouched(sb);
+  });
 }
 
 test('ventana: si tras recrear la BD no tiene las mismas tablas, revierte y sale con rc 6', () => {

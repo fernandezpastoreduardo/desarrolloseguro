@@ -15,7 +15,7 @@ echo "docker $*" >> "$D/calls.log"
 DB=development-security-database
 OVERRIDE_NAME=compose.db-logging.yaml
 BASE='{"Type":"json-file","Config":{}}'
-APPLIED='{"Type":"json-file","Config":{"max-file":"5","max-size":"50m"}}'
+APPLIED='{"Type":"journald","Config":{}}'
 
 hash_of() {
   local f
@@ -64,7 +64,7 @@ compose() {
         esac
       done
       hash_of "${files[@]}" >/dev/null
-      for a in "$@"; do [ "$a" = "$DB" ] && exec "${DOUBLE_LEGACY:?DOUBLE_LEGACY vacío}" compose config "$DB"; done
+      for a in "$@"; do [ "$a" = "$DB" ] && exec "${DOUBLE_LEGACY:?DOUBLE_LEGACY vacío}" compose "${files[@]/#/--file=}" config "$DB"; done
       return 0 ;;
     up)
       for a in "$@"; do [ "$a" = --force-recreate ] && force=1; done
@@ -113,7 +113,7 @@ case "${1:-}" in
   compose) shift; compose "$@"; exit 0 ;;
   ps) [ -f "$S/db.cid" ] && cat "$S/db.cid"; exit 0 ;;
   inspect) shift; inspect "$@" ;;
-  exec|run|cp|logs|image) exec "${DOUBLE_LEGACY:?DOUBLE_LEGACY vacío}" "$@" ;;
+  exec|run|cp|logs|image|info) exec "${DOUBLE_LEGACY:?DOUBLE_LEGACY vacío}" "$@" ;;
   rm|stop) exit 0 ;;
   *) echo "doble docker-stateful: orden no prevista: $*" >&2; exit 97 ;;
 esac

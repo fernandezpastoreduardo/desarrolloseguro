@@ -32,9 +32,9 @@ pierden su historial antiguo.
 
 Lo ya vaciado **no vuelve con el rollback**. Volver atrás solo restablece los límites anteriores.
 
-Los logs de los contenedores de DesarrolloSeguro (driver `json-file` de Docker) no pasan por journald salvo que el
-demonio de Docker use ese driver. **No verificado en este equipo**: hay que comprobar la opción `log-driver` del demonio
-antes de aplicar.
+Los contenedores de Compose de DesarrolloSeguro escriben en journald (`ops-compose-log-limits.md`; la BD, tras su
+ventana), así que estos límites son también su plazo de conservación. Con `ForwardToSyslog=yes` sus líneas van además a
+syslog, con su propia rotación. Los contenedores que el coordinador crea con `docker run` no cambian de driver.
 
 ## Cómo se usa
 

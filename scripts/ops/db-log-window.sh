@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Ventana de recreación del contenedor de la BD para aplicar la rotación de su json-file (override de logs).
+# Ventana de recreación del contenedor de la BD para pasar sus registros a journald (override de logs).
 # Modos: plan (por defecto, sin efectos) · apply (DS_OPS_CONFIRM=RECREAR-BD-LOGS dentro de DS_OPS_WINDOW_UTC) · rollback.
 # Orden de apply, cada paso falla cerrado:
-#   1 confirmación y ventana · 2 un único contenedor de la BD · 3 si ya tiene la rotación, sale (idempotente)
+#   1 confirmación y ventana · 2 un único contenedor de la BD · 3 si ya escribe en journald, sale (idempotente)
 #   Antes de tocar nada (también en plan y rollback): secretos de la BD presentes, y el contenedor nuevo tendría el mismo
-#   volumen, PGDATA e imagen que el que corre. Si no, rc 8.
+#   volumen, PGDATA e imagen que el que corre. En plan y apply, además, el daemon admite journald y el override lo pone.
+#   Si no, rc 8.
 #   4 backup verificado (db-backup-verify.sh; si no verifica, rc 3 sin recrear nada)
 #   5 recreación con el override de logs (--force-recreate: conserva el volumen de datos; no hay down ni -v)
-#   6 salud (si no, revierte a la config base, rc 5) · 7 límite aplicado y las mismas tablas que antes (si no, revierte, rc 6)
+#   6 salud (si no, revierte a la config base, rc 5) · 7 driver journald aplicado y las mismas tablas que antes (si no, revierte, rc 6)
 # Vuelta atrás: recrea con la configuración base (sin override). NO restaura datos: para eso está el backup verificado.
 # Variables: DS_OPS_PROJECT, DS_OPS_COMPOSE_FILE, DS_OPS_LOG_OVERRIDE_FILE, DS_OPS_DB_SERVICE, DS_OPS_DB_NAME,
 #   DS_OPS_DB_USER, DS_OPS_DB_IMAGE, DS_OPS_BACKUP_DIR, DS_OPS_STATE_DIR, DS_OPS_WINDOW_UTC (inicio-fin),
@@ -17,7 +18,7 @@
 #   la release, y fallan la recreación y la vuelta atrás. En el host solo hacen falta bash, docker y openssl.
 # Códigos: 0 ok, plan, already_applied o rollback_ok · 2 uso, configuración o confirmación ·
 #   3 backup no verificado · 4 fuera de ventana · 5 BD no sana tras recrear (revertida) ·
-#   6 límite no aplicado o BD distinta tras recrear (revertida) · 7 vuelta atrás fallida (intervención manual) ·
+#   6 driver no aplicado o BD distinta tras recrear (revertida) · 7 vuelta atrás fallida (intervención manual) ·
 #   8 precondición no cumplida (no se ha tocado nada)
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib-ops.sh"
@@ -46,8 +47,8 @@ find_db() {
 
 current_logcfg() { docker inspect --format '{{json .HostConfig.LogConfig}}' "$DB_CID" || ops_die "db_window=refused reason=inspect_failed" 1; }
 
-has_rotation() { # $1 = LogConfig en JSON
-  [[ "$1" == *'"max-size":"50m"'* && "$1" == *'"max-file":"5"'* ]]
+uses_journald() { # $1 = LogConfig en JSON
+  [[ "$1" == *'"Type":"journald"'* ]]
 }
 
 refuse() { ops_die "db_window=refused reason=$1 (no se ha tocado nada)" 8; }
@@ -61,6 +62,7 @@ config_facts() {
     section == "services:" && /^  [^ ]/ { svc = $1; sub(/:$/, "", svc); next }
     section == "services:" && svc == db && /^    [^ -]/ { key = $1 }
     section == "services:" && svc == db && /^    image:/ { print "image", val($0) }
+    section == "services:" && svc == db && key == "logging:" && /^      driver:/ { print "logdriver", val($0) }
     section == "services:" && svc == db && key == "environment:" && /^      PGDATA:/ { print "pgdata", val($0) }
     section == "services:" && svc == db && key == "volumes:" && /^      - type:/ { type = $3; src = "" }
     section == "services:" && svc == db && key == "volumes:" && type == "volume" && /^        source:/ { src = val($0) }
@@ -74,13 +76,18 @@ config_facts() {
 # Solo lectura. Comprueba que se puede recrear (y volver atrás) y que el contenedor nuevo montaría y ejecutaría lo mismo
 # que el que corre. $1 = función de compose (compose o compose_with_logs).
 preflight() {
-  local s cfg facts image pgdata volume run_image run_id run_pgdata run_volume tag_id
+  local s cfg facts image pgdata volume run_image run_id run_pgdata run_volume tag_id driver
   [[ "$DEVELOPMENT_SECURITY_SECRETS_DIR" == /* ]] || refuse secrets_dir_not_absolute
   for s in development_security_admin_password development_security_database_tls.crt development_security_database_tls.key; do
     [ -s "$DEVELOPMENT_SECURITY_SECRETS_DIR/$s" ] || refuse "secret_missing name=$s"
   done
   cfg=$("$1" config "$DS_OPS_DB_SERVICE") || refuse compose_config_failed
   facts=$(printf '%s\n' "$cfg" | config_facts "$DS_OPS_DB_SERVICE")
+  if [ "$1" = compose_with_logs ]; then
+    docker info --format '{{range .Plugins.Log}}{{println .}}{{end}}' | grep -qx journald || refuse journald_unavailable
+    driver=$(printf '%s\n' "$facts" | sed -n 's/^logdriver //p')
+    [ "$driver" = journald ] || refuse "log_driver_mismatch compose=${driver:-none}"
+  fi
   image=$(printf '%s\n' "$facts" | sed -n 's/^image //p')
   pgdata=$(printf '%s\n' "$facts" | sed -n 's/^pgdata //p')
   volume=$(printf '%s\n' "$facts" | sed -n 's/^volume //p')
@@ -147,9 +154,9 @@ case "$MODE" in
   plan)
     find_db
     preflight compose_with_logs
-    if has_rotation "$(current_logcfg)"; then st=already_applied; else st=pending; fi
+    if uses_journald "$(current_logcfg)"; then st=already_applied; else st=pending; fi
     echo "db_window=plan cid=${DB_CID:0:12} state=$st window=$DS_OPS_WINDOW_UTC"
-    echo "db_window=plan preflight=ok steps=window,backup_verified,recreate_with_log_override,health,log_check,database_check"
+    echo "db_window=plan preflight=ok steps=preflight,window,backup_verified,recreate_with_log_override,health,log_check,database_check"
     echo "db_window=plan apply_requires=DS_OPS_CONFIRM=RECREAR-BD-LOGS (sin efectos)"
     exit 0 ;;
 
@@ -171,7 +178,7 @@ case "$MODE" in
     esac
 
     find_db
-    if has_rotation "$(current_logcfg)"; then
+    if uses_journald "$(current_logcfg)"; then
       echo "db_window=already_applied cid=${DB_CID:0:12}"
       exit 0
     fi
@@ -195,8 +202,8 @@ case "$MODE" in
     fi
 
     find_db
-    if ! has_rotation "$(current_logcfg)"; then
-      fail_reverted 6 log_rotation_not_applied
+    if ! uses_journald "$(current_logcfg)"; then
+      fail_reverted 6 log_driver_not_applied
     fi
     tables_after=$(db_tables) || tables_after=""
     if [ "$tables_after" != "$tables_before" ]; then
@@ -204,6 +211,6 @@ case "$MODE" in
     fi
 
     record ok
-    echo "db_window=ok cid=${DB_CID:0:12} log_rotation=applied tables=$tables_after"
+    echo "db_window=ok cid=${DB_CID:0:12} log_driver=journald tables=$tables_after"
     exit 0 ;;
 esac

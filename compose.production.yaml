@@ -1,10 +1,8 @@
-# Límite de logs json-file (agentic-guidelines/desarrollo-seguro/ops-compose-log-limits.md). La BD no lo referencia:
-# su límite lo pone la ventana manual (docker/log-rotation), para que ningún despliegue la recree.
+# Registros en journald (agentic-guidelines/desarrollo-seguro/ops-compose-log-limits.md): su límite de edad es el del
+# journal del host. La BD no lo referencia: la pasa la ventana manual (docker/log-rotation), para que ningún despliegue la
+# recree. DEVELOPMENT_SECURITY_LOG_DRIVER solo existe para laboratorios sin journald; el despliegue la fija.
 x-ds-logging: &ds-logging
-  driver: json-file
-  options:
-    max-size: "50m"
-    max-file: "5"
+  driver: ${DEVELOPMENT_SECURITY_LOG_DRIVER:-journald}
 
 services:
   development-security-database:

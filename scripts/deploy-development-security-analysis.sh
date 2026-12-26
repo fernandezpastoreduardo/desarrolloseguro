@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Los contenedores escriben en journald (ops-compose-log-limits.md): el despliegue no hereda otro driver del entorno.
+export DEVELOPMENT_SECURITY_LOG_DRIVER=journald
+
 readonly PROJECT_NAME="desarrollo-seguro"
 readonly COMPOSE_FILE="compose.production.yaml"
 # Override de logs de la BD: solo se carga cuando el guardia de abajo lo indica (contenedor ya rotado en la ventana).

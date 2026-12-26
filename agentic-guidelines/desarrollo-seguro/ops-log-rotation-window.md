@@ -1,11 +1,12 @@
-# Rotación de logs del host: journald, ventana de la BD, guardia y copias
+# Registros del host: journald, ventana de la BD, guardia y copias
 
 Estado en el VPS (dato comunicado por la sesión central el 2026-12-26; no comprobado desde este repositorio):
 
 | Pieza | Estado |
 |---|---|
 | journald, 21 días | **Aplicado** por la central, con las mismas cifras que `deploy/ops/journald-limits.conf`. |
-| syslog, 3 semanas | **Aplicado** por la central. El repositorio no contiene esa configuración. |
+| syslog, 3 copias semanales (≤ 28 días) | **Aplicado** por la central, con `ForwardToSyslog=yes`. El repositorio no contiene esa configuración. |
+| Servicios de Compose en journald (opción C) | Sin desplegar: llega con esta rama (`ops-compose-log-limits.md`). |
 | Ventana de la BD | **Sin aplicar.** El log actual del contenedor de la BD tiene datos desde el 21/11: más de 35 días. |
 | Guardia en el despliegue | Sin desplegar: llega con esta rama. |
 
@@ -17,9 +18,9 @@ Compose reales en un laboratorio efímero, con la copia de `db-backup-verify.sh`
 
 1. **journald** (`scripts/ops/journald-limits.sh`): límites del journal del host mediante drop-in reversible.
    Qué se pierde y cómo volver atrás: `ops-journald-guia.md`.
-2. **Contenedor de la BD** (`scripts/ops/db-log-window.sh`): recreación única en una ventana corta para que el json-file
-   de `development-security-database` tome la rotación (`max-size 50m`, `max-file 5`,
-   `docker/log-rotation/compose.db-logging.yaml`).
+2. **Contenedor de la BD** (`scripts/ops/db-log-window.sh`): recreación única en una ventana corta para que
+   `development-security-database` escriba en journald (`docker/log-rotation/compose.db-logging.yaml`). El log
+   `json-file` acumulado se borra con el contenedor anterior.
 3. **Guardia y despliegue** (`scripts/ops/db-recreate-guard.sh` dentro de `scripts/deploy-development-security-analysis.sh`):
    el despliegue comprueba antes de cualquier `up` que no recrearía la BD, y carga el override solo cuando corresponde.
 4. **Copia previa** (`scripts/ops/db-backup-verify.sh backup`): volcado cifrado y verificado antes de recrear (clave
@@ -68,21 +69,23 @@ Si se hace `rollback`, la BD vuelve a la configuración base sin marcador. El si
 
 1. Confirmación y ventana. Si no, rc 2 o 4 sin efectos.
 2. Un único contenedor de la BD en el proyecto. Si no, rc 2.
-3. Si el límite ya está aplicado: `already_applied`, rc 0, sin backup ni recreación.
+3. Si ya escribe en journald: `already_applied`, rc 0, sin backup ni recreación.
 4. **Precondiciones** (solo lectura; si falla alguna, rc 8 y no se toca nada), con la configuración nueva y con la de
    vuelta atrás:
    - `DEVELOPMENT_SECURITY_SECRETS_DIR` contiene la contraseña de administración y el certificado y la clave TLS de la BD;
    - el volumen montado es `DS_OPS_DB_VOLUME` (`development-security-postgres-pg19`), y el compose montaría ese mismo;
    - `PGDATA` del compose es el del contenedor que corre, y está dentro del volumen;
    - la imagen del compose es la del contenedor que corre (misma etiqueta y mismo identificador);
-   - la base responde y tiene tablas.
+   - la base responde y tiene tablas;
+   - en `plan` y `apply`, además: el daemon admite journald (`docker info`) y el override deja la BD en ese driver.
 5. Backup verificado con `db-backup-verify.sh backup`. Si no verifica: rc 3, sin recrear nada.
 6. `docker compose -f base -f db-logging.yaml up -d --no-deps --no-build --pull never --force-recreate <bd>`.
 7. Salud `healthy` dentro de `DS_OPS_HEALTH_TIMEOUT_S`. Si no: vuelta atrás, rc 5.
-8. El LogConfig contiene `max-size 50m` y `max-file 5`, y la base tiene las mismas tablas que antes. Si no: vuelta
+8. El LogConfig del contenedor es `journald`, y la base tiene las mismas tablas que antes. Si no: vuelta
    atrás, rc 6.
 
-La vuelta atrás recrea con la configuración base del compose. Si tampoco queda sana, sale con rc 7 para intervención
+La vuelta atrás recrea con la configuración base del compose, es decir, con el driver por defecto del daemon
+(`json-file` sin límite). Si tampoco queda sana, sale con rc 7 para intervención
 manual. `rollback` hace solo la vuelta atrás, con las mismas precondiciones. **No restaura datos**: para eso está el
 backup verificado. En el host solo hacen falta `bash`, `docker` y `openssl` (no `node`).
 
@@ -103,10 +106,10 @@ de `DS_OPS_BACKUP_DIR` antes de esa hora, y borrarlos a mano dentro del plazo de
 - Ventana de la BD frente a la decisión de E2 (`nodo/E2`): la BD «nunca se recrea». La ventana que autoriza el usuario
   sustituye esa decisión **solo para esta aplicación**. No cambia la regla general: otra recreación requiere nueva
   autorización.
-- Límite de tamaño, no de edad: la rotación por tamaño no acota por sí sola los 30 días del fichero activo. La
-  recreación de la ventana elimina el log acumulado (incluido lo anterior al 21/11 y posterior), pero solo esa vez; el
-  plazo depende de recrear periódicamente, que este diseño no programa. Con esto **no** queda cumplida la condición de
-  «rotación forzada de los ficheros activos» del dictamen 29 E.3, y la política de privacidad publicada no cambia.
+- La recreación elimina el log acumulado (incluido lo posterior al 21/11). A partir de ahí la edad la limita journald
+  (22 días) y la copia de syslog (28 días). La condición del dictamen 29 E.3 solo se da por cumplida cuando todos los
+  contenedores estén en journald y `log-age-check.sh` salga `ok`; hasta entonces la política publicada no cambia.
+- journald ya limitado en el host (`journald-limits.sh`); sin ese límite la BD quedaría sin plazo.
 - Los hosts que ejecutan el despliegue desde otra copia del repositorio (el workflow de CI llama a `deploy $GITHUB_SHA`
   por SSH al host) deben tener el mismo `scripts/deploy-development-security-analysis.sh`. **No verificado**: el comando
   forzado del host no está en este repositorio.
@@ -145,27 +148,19 @@ Pasos (con `R` = directorio de la release):
    más el resto de `DS_OPS_*` de producción → `bash scripts/ops/db-log-window.sh plan`. Debe salir `state=pending` o `already_applied`.
 3. Aplicar, solo dentro de `DS_OPS_WINDOW_UTC`: `DS_OPS_CONFIRM=RECREAR-BD-LOGS` → `bash scripts/ops/db-log-window.sh apply`.
    Hace copia verificada, recrea con el override, comprueba salud y tablas. Si algo falla, revierte o no toca la BD.
-4. Comprobación: el contenedor lleva `ds.ops.log-rotation=v1` y los despliegues siguientes muestran `db_guard=ok mode=log-override`.
+4. Comprobación: el contenedor lleva `ds.ops.log-rotation=v1`, `docker inspect --format '{{.HostConfig.LogConfig.Type}}'`
+   dice `journald`, `docker logs` lo lee y los despliegues siguientes muestran `db_guard=ok mode=log-override`. Después,
+   `log-age-check.sh` (`ops-compose-log-limits.md`).
 5. Vuelta atrás, si hace falta: `bash scripts/ops/db-log-window.sh rollback` (no restaura datos: para eso está la copia verificada).
 
 Espacio libre: el despliegue aborta antes de construir si hay menos de 10 GB libres (`scripts/ops/disk-free-guard.sh`).
 
-## Rotación forzada por antigüedad (dictamen 29 E.3): propuesta, sin aplicar
+## Rotación forzada por antigüedad (dictamen 29 E.3): opción C decidida
 
-El límite de Compose es de tamaño (`50m` × 5 = 250 MB por contenedor; 10 contenedores, 2,5 GB). Un servicio que escriba
-poco no llega a rotar, así que la edad no tiene tope. Para no pasar de 30 días hay tres vías:
-
-| Vía | Edad máxima | Coste y riesgo |
-|---|---|---|
-| A. Recrear los contenedores cada P días | P, más el retraso si una pasada falla. Con P = 21 quedan 9 días de margen. | Corte en cada pasada, también de la BD (ventana con copia). Hay que programarla y vigilarla. |
-| B. `logrotate` diario sobre los `*-json.log`, con k = 20 copias | (k + 1) × 1 día = 21 días. | Sin cortes, pero Docker desaconseja que otra herramienta toque esos ficheros. |
-| C. Driver `journald` en los servicios | `MaxRetentionSec` + `MaxFileSec` = 21 + 1 = 22 días, ya aplicado en el VPS. | Un cambio de compose y, para la BD, una ventana. Comparte el tope de 1 GiB del host. |
-
-**Propuesta: C.** Reutiliza un límite de edad que ya existe y no necesita tareas periódicas. Con 1 GiB para 22 días caben
-unos 46 MiB al día entre todo el host; por encima, journald borra antes (nunca después). Antes de aplicarla hay que medir
-en el VPS el volumen diario (`journalctl --disk-usage`), y comprobar qué copia a syslog y con qué rotación: con 3 semanas
-de copias rotadas cada semana, una entrada vive como mucho 28 días, pero con rotación por otra cadencia hay que rehacer
-la cuenta. Si se decide antes de ejecutar la ventana de la BD, conviene hacer las dos cosas en la misma recreación.
+Se descartan recrear contenedores cada cierto tiempo (A) y `logrotate` sobre los ficheros de Docker (B). Todos los
+servicios pasan a journald (C), que ya tiene tope de edad en el host: detalle, margen de espacio, syslog y comprobación
+en `ops-compose-log-limits.md`. Conviene desplegar y ejecutar la ventana de la BD seguidos, para que ningún log
+`json-file` sin límite sobreviva al cambio.
 
 ## No verificado
 
@@ -173,9 +168,13 @@ la cuenta. Si se decide antes de ejecutar la ventana de la BD, conviene hacer la
   `node` en el PATH: abortos por secretos, volumen, `PGDATA` e imagen sin recrear; ventana, vuelta atrás y guardia.
 - Docker y Compose reales: probados en un laboratorio efímero (proyecto único, recursos etiquetados, limpieza por nombre).
   El laboratorio incluye la copia cifrada, su restauración y el borrado del volumen de la restauración. No se ha probado
-  journald ni systemd reales, ni ningún servidor. La BD del lab usa la imagen declarada en el repo y
+  la configuración de journald del host, systemd ni ningún servidor. El driver journald sí se ha probado con el
+  daemon de la máquina de desarrollo (ventana, `docker logs`, `compose logs`, reinicio y vuelta atrás), sin cambiar su
+  configuración. La BD del lab usa la imagen declarada en el repo y
   las aplicaciones son stand-ins: el despliegue completo no se ha ejecutado.
 - El efecto real de los límites en journald (`systemd-analyze cat-config`) no se ha comprobado.
+- `log-age-check.sh` no se ha ejecutado como root ni en el VPS; su lectura de journal y syslog reales se ha probado sin
+  root en la máquina de desarrollo.
 - No se ha probado el despliegue entero (`scripts/deploy-development-security-analysis.sh`): necesita root, `/opt` y
   el resto del host. La prueba de contrato ejecuta su bloque `db-gate` y sus órdenes `docker compose`, no el resto.
 - El lab de auditoría (`scripts/run-development-security-public-audit-lab-04.sh`) usa su propio proyecto Compose

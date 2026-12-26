@@ -19,7 +19,7 @@ const overrideFile = path.join(repo, 'docker', 'log-rotation', 'compose.db-loggi
 const doublesDir = path.join(here, 'test-doubles');
 
 const BASE = '{"Type":"json-file","Config":{}}';
-const APPLIED = '{"Type":"json-file","Config":{"max-file":"5","max-size":"50m"}}';
+const APPLIED = '{"Type":"journald","Config":{}}';
 
 const sandboxes = [];
 process.on('exit', () => {
@@ -274,7 +274,7 @@ test('ventana: si el límite de logs no queda aplicado, revierte y sale con rc 6
   const sb = makeSandbox();
   const r = run(windowScript, ['apply'], windowEnv(sb, { DOUBLE_NO_LOG_APPLY: '1' }));
   assert.equal(r.rc, 6, r.out);
-  assert.match(r.out, /reason=log_rotation_not_applied/);
+  assert.match(r.out, /reason=log_driver_not_applied/);
   assert.equal(fs.readFileSync(path.join(sb.dir, 'logcfg'), 'utf8'), BASE);
 });
 

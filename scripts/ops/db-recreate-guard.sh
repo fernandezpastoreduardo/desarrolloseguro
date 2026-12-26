@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Guardia previa al despliegue: se ejecuta antes de cualquier `up`. Falla si el compose del despliegue cambiaría la
 # configuración del contenedor de la BD en marcha: Compose recrearía entonces la BD fuera de la ventana y sin backup.
-# Modo: si el contenedor lleva el marcador del override de logs (label ds.ops.log-rotation=v1, que pone la ventana),
+# Modo: si el contenedor lleva el marcador del override de logs (journald) (label ds.ops.log-rotation=v1, que pone la ventana),
 # el conjunto de ficheros es base + override; si no, solo base. Así un despliegue antes y otro después de la ventana
 # calculan el mismo hash que tiene el contenedor.
 # Solo lee: compara el label com.docker.compose.config-hash con `docker compose config --hash` del mismo conjunto,
