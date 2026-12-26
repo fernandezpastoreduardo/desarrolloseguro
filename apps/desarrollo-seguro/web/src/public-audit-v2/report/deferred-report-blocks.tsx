@@ -2,12 +2,17 @@ import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import type { PublicAuditReport } from "./report-block.js";
 import { ReportLayout } from "./report-layout.js";
+import { hasLegalLead } from "./has-legal-lead.js";
 
-type BlocksModule = { renderReportBlocks(report: PublicAuditReport): ReactElement[] };
+type BlocksModule = {
+  renderLeadBlocks(report: PublicAuditReport): ReactElement[];
+  renderReportBlocks(report: PublicAuditReport): ReactElement[];
+};
 const loadBlocksModule = (): Promise<BlocksModule> => import("./report-block-registry.js");
 
-type BlocksState = { elements: ReactElement[] | null; shown: number; failed: boolean };
-const PENDING: BlocksState = { elements: null, shown: 0, failed: false };
+/** Los `leading` primeros elementos van dentro del resumen; el resto, debajo. */
+type BlocksState = { elements: ReactElement[] | null; leading: number; shown: number; failed: boolean };
+const PENDING: BlocksState = { elements: null, leading: 0, shown: 0, failed: false };
 
 /** La presentación en pantalla llega algo después del segundo fotograma; este margen la deja atrás. */
 const PRESENTATION_MARGIN_MS = 100;
@@ -36,7 +41,7 @@ function afterNextPaint(task: () => void): () => void {
  */
 export function DeferredReportBlocks({ report, load = loadBlocksModule }: { report: PublicAuditReport; load?: () => Promise<BlocksModule> }) {
   const [state, setState] = useState(PENDING);
-  const { elements, shown, failed } = state;
+  const { elements, leading, shown, failed } = state;
   const busy = !failed && (elements === null || shown < elements.length);
 
   useEffect(() => {
@@ -44,8 +49,10 @@ export function DeferredReportBlocks({ report, load = loadBlocksModule }: { repo
     setState(PENDING);
     const cancel = afterNextPaint(() => {
       load()
-        .then(({ renderReportBlocks }) => {
-          if (active) setState({ elements: renderReportBlocks(report), shown: 1, failed: false });
+        .then(({ renderLeadBlocks, renderReportBlocks }) => {
+          if (!active) return;
+          const lead = renderLeadBlocks(report);
+          setState({ elements: [...lead, ...renderReportBlocks(report)], leading: lead.length, shown: 1, failed: false });
         })
         .catch(() => {
           if (active) setState({ ...PENDING, failed: true });
@@ -56,13 +63,14 @@ export function DeferredReportBlocks({ report, load = loadBlocksModule }: { repo
 
   useEffect(() => {
     if (elements === null || shown >= elements.length) return undefined;
-    const timer = window.setTimeout(() => setState({ elements, shown: shown + 1, failed: false }), 0);
+    const timer = window.setTimeout(() => setState({ elements, leading, shown: shown + 1, failed: false }), 0);
     return () => window.clearTimeout(timer);
-  }, [elements, shown]);
+  }, [elements, leading, shown]);
 
   return (
-    <ReportLayout report={report} busy={busy}>
-      {elements?.slice(0, shown)}
+    <ReportLayout report={report} busy={busy} lead={elements?.slice(0, Math.min(leading, shown))}
+      leadPending={elements === null && !failed && hasLegalLead(report)}>
+      {elements?.slice(leading, shown)}
       {failed && (
         <div className="ds-audit-report__pending" role="alert">
           <p>No se pudo cargar el resto del informe.</p>

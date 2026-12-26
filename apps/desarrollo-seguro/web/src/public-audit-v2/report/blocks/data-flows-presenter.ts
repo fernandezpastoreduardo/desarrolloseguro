@@ -103,7 +103,7 @@ export function buildDataFlowsModel(report: Report): DataFlowsModel {
     attribution: { identified, total: flows.length, state: attributionState(identified, flows.length) },
     evidence: report.evidence.map((item) => ({
       id: item.evidenceRef,
-      type: getEvidenceTypeLabel(item.type),
+      type: getEvidenceTypeLabel(item.type, item.type === "identifier_transmission" && item.attempted === true),
       phase: getPhaseLabel(item.phase),
       subject: getEvidenceSubjectLabel(item),
     })),

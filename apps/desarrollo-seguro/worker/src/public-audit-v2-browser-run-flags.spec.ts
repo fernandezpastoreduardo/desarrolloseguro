@@ -40,6 +40,11 @@ const CASES: Record<Flag, Case> = {
   legitimateInterestOptions: { part: { legitimateInterestOptions: { status: "not_evaluable", reason: "panel_not_found" } } },
   consentStage: { part: { consentStageCapture: capture } },
   visualEvidence: { requires: ["consentStage"], part: { consentStageCapture: { ...capture, visualEvidence } } },
+  clarityEvidence: { requires: ["consentStage"], part: { consentStageCapture: capture, clarityEvidence: [{
+    url: "https://k.clarity.ms/collect", method: "POST", requestedAt: AT, elapsedMs: 1, bodySha256: "a".repeat(64), bodyBytes: 1,
+    fieldNames: [], ids: { user: null, session: null }, sample: null, clarityVersion: null, noticeFirstVisibleMs: null,
+    noticeRelation: "before_notice_visible", browserVersion: "lab", trustedInputEvents: 0,
+  }] } },
   transparency: { part: { transparency: publishPublicAuditV2Transparency(null, null, AT, () => undefined) } },
 };
 
@@ -51,6 +56,7 @@ function observationFor(options: Record<string, unknown>): PublicAuditV2BrowserO
     legitimateInterestOptions: options.legitimateInterestOptions === true,
     consentStage: options.consentStage === true,
     visualEvidence: options.visualEvidence === true,
+    clarityEvidence: options.clarityEvidence === true,
     transparency: options.transparency === true,
   };
   return Object.assign({ ...base }, ...(Object.keys(CASES) as Flag[]).filter((flag) => asked[flag]).map((flag) => CASES[flag].part));

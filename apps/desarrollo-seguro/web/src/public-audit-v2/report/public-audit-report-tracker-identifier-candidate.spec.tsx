@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { afterEach, describe, expect, it } from "vitest";
-import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { ReportFindings } from "../test-support/report-findings.js";
 import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
 const FINDING_ID = "123e4567-e89b-42d3-a456-426614174302";
@@ -43,7 +43,7 @@ describe("pending identifier request candidate after rejecting (tracker_identifi
   afterEach(cleanup);
 
   it("lists the candidate under «Pendiente de confirmar» with its neutral copy, never as an accredited breach", () => {
-    render(<PublicAuditReportFindingsSection report={identifierCandidateReport()} />);
+    render(<ReportFindings report={identifierCandidateReport()} />);
 
     expect(screen.queryByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" })).not.toBeInTheDocument();
     const pending = screen.getByRole("region", { name: "Pendiente de confirmar y pistas de revisión" });
@@ -55,7 +55,7 @@ describe("pending identifier request candidate after rejecting (tracker_identifi
   });
 
   it("never renders a legal consequence, a fine or an accredited breach for the candidate", () => {
-    const { container } = render(<PublicAuditReportFindingsSection report={identifierCandidateReport()} />);
+    const { container } = render(<ReportFindings report={identifierCandidateReport()} />);
     expect(screen.queryByRole("region", { name: "Normativa y procedimiento" })).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Hallazgo jurídico acreditado|Multa máxima prevista|Calificación legal/u);
   });

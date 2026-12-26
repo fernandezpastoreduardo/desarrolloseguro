@@ -2,8 +2,13 @@ import { createElement } from "react";
 import type { ReactElement } from "react";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import type { BoundReportBlock, PublicAuditReport, ReportBlockDefinition } from "./report-block.js";
+import { BeforeChoiceConnectionsBlock, selectBeforeChoiceConnections, type BeforeChoiceConnectionsModel } from "./blocks/before-choice-connections-block.js";
+import { ClarityBeforeChoiceBlock, clarityControlOf, selectClarityBeforeChoice, type ClarityBeforeChoiceModel } from "./blocks/clarity-before-choice-block.js";
 import { PublicAuditReportBrowserStateSection } from "./public-audit-report-browser-state-section.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { PublicAuditReportLegalLead } from "./public-audit-report-legal-lead.js";
+import { selectLegalProcedure } from "./blocks/legal-procedure-presenter.js";
+import { withoutInconclusiveBeforeChoice } from "./blocks/inconclusive-before-choice.js";
 import { isBrowserStateEvidence } from "./blocks/browser-state-presenter.js";
 import { ConnectionSecurityBlock } from "./blocks/connection-security-block.js";
 import { ConsentJourneyBlock } from "./blocks/consent-journey-block.js";
@@ -25,6 +30,8 @@ import { PERFORMANCE_BLOCK_ORDER, selectPerformance, type PerformanceModel } fro
 import { selectNoticeState, type NoticeState } from "./blocks/notice-state.js";
 import { LegitimateInterestBlock } from "./blocks/legitimate-interest-block.js";
 import { selectLegitimateInterestOptions, type LegitimateInterestModel } from "./blocks/legitimate-interest-presenter.js";
+import { VisitorAdviceBlock } from "./blocks/visitor-advice-block.js";
+import { selectVisitorAdvice, type VisitorAdviceModel } from "./blocks/visitor-advice-presenter.js";
 
 /** Liga una definición con su modelo: el tipo `M` queda encapsulado. */
 export function bindReportBlock<M>(definition: ReportBlockDefinition<M>): BoundReportBlock {
@@ -42,13 +49,27 @@ function isV2(report: PublicAuditReport): report is PublicAuditPublishedReportV2
   return report.policyVersion === "public-audit-published-report-v2";
 }
 
-type EvidenceModel = { evidence: PublicAuditPublishedReportV2["evidence"]; notice: NoticeState };
+type EvidenceModel = { evidence: PublicAuditPublishedReportV2["evidence"]; notice: NoticeState; clarityReserve: boolean };
 function selectBrowserEvidence(report: PublicAuditReport): EvidenceModel | null {
-  return isV2(report) && report.evidence.some(isBrowserStateEvidence) ? { evidence: report.evidence, notice: selectNoticeState(report) } : null;
+  if (!isV2(report) || !report.evidence.some(isBrowserStateEvidence)) return null;
+  // Con control P5 el texto de Clarity sale en su propio bloque; la sección no lo repite.
+  return { evidence: report.evidence, notice: selectNoticeState(report), clarityReserve: clarityControlOf(report) === undefined };
 }
 
 /** Orden actual de lectura del informe. Añadir un bloque es añadir una definición aquí. */
 export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
+  bindReportBlock<BeforeChoiceConnectionsModel>({
+    id: "before-choice-connections", order: 31, select: selectBeforeChoiceConnections,
+    Component: ({ model }) => <BeforeChoiceConnectionsBlock model={model} />,
+  }),
+  bindReportBlock<ClarityBeforeChoiceModel>({
+    id: "clarity-before-choice", order: 30, select: selectClarityBeforeChoice,
+    Component: ({ model }) => <ClarityBeforeChoiceBlock model={model} />,
+  }),
+  bindReportBlock<VisitorAdviceModel>({
+    id: "visitor-advice", order: 10, select: selectVisitorAdvice,
+    Component: ({ model }) => <VisitorAdviceBlock model={model} />,
+  }),
   bindReportBlock<PublicAuditReport>({
     id: "timeline", order: 150, select: (report) => report,
     Component: ({ model }) => <MethodBlock model={selectMethod(model)} />,
@@ -95,13 +116,25 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   }),
   bindReportBlock<EvidenceModel>({
     id: "browser-state", order: 60, select: selectBrowserEvidence,
-    Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} notice={model.notice} />,
+    Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} notice={model.notice} clarityReserve={model.clarityReserve} />,
   }),
   bindReportBlock<EvidenceModel>({
     id: "browser-state-rejected", order: 61, select: selectBrowserEvidence,
     Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} notice={model.notice} phase="rejected" />,
   }),
 ];
+
+/** Bloques que van dentro del resumen, justo después de la nota. */
+export const REPORT_LEAD_BLOCKS: readonly BoundReportBlock[] = [
+  bindReportBlock<PublicAuditReport>({
+    id: "legal-lead", order: 10, select: (report) => (selectLegalProcedure(withoutInconclusiveBeforeChoice(report)) === null ? null : report),
+    Component: ({ model }) => <PublicAuditReportLegalLead report={model} />,
+  }),
+];
+
+export function renderLeadBlocks(report: PublicAuditReport): ReactElement[] {
+  return renderReportBlocks(report, REPORT_LEAD_BLOCKS);
+}
 
 /** Pinta los bloques en orden estable; los que no tienen dato (`select` → `null`) se omiten. */
 export function renderReportBlocks(
