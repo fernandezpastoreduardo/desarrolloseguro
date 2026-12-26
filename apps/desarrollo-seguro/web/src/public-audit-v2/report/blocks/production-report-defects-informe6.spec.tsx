@@ -3,9 +3,9 @@ import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public
 import { CAP_TEXT_39 } from "@desarrolloseguro/core/public-audit-rubric-v4-copy";
 import { afterEach, describe, expect, it } from "vitest";
 import { legalPresentationReport } from "../../test-support/legal-report-fixture.js";
-import { PublicAuditReportFindingsSection } from "../public-audit-report-findings-section.js";
+import { ReportFindings } from "../../test-support/report-findings.js";
 import { buildConsentJourneyModel } from "./consent-journey-presenter.js";
-import { selectKeyPoints } from "./key-points-presenter.js";
+import { selectLegalFindings } from "./legal-findings-presenter.js";
 import { measurementConditions } from "./measurement-conditions.js";
 import { selectSources } from "./sources-model.js";
 import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
@@ -52,7 +52,7 @@ describe("(1) «Normativa y procedimiento» con hallazgos jurídicos, sin legalC
   it("pinta el bloque común una vez", () => {
     const report: Record<string, unknown> = { ...legalPresentationReport() };
     delete report.legalConsequences;
-    render(<PublicAuditReportFindingsSection report={report as unknown as Report} />);
+    render(<ReportFindings report={report as unknown as Report} />);
     const region = screen.getByRole("region", { name: "Normativa y procedimiento" });
     expect(within(region).getByRole("link", { name: "procedimiento habilitado por Desarrollo Seguro" })).toBeInTheDocument();
   });
@@ -60,7 +60,7 @@ describe("(1) «Normativa y procedimiento» con hallazgos jurídicos, sin legalC
   it("el bloque no muestra cuantías ni clasificación sancionadora (dictamen 37 §6, amt2 §4)", () => {
     const report: Record<string, unknown> = { ...legalPresentationReport() };
     delete report.legalConsequences;
-    render(<PublicAuditReportFindingsSection report={report as unknown as Report} />);
+    render(<ReportFindings report={report as unknown as Report} />);
     const text = screen.getByRole("region", { name: "Normativa y procedimiento" }).textContent ?? "";
     expect(text).not.toMatch(/€|\beuros?\b|\bEUR\b|\d\s*%|\bmultas?\b|\bsanci[oó]n|infracci[oó]n leve|38\.4|39\.1|43\.1/iu);
   });
@@ -78,11 +78,11 @@ describe("(3) el botón se nombra como se registró", () => {
   const report = afterReject("tracking_storage_persists_after_reject");
   const rejected = () => report.findings.at(-1)!;
 
-  it("en el tope, los dos hechos, lo más importante, las condiciones y el recorrido", () => {
+  it("en el tope, los dos hechos, la frase aprobada, las condiciones y el recorrido", () => {
     const texts = [
       capText(capped(50, report)),
       selectTwoStorageFactsNote(report)!,
-      selectKeyPoints(report).points.map(({ happens }) => happens).join(" "),
+      selectLegalFindings(report)!.cards.map(({ plainDetail }) => plainDetail?.happens ?? "").join(" "),
       measurementConditions(report, rejected()),
       buildConsentJourneyModel(report).map(({ caption }) => caption).join(" "),
     ];

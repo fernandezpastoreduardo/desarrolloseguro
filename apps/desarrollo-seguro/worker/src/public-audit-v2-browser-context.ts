@@ -2,6 +2,7 @@ import type { Browser, BrowserContext, Page, Request } from "playwright";
 import { installRequestGate, type PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import type { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
 import { visibleUserAgentFor } from "./public-audit-v2-browser-user-agent.js";
+import type { PrivacyBrowserRequestDecision } from "./privacy-browser-request-gate.js";
 
 /** Contexto sin descargas ni service workers: la observación no persiste ni ejecuta código de fondo. */
 export const OBSERVATION_CONTEXT_OPTIONS = { acceptDownloads: false, serviceWorkers: "block" } as const;
@@ -15,7 +16,7 @@ export type GatedContextOptions = {
   gate: PrivacyBrowserRequestGate;
   ledger: PrivacyBrowserRequestLedger;
   /** Aviso de cada petición bloqueada por la puerta (lo usa la observación para contar y cortar por presupuesto). */
-  onBlocked: (request: Request) => void;
+  onBlocked: (request: Request, reason: PrivacyBrowserRequestDecision["reason"]) => void;
   /** Aviso con el contexto recién creado, antes de instalar la puerta: permite registrarlo para cerrarlo siempre. */
   onCreated?: (context: BrowserContext) => void;
 };

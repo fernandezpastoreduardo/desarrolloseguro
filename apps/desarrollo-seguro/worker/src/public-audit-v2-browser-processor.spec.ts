@@ -1292,3 +1292,65 @@ describe("createPublicAuditV2BrowserProcessor: bandera de Transparencia", () => 
     expect(report.transparencyMeasurement).toEqual(measurement);
   });
 });
+
+describe("tras rechazar, proveedor visto solo por intento bloqueado", () => {
+  const applied = (identifier: Record<string, unknown>, attempted?: string[], cookies = [analyticsCookie], blocked = attempted) => ({
+    status: "applied" as const, observedAt: OBSERVED_AT, cookies, webStorage: [], thirdPartyRequests: [],
+    pageLoad: "complete" as const, pendingRequestCount: 0,
+    cookielessIdentifier: identifier as never,
+    ...(attempted === undefined ? {} : { cookielessAttemptedProviders: attempted }),
+    ...(blocked === undefined || blocked.length === 0 ? {} : { cookielessBlockedProviders: blocked }),
+  });
+  const NOTHING = { status: "measured", completedProofs: ["stored"], providers: [] };
+  const ANSWERED = { status: "measured", completedProofs: ["stored"], providers: [{ providerId: "synthetic-analytics", proof: "stored" }] };
+  const FAILED = { status: "not_measured_failed", completedProofs: [], providers: [] };
+  const ATTEMPT = applied(NOTHING, ["synthetic-analytics"]);
+
+  async function run(...readings: ReturnType<typeof applied>[]) {
+    let loads = 0;
+    const { instance } = processor({ afterReject: true, observe: async () => observed({ afterReject: readings[loads++] ?? readings.at(-1)! }) });
+    const result = await instance.execute(CLAIM, signal()) as unknown as {
+      report: { findings: Array<{ findingCode: string }>; evidence: Array<{ type: string; phase: string; attempted?: true }> } };
+    return {
+      loads,
+      attempted: result.report.evidence.filter((row) => row.type === "identifier_transmission" && row.phase === "rejected")
+        .map((row) => row.attempted ?? false),
+      accredited: result.report.findings.filter(({ findingCode }) => findingCode === "tracking_identifier_after_reject").length,
+      serialized: JSON.stringify(result),
+    };
+  }
+
+  it("resta con dos cargas concordantes, una sola vez y sin publicar la marca", async () => {
+    const result = await run(ATTEMPT, ATTEMPT);
+    expect(result).toMatchObject({ loads: 2, accredited: 1 });
+    expect(result.serialized).not.toContain("cookielessAttemptedProviders");
+  });
+
+  it("vale que la segunda carga lo vea con respuesta", async () => {
+    expect(await run(ATTEMPT, applied(ANSWERED))).toMatchObject({ loads: 2, accredited: 1 });
+  });
+
+  it("sin almacenamiento que repetir, hace la segunda carga solo para confirmarlo", async () => {
+    const bare = applied(NOTHING, ["synthetic-analytics"], []);
+    expect(await run(bare, bare)).toMatchObject({ loads: 2, accredited: 1 });
+  });
+
+  it.each([
+    ["la segunda no lo ve", applied(NOTHING)],
+    ["la segunda no se pudo medir", applied(FAILED)],
+  ])("no resta si %s", async (_name, second) => {
+    expect(await run(ATTEMPT, second)).toMatchObject({ loads: 2, accredited: 0 });
+  });
+
+  it("publica como intento solo lo que ninguna carga llegó a enviar", async () => {
+    expect((await run(ATTEMPT, ATTEMPT)).attempted).toEqual([true]);
+    expect((await run(ATTEMPT, applied(ANSWERED))).attempted).toEqual([false]);
+    const answeredCookie = applied(NOTHING, ["synthetic-analytics"], [analyticsCookie], []);
+    expect((await run(answeredCookie, answeredCookie)).attempted).toEqual([false]);
+    expect((await run(ATTEMPT, answeredCookie)).attempted).toEqual([false]);
+  });
+
+  it("uno con respuesta real sigue bastando con la primera carga", async () => {
+    expect((await run(applied(ANSWERED), applied(NOTHING))).accredited).toBe(1);
+  });
+});

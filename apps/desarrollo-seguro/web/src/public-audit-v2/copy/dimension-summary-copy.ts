@@ -37,6 +37,8 @@ export const DIMENSION_SUMMARY_COPY = {
       not_applicable: "No aplica",
     },
   },
+  /** RS-8 (provisional): filas que no mueven la nota. */
+  notScoringHeading: "Aún no puntúan: no cambian la nota",
   /** Separador solo para lectores de pantalla: el nombre accesible queda «Privacidad: próximamente» o «Seguridad: previsto». */
   screenReaderSeparator: ": ",
 } as const;

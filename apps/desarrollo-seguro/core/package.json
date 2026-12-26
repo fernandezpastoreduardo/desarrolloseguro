@@ -128,6 +128,18 @@
       "types": "./dist/public-audit-visual-evidence-v1.d.ts",
       "import": "./dist/public-audit-visual-evidence-v1.js"
     },
+    "./public-audit-before-choice-connections-v1": {
+      "types": "./dist/public-audit-before-choice-connections-v1.d.ts",
+      "import": "./dist/public-audit-before-choice-connections-v1.js"
+    },
+    "./public-audit-before-choice-published-v1": {
+      "types": "./dist/public-audit-before-choice-published-v1.d.ts",
+      "import": "./dist/public-audit-before-choice-published-v1.js"
+    },
+    "./public-audit-clarity-before-choice-v1": {
+      "types": "./dist/public-audit-clarity-before-choice-v1.d.ts",
+      "import": "./dist/public-audit-clarity-before-choice-v1.js"
+    },
     "./public-audit-single-score-v1": {
       "types": "./dist/public-audit-single-score-v1.d.ts",
       "import": "./dist/public-audit-single-score-v1.js"

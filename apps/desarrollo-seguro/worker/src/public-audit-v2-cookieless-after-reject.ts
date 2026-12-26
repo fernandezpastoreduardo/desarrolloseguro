@@ -25,8 +25,10 @@ export type AfterRejectStoredProofDeps = {
   requestedHostname: string;
   /** Huellas de los valores guardados en este instante, antes de la recarga. */
   readStoredFingerprints: () => Promise<readonly string[]>;
+  /** Huellas de los valores de cookies de medición documentadas, leídas en el mismo momento. */
+  readMeasurementFingerprints?: () => Promise<readonly string[]>;
   /** Registro nuevo de la recarga; comparte la sal de la observación. */
-  createRecorder: () => CookielessLoadRecorder;
+  createRecorder: (measurementFingerprints: ReadonlySet<string>) => CookielessLoadRecorder;
   signal: AbortSignal;
   emit: CookielessDiagnosticEmitter;
   quietWindowMs: number;
@@ -93,8 +95,10 @@ async function runAfterRejectSteps(
   const remainingMs = (): number => Math.max(1, run.budgetMs - (performance.now() - run.startedAt));
   // Instantánea previa a la recarga. Sin ella no hay prueba: no se recarga.
   let snapshot: readonly string[];
+  let measured: ReadonlySet<string>;
   try {
-    snapshot = await deps.readStoredFingerprints();
+    measured = new Set(await deps.readMeasurementFingerprints?.() ?? []);
+    snapshot = [...await deps.readStoredFingerprints(), ...measured];
   } catch (error) {
     if (run.signal.aborted) throw error;
     deps.emit("stored_values", "stored_values_read_failed");
@@ -110,7 +114,7 @@ async function runAfterRejectSteps(
     remainingMs,
     budget: run.budget,
   };
-  const recorder = deps.createRecorder();
+  const recorder = deps.createRecorder(measured);
   const entries = await loadOnce(deps.page, recorder, options, (timeout) => deps.page.reload({ waitUntil: "commit", timeout }))
     .catch((error: unknown) => {
       if (error instanceof ProbeStepFailure) throw error;
@@ -118,17 +122,32 @@ async function runAfterRejectSteps(
       throw new ProbeStepFailure("reload_failed");
     });
   if (recorder.failed) throw new RecorderFailure("fingerprint_failed");
-  return storedProofFromReload(snapshot, recorder.fingerprintsByProvider(entries));
+  const proof = storedProofFromReload(snapshot, recorder.fingerprintsByProvider(entries));
+  if (proof.status !== "completed") return proof;
+  const attempted = storedProofFromReload(snapshot, recorder.attemptedFingerprintsByProvider(entries));
+  if (attempted.status !== "completed") return proof;
+  const attemptedProviderIds = attempted.providerIds.filter((providerId) => !proof.providerIds.includes(providerId));
+  if (attemptedProviderIds.length === 0) return proof;
+  const answered = storedProofFromReload(snapshot, recorder.answeredFingerprintsByProvider(entries));
+  if (answered.status !== "completed") return proof;
+  const blockedProviderIds = attemptedProviderIds.filter((providerId) => !answered.providerIds.includes(providerId));
+  return { ...proof, attemptedProviderIds, ...(blockedProviderIds.length === 0 ? {} : { blockedProviderIds }) };
 }
+
+/** La medición publicable y, aparte, los proveedores vistos solo por un intento bloqueado (sin confirmar). */
+export type PublicAuditV2AfterRejectMeasurement =
+  PublicAuditV2CookielessIdentifier & { attemptedProviders?: string[]; blockedProviders?: string[] };
 
 /**
  * Traduce la prueba tras rechazar a la medición publicable: solo proveedores `stored`. `measured` significa que la prueba
  * «almacenado» se completó (con o sin proveedores); `not_measured_budget` y `not_measured_failed` no tienen pruebas
  * completadas ni proveedores.
  */
-export function afterRejectCookielessIdentifier(outcome: StoredProofOutcome): PublicAuditV2CookielessIdentifier {
+export function afterRejectCookielessIdentifier(outcome: StoredProofOutcome): PublicAuditV2AfterRejectMeasurement {
   if (outcome.status === "completed") {
     return {
+      ...(outcome.attemptedProviderIds === undefined ? {} : { attemptedProviders: [...outcome.attemptedProviderIds] }),
+      ...(outcome.blockedProviderIds === undefined ? {} : { blockedProviders: [...outcome.blockedProviderIds] }),
       status: "measured",
       completedProofs: ["stored"],
       providers: outcome.providerIds.map((providerId) => ({ providerId, proof: "stored" as const })),

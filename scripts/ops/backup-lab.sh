@@ -55,6 +55,8 @@ SQL "create table public.ds_public_audit_visual_evidence(id serial primary key, 
      insert into public.ds_public_audit_visual_evidence(imagen) select decode(repeat('ab',100),'hex') from generate_series(1,5);
      create table public.ds_public_audit_visual_evidence_access(id serial primary key, evidencia_id int, quien text);
      insert into public.ds_public_audit_visual_evidence_access(evidencia_id,quien) select g, 'acceso'||g from generate_series(1,5) g;" >/dev/null
+SQL "create table public.ds_public_audit_clarity_evidence_detail(id serial primary key, cifrado bytea);
+     insert into public.ds_public_audit_clarity_evidence_detail(cifrado) select decode(repeat('cd',100),'hex') from generate_series(1,5);" >/dev/null
 fi
 SQL "select count(*) from public.sitios" >/dev/null || { echo "FAIL seed"; exit 1; }
 
@@ -96,7 +98,8 @@ done
 if [ "${DS_OPS_LAB_NO_EVIDENCE:-}" != 1 ]; then
 [ "$(SQL "select count(*) from public.ds_public_audit_visual_evidence" desarrollo_seguro_restaurada)" = 0 ]; check "imágenes de evidencia: cero filas tras restaurar (origen: 5)" $?
 [ "$(SQL "select count(*) from information_schema.columns where table_name='ds_public_audit_visual_evidence'" desarrollo_seguro_restaurada)" = 2 ]; check "imágenes de evidencia: la estructura sí se restaura" $?
-H 'grep -qx "excluded_data_tables=public.ds_public_audit_visual_evidence" /backups/*.manifest'; check "el manifiesto declara la tabla excluida" $?
+[ "$(SQL "select count(*) from public.ds_public_audit_clarity_evidence_detail" desarrollo_seguro_restaurada)" = 0 ]; check "detalle de la evidencia de Clarity: cero filas tras restaurar (origen: 5)" $?
+H 'grep -qx "excluded_data_tables=public.ds_public_audit_visual_evidence public.ds_public_audit_clarity_evidence_detail" /backups/*.manifest'; check "el manifiesto declara las tablas excluidas" $?
 fi
 H "bash /ops/db-backup-restore.sh $F desarrollo_seguro_restaurada" >"$TMP/r2.out" 2>&1; [ $? -eq 2 ] && grep -q target_exists "$TMP/r2.out"; check "rechaza un destino que ya existe" $?
 H "bash /ops/db-backup-restore.sh $F desarrollo_seguro" >"$TMP/r3.out" 2>&1; [ $? -eq 2 ] && grep -q target_is_protected "$TMP/r3.out"; check "rechaza la base en uso como destino" $?

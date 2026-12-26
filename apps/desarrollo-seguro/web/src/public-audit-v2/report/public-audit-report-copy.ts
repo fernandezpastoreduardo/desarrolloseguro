@@ -174,7 +174,11 @@ export function getDataCategoryLabel(category: PublicAuditPublishedReportV1["dat
   }[category];
 }
 
-export function getEvidenceTypeLabel(type: PublicAuditPublishedReportV1["evidence"][number]["type"]): string {
+export function getEvidenceTypeLabel(type: PublicAuditPublishedReportV1["evidence"][number]["type"], attemptedOnly?: boolean): string {
+  // Provisional (INT-4): no dice «transmitido» de un envío que el análisis bloqueó.
+  if (type === "identifier_transmission" && attemptedOnly === true) {
+    return "Identificador que la web intentó transmitir a un proveedor (envío bloqueado)";
+  }
   return {
     network: "Solicitud de red",
     dns: "Resolución DNS",
@@ -256,7 +260,14 @@ export function getIdentifierProofLabel(proof: string): string {
   return IDENTIFIER_PROOF_LABELS[proof] ?? "Prueba no catalogada en esta versión";
 }
 
-export function getLegalConductLabel(code: string): string {
+/** Provisional (INT-3): la misma conducta cuando el análisis bloqueó el envío. */
+const ATTEMPTED_CONDUCT_LABELS: Readonly<Record<string, string>> = {
+  tracker_identifier_after_reject: "Acceso a información del equipo terminal e intento de transmisión de un identificador de seguimiento tras rechazar el consentimiento",
+};
+
+export function getLegalConductLabel(code: string, attemptedOnly?: boolean): string {
+  const attempted = attemptedOnly === true ? ATTEMPTED_CONDUCT_LABELS[code] : undefined;
+  if (attempted !== undefined) return attempted;
   return LEGAL_CONDUCT_LABELS[code] ?? "Conducta no catalogada en esta versión";
 }
 
@@ -326,4 +337,12 @@ export function formatAuditDate(value: string): string {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "Fecha no disponible";
   return new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date);
+}
+
+/** La misma fecha y hora que `formatAuditDate`, por separado. */
+export function formatAuditDateParts(value: string): { date: string; time: string } {
+  const instant = new Date(value);
+  if (!Number.isFinite(instant.getTime())) return { date: "Fecha no disponible", time: "" };
+  const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-ES", { ...options, timeZone: "UTC" }).format(instant);
+  return { date: format({ dateStyle: "medium" }), time: format({ timeStyle: "short" }) };
 }

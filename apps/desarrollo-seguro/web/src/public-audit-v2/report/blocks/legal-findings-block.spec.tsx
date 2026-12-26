@@ -39,6 +39,14 @@ describe("selectLegalFindings", () => {
 describe("LegalFindingsBlock", () => {
   afterEach(cleanup);
 
+  it("encabeza con el recuento y pone la frase llana encima de cada tarjeta", () => {
+    const { container } = renderLegal();
+    expect(screen.getByText("1 hallazgo jurídico acreditado")).toBeVisible();
+    const item = container.querySelector("ul.ds-fact-list > li")!;
+    expect(item.firstElementChild).toHaveTextContent("La web guarda seguimiento antes de que elijas");
+    expect(item.lastElementChild?.tagName).toBe("ARTICLE");
+  });
+
   it("pinta la tarjeta siempre visible, fuera de cualquier plegable, con nivel legal acreditado", () => {
     const { container } = renderLegal();
     const region = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1 } from "../../legal-texts/approved-legal-texts.js";
 import { legalPresentationReport } from "../../test-support/legal-report-fixture.js";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
-import { PublicAuditReportFindingsSection } from "../public-audit-report-findings-section.js";
+import { ReportFindings } from "../../test-support/report-findings.js";
 import { LegalProcedureBlock } from "./legal-procedure-block.js";
 import { selectLegalProcedure } from "./legal-procedure-presenter.js";
 
@@ -29,7 +29,7 @@ describe("LegalProcedureBlock", () => {
   });
 
   it("en el informe completo, el bloque común aparece una vez y no hay cuantías", () => {
-    const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    const { container } = render(<ReportFindings report={legalPresentationReport()} />);
     expect(container.textContent?.split(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1)).toHaveLength(2);
     expect(container.textContent).not.toContain("€");
     expect(container.querySelectorAll('a[href^="#"]')).toHaveLength(0);

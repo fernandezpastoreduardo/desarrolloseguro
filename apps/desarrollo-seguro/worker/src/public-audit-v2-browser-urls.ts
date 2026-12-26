@@ -42,3 +42,13 @@ export function hasIdentifierParam(urlInput: string): boolean {
   }
   return false;
 }
+
+/**
+ * Endpoint documentado de la petición: hoy solo `/collect` de Microsoft Clarity (dictamen 49). Devuelve el literal;
+ * la ruta y la consulta se descartan.
+ */
+export function documentedEndpointFromUrl(urlInput: string): { documentedEndpoint: "clarity_collect" } | Record<string, never> {
+  const { hostname, pathname } = new URL(urlInput);
+  const clarity = hostname === "clarity.ms" || hostname.endsWith(".clarity.ms");
+  return clarity && pathname === "/collect" ? { documentedEndpoint: "clarity_collect" } : {};
+}

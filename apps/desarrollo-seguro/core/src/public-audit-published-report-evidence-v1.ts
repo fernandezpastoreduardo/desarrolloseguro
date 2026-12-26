@@ -14,7 +14,7 @@ import { PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1 } from "./public-audit-tls
 import {
   isPublicAuditCookieNameV2,
   isPublicAuditStorageKeyV2,
-  PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2,
+  PUBLIC_AUDIT_DOCUMENTED_ENDPOINTS_V1, type PublicAuditDocumentedEndpointV1, isPublicAuditAttemptedCategoriesV1, type PublicAuditAttemptedCategoryV1, PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2,
   PUBLIC_AUDIT_COOKIE_SAME_SITE_V2,
   PUBLIC_AUDIT_COOKIE_SET_BY_V2,
   PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2,
@@ -71,7 +71,7 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "storage"; hostname: string; storageKind: "cookie" | "local_storage" | "session_storage" | "indexed_db"; operation: "read" | "write" | "delete"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "cookie"; hostname: string; name: string; secure: boolean; httpOnly: boolean; sameSite: (typeof PUBLIC_AUDIT_COOKIE_SAME_SITE_V2)[number]; session: boolean; setBy: (typeof PUBLIC_AUDIT_COOKIE_SET_BY_V2)[number]; firstParty: boolean; recognition: PublicAuditPublishedTrackerRecognitionV1 | null }
   | { type: "web_storage"; hostname: string; storageKind: (typeof PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2)[number]; keyName: string; recognition: PublicAuditPublishedTrackerRecognitionV1 | null }
-  | { type: "third_party_request"; hostname: string; resourceType: (typeof PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2)[number]; statusCode: number | null; outcome: (typeof PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2)[number]; hasIdentifierParam: boolean; recognition: PublicAuditPublishedTrackerRecognitionV1 | null }
+  | { type: "third_party_request"; hostname: string; resourceType: (typeof PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2)[number]; statusCode: number | null; outcome: (typeof PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2)[number]; hasIdentifierParam: boolean; documentedEndpoint?: PublicAuditDocumentedEndpointV1; attemptedCategories?: PublicAuditAttemptedCategoryV1[]; recognition: PublicAuditPublishedTrackerRecognitionV1 | null }
   | { type: "websocket"; hostname: string; direction: "opened" | "sent" | "received" | "closed"; outcome: "completed" | "failed" | "blocked"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "send_beacon"; hostname: string; outcome: "completed" | "failed" | "blocked"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "iframe" | "script"; hostname: string; outcome: "loaded" | "failed" | "blocked" }
@@ -79,7 +79,7 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "consent"; hostname: string; action: "reject_optional" | "accept_all" | "withdraw"; outcome: "performed" | "not_found" | "ambiguous" }
   | { type: "entity_attribution"; hostname: string; attribute: "service" | "organization" | "jurisdiction"; value: string; sourceRefs: string[] }
   | { type: "identifier_measurement"; status: PublicAuditIdentifierMeasurementStatusV1; completedProofs: PublicAuditIdentifierCompletedProofV1[] }
-  | { type: "identifier_transmission"; providerId: string; proof: PublicAuditIdentifierProofV1 }
+  | { type: "identifier_transmission"; providerId: string; proof: PublicAuditIdentifierProofV1; attempted?: true }
   /** Referencia de la fila `performance_measurement` de un perfil (solo números, perfil y estado; sin URLs ni valores de página). */
   | { type: "performance_measurement"; profile: PublicAuditPerformanceProfileV1; status: PublicAuditPerformanceStatusV1 }
   /** Respuesta de la portada por `http://` (hecho `transport_http_homepage`): host, esquema y código. Sin cuerpo ni cabeceras. */
@@ -189,8 +189,15 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     return { ...base, type: "web_storage", hostname: host(input.hostname), storageKind: enumValue(input.storageKind, PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2), keyName, recognition };
   }
   if (input.type === "third_party_request") {
-    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition"]);
-    return { ...base, type: "third_party_request", hostname: host(input.hostname), resourceType: enumValue(input.resourceType, PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2), statusCode: nullableStatus(input.statusCode), outcome: enumValue(input.outcome, PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2), hasIdentifierParam: boolean(input.hasIdentifierParam), recognition: parsePublicAuditPublishedTrackerRecognitionV1(input.recognition) };
+    const endpoint = Object.hasOwn(input, "documentedEndpoint")
+      ? { documentedEndpoint: enumValue(input.documentedEndpoint, PUBLIC_AUDIT_DOCUMENTED_ENDPOINTS_V1) } : {};
+    let attempted = {};
+    if (Object.hasOwn(input, "attemptedCategories")) {
+      if (!isPublicAuditAttemptedCategoriesV1(input.attemptedCategories, input.documentedEndpoint)) invalid();
+      attempted = { attemptedCategories: [...input.attemptedCategories] };
+    }
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition", ...Object.keys(endpoint), ...Object.keys(attempted)]);
+    return { ...endpoint, ...attempted, ...base, type: "third_party_request", hostname: host(input.hostname), resourceType: enumValue(input.resourceType, PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2), statusCode: nullableStatus(input.statusCode), outcome: enumValue(input.outcome, PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2), hasIdentifierParam: boolean(input.hasIdentifierParam), recognition: parsePublicAuditPublishedTrackerRecognitionV1(input.recognition) };
   }
   if (input.type === "websocket") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "direction", "outcome", "dataCategory"]);
@@ -230,9 +237,11 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     return { ...base, type: "identifier_measurement", status, completedProofs };
   }
   if (input.type === "identifier_transmission") {
-    exact(input, ["evidenceRef", "type", "phase", "observedAt", "providerId", "proof"]);
+    const attempted = Object.hasOwn(input, "attempted");
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "providerId", "proof", ...(attempted ? ["attempted"] : [])]);
+    if (attempted && (input.attempted !== true || base.phase !== "rejected")) invalid();
     if (!isIdentifierPhase(base.phase) || typeof input.providerId !== "string" || !IDENTIFIER_PROVIDER_ID.test(input.providerId)) invalid();
-    return { ...base, type: "identifier_transmission", providerId: input.providerId, proof: enumValue(input.proof, PUBLIC_AUDIT_IDENTIFIER_PROOFS_V1) };
+    return { ...base, type: "identifier_transmission", providerId: input.providerId, proof: enumValue(input.proof, PUBLIC_AUDIT_IDENTIFIER_PROOFS_V1), ...(attempted ? { attempted: true as const } : {}) };
   }
   if (input.type === "performance_measurement") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "profile", "status"]);

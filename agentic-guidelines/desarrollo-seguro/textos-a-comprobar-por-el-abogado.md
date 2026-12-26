@@ -464,6 +464,86 @@ No se ha cambiado ningún literal publicado.
 - **Copias de la base de datos.** Las copias cifradas se conservan 30 días y la política de privacidad no las menciona. Pregunta: ¿debe mencionarlas, junto con su plazo?
 - **Enlace «privado» o «público».** Las condiciones de uso (`desarrollo-seguro/condiciones-de-uso.html`) dicen «un enlace privado»; la política de privacidad (`desarrollo-seguro/politica-de-privacidad.html`) dice «el enlace público» y que los informes son públicos. Pregunta: ¿cuál es el literal correcto?
 
+## Microsoft Clarity antes de elegir (dictámenes 49 y 52, control P5)
+
+- Literal del intento (dictamen 52): «Antes de cualquier interacción, la página generó una petición dirigida a Microsoft Clarity que contenía {datos}. El análisis bloqueó la comunicación antes de su entrega. Este resultado acredita un intento de transmisión, pero no confirma la recepción efectiva por el tercero en esta observación.»
+- Redacción propia, por revisar, cuando el cuerpo del envío no se pudo leer: `{datos}` = «datos que el análisis no pudo determinar».
+- El literal de reserva del dictamen 49 («se observó una comunicación») queda solo para peticiones completadas.
+- **Falta documentar la ponderación** del interés legítimo para conservar los registros técnicos de las comunicaciones (dictamen 52).
+- El nombre «Metodología V4».
+
+## Comunicaciones anteriores a la elección (controles P6 y P7; provisional, 2026-12-25)
+
+Literales del abogado: intento bloqueado (dictamen 52) y envío completado y hecho no concluyente (dictamen 51). El texto
+de reCAPTCHA es el de la corrección del usuario. Todos viven en
+`web/src/public-audit-v2/copy/before-choice-connections-copy.ts`.
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| CONN-1 | Envío fallido o sin respuesta | «…la página intentó enviar a {tercero} {datos}.» | Provisional. |
+| CONN-2 | Medición propia | «…la página envió / intentó enviar al propio sitio un identificador de medición.» | Provisional. |
+| CONN-3 | Identificador guardado (P7) | «…quedó guardado en el navegador un identificador persistente de {proveedor} con finalidad de {analítica o publicidad}.» | Provisional. |
+| CONN-4 | reCAPTCHA con algo que proteger o vista sin leer entera | Ver `RECAPTCHA_PROTECTED` y `RECAPTCHA_UNKNOWN`. | Provisional. |
+| CONN-5 | Hechos observados plegados | Ver `OBSERVED` y siguientes. | Provisional. |
+| CONN-6 | Preceptos | «Preceptos potencialmente aplicables: artículo 22.2 de la LSSI y artículo 6 del RGPD. Autoridad: AEPD.» | Fórmula del dictamen 52; artículos a confirmar. |
+
+### Comunicaciones anteriores a la elección (2026-12-26)
+
+- Dictamen 53, punto 5 (reCAPTCHA que resta): se dice solo lo observado: «Antes de cualquier interacción, se cargó
+  reCAPTCHA y se observó una cookie persistente. En la vista analizada no había ningún formulario ni campo de entrada
+  que requiriera esa protección.» (sin «y se observó una cookie persistente» cuando no la hubo).
+- reCAPTCHA sin resta: «Antes de cualquier interacción, se cargó reCAPTCHA. El análisis no pudo determinar si la vista
+  tenía un formulario que requiriera esa protección.» y «… No se observó que guardara ni enviara un identificador.»
+- «comunicación de reCAPTCHA con un identificador; se valora en la regla de reCAPTCHA.»
+- Variante sin datos de navegación del envío completado y del hecho no concluyente: igual que su literal, sin «y datos de
+  navegación o del dispositivo».
+- Dictamen 53, punto 8 («Preceptos potencialmente aplicables»): no aplicado, choca con la norma 19.
+
+## Pendientes de la integración V4 (2026-12-26; sin cambios en los textos)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| CONN-7 | `web/src/public-audit-v2/copy/before-choice-connections-copy.ts`, hecho observado `antifraud_service` | «comunicación de reCAPTCHA con un identificador; se valora en la regla de reCAPTCHA.» | Literal nuevo, provisional. |
+
+## Comunicaciones anteriores a la elección, segunda revisión (2026-12-26, provisionales)
+
+Constantes en `before-choice-connections-copy.ts`: `RECAPTCHA_NOT_CONFIRMED`; `OBSERVED.purpose_undetermined_identified` (y sin datos: el literal del tercero sin las palabras «no identificado por nuestro catálogo»); `OBSERVED.unvarying_identifier`.
+
+## «Pagar o aceptar»: Privacidad con nota (V4, 2026-12-26; uso provisional de un literal aprobado)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| PAGO-1 | Bajo «Notas por partes», cuando Privacidad tiene nota y P2 a P4 no se probaron porque rechazar exigía pagar | «Privacidad: En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.» | Literal del dictamen 53, punto 12; su colocación junto a una nota es provisional. La cifra solo recoge lo observado antes de elegir. |
+
+## Identificador enviado después de rechazar, en llano (V4, 2026-12-26; provisionales)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| GA-1 | `web/src/public-audit-v2/copy/key-points-copy.ts`, hallazgo `tracking_identifier_after_reject` | «Se sigue enviando un identificador después de rechazar» / «La web intenta seguir enviando un identificador después de rechazar» (bloqueado) | Provisional. |
+| GA-2 | Ídem, petición completada | «Después de seleccionar «Rechazar», se acreditó la transmisión a {proveedor o «un proveedor de seguimiento»} de un identificador ya guardado en el navegador.» | Provisional. |
+| GA-3 | Ídem, envío bloqueado | «Después de seleccionar «Rechazar», la página intentó transmitir a {proveedor} un identificador ya guardado en el navegador. El análisis bloqueó el envío antes de su entrega.» | Provisional. |
+
+## Intento bloqueado tras rechazar: texto publicado (V4, 2026-12-26; provisionales)
+
+| Id | Dónde | Texto |
+| --- | --- | --- |
+| INT-1 | `core/src/public-audit-published-copy-v1.ts`, `tracking_identifier_after_reject` bloqueado | «… se acreditó el acceso a información del equipo terminal y que la web intentó transmitir un identificador a un proveedor … El análisis bloqueó el envío antes de su entrega.» |
+| INT-2 | Ídem, `tracking_identifier_request_after_reject` bloqueado | «…, la web intentó transmitir a proveedores … peticiones con parámetros …; el análisis bloqueó los envíos antes de su entrega. …» |
+| INT-3 | Conducta del hallazgo jurídico | «Acceso a información del equipo terminal e intento de transmisión de un identificador de seguimiento tras rechazar el consentimiento» |
+| INT-4 | Tipo de evidencia | «Identificador que la web intentó transmitir a un proveedor (envío bloqueado)» |
+| PAGO-2 | «Pagar o aceptar» sin nada que restar | «Privacidad: Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.» |
+
+- GA-1 a GA-3 se pintan en la tarjeta jurídica del hallazgo, antes del detalle INT-1 (decisión de la central, 2026-12-26).
+- **Por confirmar:** el hallazgo jurídico con solo intento conserva título («acceso a identificadores»), cita y bloque de consecuencias del completado.
+
+- **Por confirmar (intentos bloqueados tras rechazar):** `tracking_identifier_request_after_reject` («se observaron peticiones … que incluían parámetros…») y `tracking_request_attempt_after_reject` pueden apoyarse solo en intentos que el análisis bloqueó. El literal del dictamen 52 para el intento dice «Antes de cualquier interacción…»; no hay variante para después de rechazar y no se ha inventado.
+
+## Envío antes de elegir: sin cookies e identificador no persistente (V4, 2026-12-26; provisional)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| P6-1 | Bloque «Comunicaciones anteriores a tu elección», tras el intento o envío del mismo destinatario | «{proveedor}: en las dos cargas analizadas, el envío se {intentó\|hizo} sin cookies del proveedor y con un identificador no persistente (distinto en cada carga y no encontrado guardado en el navegador).» Cada parte aparece solo si se comprobó. | Provisional. La resta de P6 se mantiene (decisión del usuario). |
+
 ## nodo/AUTO1: cabeceras que existen pero no protegen (H2, 2026-12-26). Textos PROVISIONALES
 
 En «Lo más importante» (`web/src/public-audit-v2/copy/key-points-copy.ts`):
@@ -510,3 +590,17 @@ Provisionales, sin comprobar.
 | NP-8 | Transparencia sin nota por falta de medición | «No se pudo comprobar lo suficiente» | Provisional. |
 
 - NP-7 con la sección «Incompleto» (alguna señal sin medir) va seguido del literal de NP-4.
+
+## Rediseño del informe (2026-12-26, provisional, sin publicar)
+
+Textos RS-1 a RS-15 en [`public-audit-v2-report-redesign.md`](public-audit-v2-report-redesign.md) §6, y preguntas jurídicas P1, P2, P4, P7, P8 y P12 en su §8. Ninguno está publicado: cada uno se copia aquí al implementar su unidad.
+
+| Id | Dónde | Literal | Estado |
+|---|---|---|---|
+| RS-1 | Encima del dominio, si se observó la portada; sustituye a SP-1 | «Analizamos solo la portada de esta web, el {fecha} a las {hora} UTC.» | Publicable tras revisión (RD-1). |
+| RS-2 | Bajo la nota, cuando una parte falta solo porque no se pudo probar el rechazo (sin alternativa de pago como motivo) | «Falta la parte de {Parte}: no pudimos comprobar qué ocurre después de rechazar.» | Publicable tras revisión (RD-1). |
+| RD-3a | Encabezado del bloque de hallazgos jurídicos, con un solo hallazgo | «1 hallazgo jurídico acreditado» (el plural «N hallazgos jurídicos acreditados» ya estaba en el recuento) | Publicable tras revisión (RD-3). |
+| RS-8 | «Notas por partes», encabezado del grupo de filas que no mueven la nota | «Aún no puntúan: no cambian la nota» | Publicable tras revisión (RD-4). |
+| RS-9 | Encabezado del consejo a quien visita | «Qué puedes hacer» | Publicable tras revisión (RD-7). |
+| RS-10 | Aviso con aceptar, pagar y «Configurar», sin hallazgo acreditado | «Además de aceptar o pagar, el aviso tenía la opción «Configurar». No comprobamos qué ocurre al usarla.» | Publicable tras revisión (RD-7). |
+| RS-15 | Hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar; enlace a `https://sedeaepd.gob.es/` | «Puedes reclamar ante la Agencia Española de Protección de Datos (AEPD).» | Publicable tras revisión (RD-7, R13). |

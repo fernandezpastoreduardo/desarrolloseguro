@@ -1,6 +1,7 @@
 import { isThirdPartyPrivacyHost } from "./privacy-policy.js";
 import {
   hasExactKeys,
+  isRecord,
   isCanonicalHostname,
   isCanonicalUtc,
   isNullableIntegerInRange,
@@ -66,6 +67,8 @@ export type PublicAuditCaptureThirdPartyRequestFactV2 = {
   statusCode: number | null;
   outcome: (typeof PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2)[number];
   hasIdentifierParam: boolean;
+  documentedEndpoint?: PublicAuditDocumentedEndpointV1;
+  attemptedCategories?: PublicAuditAttemptedCategoryV1[];
   recognition: PublicAuditTrackerRecognitionV2 | null;
   observedAt: string;
 };
@@ -99,6 +102,26 @@ const COOKIE_KEYS = [
 const WEB_STORAGE_KEYS = ["storageKind", "keyName", "hostname", "recognition", "observedAt"];
 const THIRD_PARTY_KEYS = ["hostname", "resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition", "observedAt"];
 const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,128}$/u;
+
+/**
+ * Endpoints documentados que se anotan en una petición (solo el literal, nunca la URL ni su ruta). La clave es
+ * opcional y solo existe cuando coincide, así que las mediciones e informes anteriores siguen siendo válidos.
+ * Especificación: agentic-guidelines/desarrollo-seguro/public-audit-v2-session-replay-request-evidence.md
+ */
+export const PUBLIC_AUDIT_DOCUMENTED_ENDPOINTS_V1 = ["clarity_collect"] as const;
+export type PublicAuditDocumentedEndpointV1 = (typeof PUBLIC_AUDIT_DOCUMENTED_ENDPOINTS_V1)[number];
+
+/** Categorías que el cuerpo de un envío abortado intentaba transmitir (dictamen 49). Solo nombres, nunca valores. */
+export const PUBLIC_AUDIT_ATTEMPTED_CATEGORIES_V1 = [
+  "page_url", "page_title", "browser_device", "page_content", "user_session_ids",
+] as const;
+export type PublicAuditAttemptedCategoryV1 = (typeof PUBLIC_AUDIT_ATTEMPTED_CATEGORIES_V1)[number];
+
+/** Lista cerrada, sin repetidos, y solo en una petición con `documentedEndpoint`. */
+export function isPublicAuditAttemptedCategoriesV1(input: unknown, documentedEndpoint: unknown): input is PublicAuditAttemptedCategoryV1[] {
+  return documentedEndpoint !== undefined && Array.isArray(input) && new Set(input).size === input.length &&
+    input.every((item) => isOneOf(PUBLIC_AUDIT_ATTEMPTED_CATEGORIES_V1, item));
+}
 
 /** A cookie name is an RFC 6265 token of at most 128 characters: never a value. */
 export function isPublicAuditCookieNameV2(input: unknown): input is string {
@@ -185,7 +208,12 @@ function parseThirdPartyRequest(
   context: PublicAuditBrowserBeforeChoiceContextV2,
   observedAt: string,
 ): PublicAuditCaptureThirdPartyRequestFactV2 {
-  if (!hasExactKeys(input, THIRD_PARTY_KEYS) || !isCanonicalHostname(input.hostname) ||
+  const endpointKeys = isRecord(input)
+    ? ["documentedEndpoint", "attemptedCategories"].filter((key) => Object.hasOwn(input, key)) : [];
+  if (!hasExactKeys(input, [...THIRD_PARTY_KEYS, ...endpointKeys]) || !isCanonicalHostname(input.hostname) ||
+      (input.documentedEndpoint !== undefined && !isOneOf(PUBLIC_AUDIT_DOCUMENTED_ENDPOINTS_V1, input.documentedEndpoint)) ||
+      (Object.hasOwn(input, "attemptedCategories") &&
+        !isPublicAuditAttemptedCategoriesV1(input.attemptedCategories, input.documentedEndpoint)) ||
       input.hostname === context.requestedHostname || !isOneOf(PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2, input.resourceType) ||
       !isNullableIntegerInRange(input.statusCode, 100, 599) ||
       !isOneOf(PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2, input.outcome) ||
@@ -198,6 +226,8 @@ function parseThirdPartyRequest(
     statusCode: input.statusCode as number | null,
     outcome: input.outcome,
     hasIdentifierParam: input.hasIdentifierParam,
+    ...(input.documentedEndpoint !== undefined ? { documentedEndpoint: input.documentedEndpoint as PublicAuditDocumentedEndpointV1 } : {}),
+    ...(input.attemptedCategories !== undefined ? { attemptedCategories: [...input.attemptedCategories as PublicAuditAttemptedCategoryV1[]] } : {}),
     recognition: parsePublicAuditTrackerRecognitionV2(input.recognition),
     observedAt,
   };
