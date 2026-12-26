@@ -513,4 +513,4 @@ Provisionales, sin comprobar.
 
 ## Rediseño del informe (2026-12-26, provisional, sin publicar)
 
-Textos RS-1 a RS-14 en [`public-audit-v2-report-redesign.md`](public-audit-v2-report-redesign.md) §6, y preguntas jurídicas P1, P2, P4, P7 y P8 en su §8. Ninguno está publicado: cada uno se copia aquí al implementar su unidad.
+Textos RS-1 a RS-14 en [`public-audit-v2-report-redesign.md`](public-audit-v2-report-redesign.md) §6, y preguntas jurídicas P1, P2, P4, P7, P8 y P12 en su §8. Ninguno está publicado: cada uno se copia aquí al implementar su unidad.
