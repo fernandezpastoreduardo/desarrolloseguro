@@ -6,6 +6,8 @@
 # Esa excepción está en la salida (kept_latest_verified) y en textos-a-comprobar-por-el-abogado.md.
 # Solo toca db-<marca>.dump.enc, db-<marca>.manifest y los restos db-<marca>.dump(.enc).partial (y .dump, por copias
 # anteriores al cifrado) dentro de DS_OPS_BACKUP_DIR. No programa nada: la programación está en ops-backup-cifrado.md.
+# Las copias previas a una ventana (subdirectorio ventana/, db-log-window.sh) se borran todas al cumplir un día menos que
+# el plazo, sin excepción para la más reciente: con una pasada diaria no llegan a superarlo.
 # Variables: DS_OPS_BACKUP_DIR. Salida: backup_purge=ok removed=N kept=N ...
 # Códigos: 0 ok · 1 fallo al borrar o al leer una fecha · 2 uso o configuración
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -26,6 +28,18 @@ remove_copy() { # $1 = marca: borra todos los ficheros de esa copia
   rm -f -- "$BK/db-$1.dump.enc" "$BK/db-$1.dump.enc.partial" "$BK/db-$1.dump" "$BK/db-$1.dump.partial" "$BK/db-$1.manifest" "$BK/db-$1.schema-diff" \
     || ops_die "backup_purge=failed reason=remove" 1
 }
+
+window_removed=0
+window_cutoff=$(( $(date -u +%s) - (OPS_BACKUP_RETENTION_DAYS - 1) * 86400 ))
+for f in "$BK"/ventana/db-*.dump.enc "$BK"/ventana/db-*.manifest; do
+  [ -f "$f" ] || continue
+  b=$(basename "$f"); mk=${b#db-}; mk=${mk%%.*}
+  [[ "$mk" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || continue
+  e=$(epoch_of "$mk") || ops_die "backup_purge=failed reason=bad_timestamp" 1
+  (( e < window_cutoff )) || continue
+  rm -f -- "$f" || ops_die "backup_purge=failed reason=remove" 1
+  [[ "$f" != *.dump.enc ]] || window_removed=$((window_removed + 1))
+done
 
 # Marcas de las copias (solo nombres con el formato exacto).
 marks=$(for f in "$BK"/db-*.dump.enc "$BK"/db-*.dump.enc.partial "$BK"/db-*.dump "$BK"/db-*.manifest "$BK"/db-*.dump.partial; do
@@ -67,5 +81,5 @@ for mk in $marks; do
   removed=$((removed + 1))
 done
 
-echo "backup_purge=ok removed=$removed kept=$kept retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=${newest_verified:-none}"
+echo "backup_purge=ok removed=$removed kept=$kept retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=${newest_verified:-none} window_removed=$window_removed"
 exit 0

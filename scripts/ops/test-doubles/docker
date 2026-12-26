@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Doble de docker para las pruebas de ops. Solo se copia a un directorio mktemp propio de la prueba.
+# Registra cada llamada en $DOUBLE_DIR/calls.log y responde según DOUBLE_* y el estado en $DOUBLE_DIR.
+set -u
+D="${DOUBLE_DIR:?DOUBLE_DIR vacío}"
+BASE='{"Type":"json-file","Config":{}}'
+APPLIED='{"Type":"journald","Config":{}}'
+args="$*"
+echo "docker $args" >> "$D/calls.log"
+logcfg() { cat "$D/logcfg" 2>/dev/null || printf '%s' "$BASE"; }
+
+case "$args" in
+  compose*)
+    case "$args" in
+      *" config development-security-database"*)
+        # Salida canónica de `compose config <servicio>`: lo que la recreación montaría y ejecutaría.
+        cat <<YAML
+name: ds-test
+services:
+  development-security-database:
+    environment:
+      PGDATA: ${DOUBLE_CFG_PGDATA:-/var/lib/postgresql/19/docker}
+    image: ${DOUBLE_CFG_IMAGE:-desarrolloseguro-postgres:local}
+    volumes:
+      - type: volume
+        source: development-security-postgres
+        target: /var/lib/postgresql
+        volume: {}
+      - type: bind
+        source: /release/docker/postgres-pg_hba.conf
+        target: /etc/postgresql/pg_hba.conf
+volumes:
+  development-security-postgres:
+    name: ${DOUBLE_CFG_VOLUME:-development-security-postgres-pg19}
+YAML
+        if [[ "$args" == *db-logging* ]]; then
+          # El bloque logging va dentro del servicio: se intercala antes de «volumes:» de primer nivel.
+          printf 'services:\n  development-security-database:\n    logging:\n      driver: %s\n' "${DOUBLE_CFG_LOG_DRIVER:-journald}"
+        fi
+        exit 0 ;;
+      *" config --hash"*) echo "${DOUBLE_SERVICE_NAME:-development-security-database} ${DOUBLE_CFG_HASH_DESIRED:-h1}"; exit 0 ;;
+      *--force-recreate*)
+        : > "$D/recreated"
+        if [[ "$args" == *db-logging* ]]; then
+          if [ "${DOUBLE_NO_LOG_APPLY:-0}" = 1 ]; then printf '%s' "$BASE" > "$D/logcfg"; else printf '%s' "$APPLIED" > "$D/logcfg"; fi
+        else
+          printf '%s' "$BASE" > "$D/logcfg"
+        fi
+        exit "${DOUBLE_UP_RC:-0}" ;;
+      *" ps -q "*) echo "${DOUBLE_DB_CID:-aaa111}"; exit 0 ;;
+      *) exit 0 ;;
+    esac ;;
+  ps*) if [ -f "$D/recreated" ]; then echo aaa111; else echo "${DOUBLE_DB_IDS-aaa111}"; fi; exit 0 ;;
+  "volume inspect"*) exit "${DOUBLE_VOLUME_RC:-0}" ;;
+  inspect*)
+    case "$args" in
+      *project.working_dir*) echo "${DOUBLE_WORKDIR:-$D}"; exit 0 ;;
+      *config-hash*) echo "${DOUBLE_CFG_HASH_RUNNING:-h1}"; exit 0 ;;
+      *LogConfig*) logcfg; echo; exit 0 ;;
+      *State.Health*)
+        if [ "$(logcfg)" = "$APPLIED" ] && [ -n "${DOUBLE_HEALTH_NEW:-}" ]; then echo "$DOUBLE_HEALTH_NEW"; else echo healthy; fi
+        exit 0 ;;
+      *Config.Image*) echo "${DOUBLE_DB_IMAGE:-desarrolloseguro-postgres:local}"; exit 0 ;;
+      *'{{.Image}}'*) echo "${DOUBLE_RUNNING_ID:-sha256:img1}"; exit 0 ;;
+      *Config.Env*) echo "PATH=/usr/bin"; echo "PGDATA=${DOUBLE_RUNNING_PGDATA:-/var/lib/postgresql/19/docker}"; exit 0 ;;
+      *.Mounts*) echo "${DOUBLE_RUNNING_VOLUME:-development-security-postgres-pg19} /var/lib/postgresql"; exit 0 ;;
+      *ds.ops.log-rotation*) echo "${DOUBLE_MARKER:-}"; exit 0 ;;
+      *) echo running; exit 0 ;;
+    esac ;;
+  run*)
+    case "$args" in
+      *PG_VERSION*) exit "${DOUBLE_PGVERSION_RC:-0}" ;;
+      *"--log-driver journald"*) exit "${DOUBLE_JOURNALD_RC:-0}" ;;
+    esac
+    name=$(printf '%s\n' "$@" | awk 'p { print; exit } $0 == "--name" { p = 1 }')
+    echo "docker_run_name=$name" >> "$D/calls.log"
+    echo "ffff0000"; exit "${DOUBLE_RUN_RC:-0}" ;;
+  exec*)
+    restored=0
+    case "$args" in *ds-ops-restore*) restored=1 ;; esac
+    case "$args" in
+      *pg_isready*) exit "${DOUBLE_READY_RC:-0}" ;;
+      # La verificación de main comprueba el espacio libre frente al tamaño de la BD antes de volcar.
+      *"select count(*) from information_schema.tables"*)
+        if [ "$(logcfg)" = "$APPLIED" ] && [ -n "${DOUBLE_TABLES_AFTER:-}" ]; then echo "$DOUBLE_TABLES_AFTER"; else echo 7; fi
+        exit 0 ;;
+      *pg_database_size*) echo "${DOUBLE_DB_BYTES:-8388608}"; exit 0 ;;
+      *--schema-only*)
+        if [ "$restored" = 1 ]; then echo "${DOUBLE_SCHEMA_RESTORED:-SCHEMA-SRC}"; else echo SCHEMA-SRC; fi
+        exit 0 ;;
+      *--format=custom*) printf 'PGDUMP-FAKE\n'; exit "${DOUBLE_DUMP_RC:-0}" ;;
+      *pg_restore*) exit "${DOUBLE_RESTORE_RC:-0}" ;;
+      *information_schema*)
+        if [ "$restored" = 1 ]; then echo "${DOUBLE_COUNTS_RESTORED:-public|users|3}"; else echo "public|users|3"; fi
+        exit 0 ;;
+      *) exit 0 ;;
+    esac ;;
+  info*) printf '%s\n' ${DOUBLE_LOG_PLUGINS:-json-file journald}; exit 0 ;;
+  "image inspect"*) echo "${DOUBLE_TAG_ID:-sha256:img1}"; exit 0 ;;
+  logs*) echo 'PostgreSQL init process complete; ready for start up.'; exit 0 ;;
+  rm*|cp*|stop*) exit 0 ;;
+  *) echo "doble docker: orden no prevista: $args" >&2; exit 97 ;;
+esac
