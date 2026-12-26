@@ -10,6 +10,7 @@
 # anteriores al cifrado) dentro de DS_OPS_BACKUP_DIR. No programa nada: la programación está en ops-backup-cifrado.md.
 # Las copias previas a una ventana (subdirectorio ventana/, db-log-window.sh) se borran todas al cumplir un día menos que
 # el plazo, sin excepción para la más reciente: con una pasada diaria no llegan a superarlo.
+# Las pre-purge-<marca> que deja purge-public-reports-pre-v4.sh se borran igual, un día antes del plazo.
 # Variables: DS_OPS_BACKUP_DIR. Salida: backup_purge=ok removed=N kept=N ...
 # Códigos: 0 ok · 1 fallo al borrar o al leer una fecha · 2 uso o configuración
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -18,7 +19,7 @@ ops_require_env DS_OPS_BACKUP_DIR
 
 BK="$DS_OPS_BACKUP_DIR"
 if [ ! -d "$BK" ]; then
-  echo "backup_purge=ok removed=0 kept=0 retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=none exception=none"
+  echo "backup_purge=ok removed=0 kept=0 retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=none exception=none window_removed=0 expired_prepurge=0"
   exit 0
 fi
 
@@ -88,5 +89,20 @@ for mk in $marks; do
 done
 case "$exception" in none) rm -f -- "$BK/RETENTION_EXCEPTION" ;; esac
 
-echo "backup_purge=ok removed=$removed kept=$kept retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=${newest_verified:-none} exception=$exception window_removed=$window_removed"
+# Copias previas a un borrado de informes (pre-purge-<marca>: volcado, manifiesto y lista de borrados): como las de
+# ventana/, se van un día antes del plazo y sin excepción por ser la última.
+expired_prepurge=0
+marks=$(for f in "$BK"/pre-purge-*.dump.enc "$BK"/pre-purge-*.manifest "$BK"/pre-purge-*.ids; do
+  [ -f "$f" ] || continue
+  b=$(basename "$f"); b=${b#pre-purge-}; echo "${b%%.*}"
+done | grep -E '^[0-9]{8}T[0-9]{6}Z$' | sort -u)
+for mk in $marks; do
+  e=$(epoch_of "$mk") || ops_die "backup_purge=failed reason=bad_timestamp" 1
+  (( e < window_cutoff )) || continue
+  rm -f -- "$BK/pre-purge-$mk.dump.enc" "$BK/pre-purge-$mk.manifest" "$BK/pre-purge-$mk.ids" \
+    || ops_die "backup_purge=failed reason=remove" 1
+  expired_prepurge=$((expired_prepurge + 1))
+done
+
+echo "backup_purge=ok removed=$removed kept=$kept retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=${newest_verified:-none} exception=$exception window_removed=$window_removed expired_prepurge=$expired_prepurge"
 exit 0
