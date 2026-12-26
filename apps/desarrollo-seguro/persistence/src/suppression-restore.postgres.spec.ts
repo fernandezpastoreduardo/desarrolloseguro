@@ -419,7 +419,8 @@ const AFTER_105 = [
   "109_public_audit_report_rectification",
   "110_public_audit_summary_coverage",
   "115_public_audit_inactivity_keeps_reports",
-  "117_retention_custody_and_metrics",
+  "113_report_badge_without_expiry",
+  "114_retention_custody_and_metrics",
 ];
 
 // Una copia hecha antes de la 106: las claves ajenas de 086 y 095 hacia el informe no tienen ON DELETE.

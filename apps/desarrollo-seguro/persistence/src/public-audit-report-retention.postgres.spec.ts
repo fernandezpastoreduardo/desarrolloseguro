@@ -579,7 +579,8 @@ const AFTER_MAIN = [
   "108_public_audit_failure_stage",
   "109_public_audit_report_rectification",
   "110_public_audit_summary_coverage",
-  "117_retention_custody_and_metrics",
+  "113_report_badge_without_expiry",
+  "114_retention_custody_and_metrics",
 ];
 // Producción tiene la 106 y la 115 de main: las de INT5C llegan después, aunque en la lista vayan antes que la 115.
 describePostgres.sequential("upgrade order from main (106, 115) PostgreSQL", () => {
@@ -642,8 +643,8 @@ describePostgres.sequential("upgrade order from main (106, 115) PostgreSQL", () 
   }, 240_000);
 });
 
-// Dictamen 53, puntos 2 y 21 (migración 117). Todo ocurre en una transacción que se deshace.
-describePostgres.sequential("technical metrics and custody retention PostgreSQL (117)", () => {
+// Dictamen 53, puntos 2 y 21 (migración 114). Todo ocurre en una transacción que se deshace.
+describePostgres.sequential("technical metrics and custody retention PostgreSQL (114)", () => {
   let admin: Pool;
 
   beforeAll(() => {

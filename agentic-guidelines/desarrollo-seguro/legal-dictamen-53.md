@@ -10,7 +10,7 @@ Aquí solo los puntos 1, 2, 3, 11, 19 y 21. Un plazo solo se publica si el códi
   En las condiciones de uso, «privado» pasa a «accesible mediante un enlace no indexado».
 - **19** (vista de resumen): «El informe describió un hecho relacionado con criterios legales. La evidencia y el detalle metodológico ya no están disponibles en esta vista.»
 
-## Publicados después, con su código (migración 117)
+## Publicados después, con su código (migración 114)
 
 - **2** (política): «Los informes y evidencias incluidos en un registro de custodia se conservan hasta el cierre de la reclamación, investigación o procedimiento y, como regla general, durante un máximo de cinco años desde ese cierre. La conservación se revisa periódicamente y se limita a lo necesario para la finalidad que la justificó.»
   Plazo: `ds_purge_expired_custody_records` borra a los cinco años el registro de una conservación cerrada y, desde su

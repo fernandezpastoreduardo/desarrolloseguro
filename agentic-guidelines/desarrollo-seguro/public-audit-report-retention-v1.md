@@ -140,7 +140,7 @@ el controlador de lectura V2, así que sigue a `DS_PUBLIC_AUDIT_V2_READ_ENABLED`
 - Historial de rectificaciones: no lo gestiona esta migración. W4 (migración 109) crea `ds_public_audit_report_rectifications`, sin clave externa a informes; la purga de 90 días no la toca. Integrado en la migración 109.
 - Número 112 reservado para R1: no usado.
 
-## Custodia, métricas técnicas e informe sustituido (migración 117, dictamen 53: puntos 1, 2 y 21)
+## Custodia, métricas técnicas e informe sustituido (migración 114, dictamen 53: puntos 1, 2 y 21)
 
 - **Métricas técnicas** (`ds_scan_metrics`): se borran a los 30 días de terminado el análisis, en todos los perfiles; el
   análisis y el informe siguen. Corte posterior a 30 días: `technical_metrics_retention_window_not_reached`.
