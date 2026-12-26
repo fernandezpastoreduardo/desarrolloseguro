@@ -45,7 +45,7 @@ export function checkPublicAuditV2AccessibilityLinkOrButtonNames(
   );
 }
 
-function interactiveKindOf(element: PublicAuditAccessibilityElementV1): InteractiveKind | null {
+export function interactiveKindOf(element: PublicAuditAccessibilityElementV1): InteractiveKind | null {
   const role = attributeValueV1(element, "role")?.trim().toLowerCase();
   if (element.tag === "button" || role === "button") return "button";
   if ((element.tag === "a" && attributeValueV1(element, "href") !== undefined) || role === "link") return "link";
