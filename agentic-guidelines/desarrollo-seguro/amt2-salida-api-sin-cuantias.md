@@ -63,7 +63,12 @@ Cambio de contrato en dos pasos, en este orden:
    informes antiguos con `sanction` siguen siendo válidos y se devuelven intactos al parsearlos. El parser V1 se
    llama con `legalConsequencesOmitted` solo desde V2: sin esa opción, su comportamiento no cambia.
 2. **La API v2 deja de servirlo**: `getReport` quita `legalConsequences` al servir (`toServedReportV2`). La BD no
-   cambia, no hay migración ni recálculo. La web muestra el informe sin normativa ni procedimiento si falta.
+   cambia, no hay migración ni recálculo. Si falta, las tarjetas no muestran preceptos ni conducta, pero «Normativa y procedimiento» (bloque común, sin
+   cuantías, y vía de rectificación) se sigue pintando cuando hay hallazgos jurídicos acreditados (INFORME6).
+
+   INFORME6 (2026-12-26) sustituye en este apartado la frase anterior «La web muestra el informe sin normativa ni
+   procedimiento si falta». Lo demás de §4 sigue igual: la API no sirve `legalConsequences` y la sección no muestra
+   cuantías ni clasificación sancionadora.
 
 Pruebas: `core/src/public-audit-published-report-v2-legal-omitted.spec.ts` (ausencia aceptada, antiguo intacto),
 `api/src/public-audit-read-v2/public-audit-v2-read.service.spec.ts` («AMT2: la API v2 no sirve…», con

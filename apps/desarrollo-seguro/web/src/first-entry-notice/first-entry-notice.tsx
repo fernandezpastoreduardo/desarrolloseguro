@@ -50,7 +50,11 @@ export function FirstEntryNotice() {
       className="ds-first-entry-notice"
       aria-label="Aviso informativo sobre cookies"
       aria-describedby="ds-first-entry-copy"
-      onCancel={(event) => event.preventDefault()}
+      // Escape cierra sin aceptar: no se guarda nada y el aviso vuelve en la siguiente visita.
+      // Un `close` atrasado de un diálogo ya reabierto (StrictMode) no cuenta.
+      onClose={(event) => {
+        if (!event.currentTarget.open) setIsOpen(false);
+      }}
     >
       <div className="ds-first-entry-notice__content">
         <img

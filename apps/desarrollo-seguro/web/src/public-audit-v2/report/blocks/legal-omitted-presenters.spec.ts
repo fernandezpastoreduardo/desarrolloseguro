@@ -7,7 +7,7 @@ import { selectLegalProcedure } from "./legal-procedure-presenter.js";
 
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 
-/** AMT2: la API v2 ya no sirve `legalConsequences`; la web debe tratar su ausencia sin fallar ni inventar normativa. */
+/** AMT2: la API v2 ya no sirve `legalConsequences`; la web debe tratar su ausencia sin fallar ni inventar preceptos. */
 function withoutLegalConsequences() {
   const report: Record<string, unknown> = { ...legalPresentationReport() };
   delete report.legalConsequences;
@@ -15,8 +15,8 @@ function withoutLegalConsequences() {
 }
 
 describe("AMT2 · legalConsequences ausente en V2", () => {
-  it("no muestra normativa ni procedimiento cuando el informe no trae legalConsequences", () => {
-    expect(selectLegalProcedure(withoutLegalConsequences())).toBeNull();
+  it("muestra normativa y procedimiento por los hallazgos acreditados aunque falte legalConsequences", () => {
+    expect(selectLegalProcedure(withoutLegalConsequences())).not.toBeNull();
   });
 
   it("presenta los hallazgos legales sin provisiones ni cuantías cuando falta legalConsequences", () => {

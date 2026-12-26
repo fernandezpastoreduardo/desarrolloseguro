@@ -73,6 +73,10 @@
     }
   }
 
+  &__scope {
+    font-weight: 600;
+  }
+
   &__score-footnote {
     margin: tk.$space-3xs 0 tk.$space-xs;
     color: var(--ds-text-muted);

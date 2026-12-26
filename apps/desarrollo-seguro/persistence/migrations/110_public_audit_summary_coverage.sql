@@ -27,8 +27,8 @@ $$;
 REVOKE ALL ON FUNCTION public.ds_internal_summary_retention() FROM PUBLIC;
 
 -- 1. Fuente del resumen: sin filtro de política ni de código (antes solo v2 con cinco códigos). La cifra es la que mostraba
--- el informe, con la misma precedencia que la web: nota única V4 (`score`), bloque `scoreV4`, `scoreV3` y `score`.
--- El aviso por HTTP sin cifrar no existe en V4 (public-audit-provisional-http-note-v1).
+-- el informe, con la misma precedencia que la web: nota única de las rúbricas V4 y V5 (`score`), bloque `scoreV4`, `scoreV3` y `score`.
+-- El aviso por HTTP sin cifrar no existe con nota única (public-audit-provisional-http-note-v1).
 CREATE OR REPLACE VIEW public.ds_public_audit_report_summary_source AS
 SELECT reports.id AS report_id, reports.hostname, reports.profile_version, reports.status, reports.completed_at,
   reports.report_json->>'summaryCode' AS summary_code,
@@ -52,11 +52,11 @@ FROM public.ds_public_audit_reports AS reports
 CROSS JOIN LATERAL (
   SELECT
     CASE
-      WHEN reports.report_json->>'rubricVersion' = 'public-audit-rubric-v4' THEN '{score}'::text[]
+      WHEN reports.report_json->>'rubricVersion' IN ('public-audit-rubric-v4', 'public-audit-rubric-v5') THEN '{score}'::text[]
       WHEN reports.report_json ? 'scoreV4' THEN '{scoreV4}'::text[]
       WHEN reports.report_json ? 'scoreV3' THEN '{scoreV3}'::text[]
     END AS block,
-    CASE WHEN reports.report_json->>'rubricVersion' = 'public-audit-rubric-v4' THEN '{value}'::text[]
+    CASE WHEN reports.report_json->>'rubricVersion' IN ('public-audit-rubric-v4', 'public-audit-rubric-v5') THEN '{value}'::text[]
       ELSE '{score}'::text[] END AS figure
 ) AS shown
 CROSS JOIN LATERAL (

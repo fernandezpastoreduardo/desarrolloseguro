@@ -20,3 +20,19 @@ export const SOURCE_KIND_LABEL: Readonly<Record<SourceKind, string>> = {
   independent_research: "Investigación independiente",
   auditor_measurement: "Medición del auditor",
 };
+
+/**
+ * Metadatos del catálogo de fuentes que se guardan en inglés (lista del abogado, INF6-3; provisionales). Un valor que no
+ * esté aquí se muestra tal como viene.
+ */
+export const SOURCE_REVISION_LABEL: Readonly<Record<string, string>> = {
+  "OJ L 119, 4 May 2016": "DOUE L 119, 4 de mayo de 2016",
+  "Consolidated text; informational consolidation": "Texto consolidado; consolidación de carácter informativo",
+  "Consolidated text; last update published 2025-01-23; informational consolidation":
+    "Texto consolidado; última actualización publicada el 23 de enero de 2025; consolidación de carácter informativo",
+  "Guide updated May 2024": "Guía actualizada en mayo de 2024",
+};
+
+export const SOURCE_LICENSE_LABEL: Readonly<Record<string, string>> = {
+  "not-stated-by-publisher": "El editor no la indica",
+};

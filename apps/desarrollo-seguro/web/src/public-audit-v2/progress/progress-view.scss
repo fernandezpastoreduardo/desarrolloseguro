@@ -172,6 +172,12 @@
     gap: tk.$space-xs tk.$space-s;
     align-items: center;
     font-weight: 600;
+
+    a {
+      display: inline-flex;
+      min-height: tk.$touch-target;
+      align-items: center;
+    }
   }
 
   &__retry {
