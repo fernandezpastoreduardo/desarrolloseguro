@@ -123,3 +123,8 @@ Con conexiones que el proxy rechazó, o sin sus estadísticas, la carga lleva `u
 - reCAPTCHA sin formularios ni campos a la vista pasa a `unknown`: no resta por «nada que proteger».
 - Las filas no llevan `cookieless` ni `notPersisted`.
 
+La misma marca cubre otros dos casos, sin tocar las filas vistas:
+
+- **Carga fallida o etapa sin las dos cargas (`observation_failed`).** Se publica una carga vacía y marcada en su posición.
+- **Lista truncada (más de 200 filas).** La carga lleva `truncated` y `unverified`.
+

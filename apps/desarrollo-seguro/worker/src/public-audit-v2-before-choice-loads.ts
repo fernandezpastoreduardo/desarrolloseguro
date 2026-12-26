@@ -4,6 +4,7 @@
  */
 import type { PublicAuditConnectionPurposeV1 } from "@desarrolloseguro/core/public-audit-before-choice-connections-v1";
 import type {
+  PublicAuditBeforeChoiceLoadV1,
   PublicAuditBeforeChoiceRecaptchaV1,
   PublicAuditPublishedBeforeChoiceRowV1,
   PublicAuditPublishedBeforeChoiceV1,
@@ -30,16 +31,17 @@ export function beforeChoiceOfLoads(
   loads: readonly PublicAuditV2BrowserObservation[],
   classifier: PublicAuditTrackerCatalogV2["classifier"],
 ): PublicAuditPublishedBeforeChoiceV1 | undefined {
-  const read = readLoads(loads);
+  const read = listedLoads(loads);
   // Cada carga limpia estrena contexto: un valor que se repite en las dos no identifica al visitante.
   const valuesOf = read.map(({ beforeChoiceConnections }) =>
-    new Set(beforeChoiceConnections!.rows.flatMap(({ trace }) => trace?.values.map(([, hash]) => hash) ?? [])));
+    new Set(beforeChoiceConnections?.rows.flatMap(({ trace }) => trace?.values.map(([, hash]) => hash) ?? []) ?? []));
   const hostsOf = read.map(({ beforeChoiceConnections }) =>
-    new Set(beforeChoiceConnections!.rows.map(({ hostname }) => hostname)));
+    new Set(beforeChoiceConnections?.rows.map(({ hostname }) => hostname) ?? []));
   // Un identificador en el nombre del host solo lo es si ese host no se repite en la otra carga.
   const repeated = (hostname: string): boolean => hostsOf.length === 2 && hostsOf.every((hosts) => hosts.has(hostname));
-  const published = read.map(({ beforeChoiceConnections, beforeChoiceStored, egressUnverified }, index) => ({
-    rows: beforeChoiceConnections!.rows.map(({ trace, ...row }) => {
+  const published = read.map(({ beforeChoiceConnections, beforeChoiceStored, egressUnverified }, index) =>
+    beforeChoiceConnections === undefined ? unreadLoad() : ({
+    rows: beforeChoiceConnections.rows.map(({ trace, ...row }) => {
       const other = valuesOf.length === 2 ? valuesOf[1 - index]! : new Set<string>();
       const identifiers = row.identifiers.filter((kind) => {
         if (kind === "hostname") return !repeated(row.hostname);
@@ -53,12 +55,13 @@ export function beforeChoiceOfLoads(
         : { ...row, identifiers }, classifier);
       return egressUnverified === true ? withoutAbsenceTraits(read) : read;
     }),
-    ...(beforeChoiceConnections!.truncated === true ? { truncated: true as const } : {}),
+    ...(beforeChoiceConnections.truncated === true ? { truncated: true as const } : {}),
     stored: beforeChoiceStored?.stored ?? [],
     ...(beforeChoiceStored?.recaptcha === undefined ? {} : {
       recaptcha: egressUnverified === true ? withoutAbsentAction(beforeChoiceStored.recaptcha) : beforeChoiceStored.recaptcha,
     }),
-    ...(egressUnverified === true ? { unverified: true as const } : {}),
+    // Con la lista cortada tampoco consta lo que falta.
+    ...(egressUnverified === true || beforeChoiceConnections.truncated === true ? { unverified: true as const } : {}),
   }));
   // Una carga sin comprobar se publica aunque no se viera nada: sin el campo, P5 a P7 dirían «no aplica».
   const something = published.some((load) =>
@@ -79,14 +82,24 @@ function withoutAbsentAction(recaptcha: PublicAuditBeforeChoiceRecaptchaV1): Pub
   return recaptcha.protectedAction === "absent" ? { ...recaptcha, protectedAction: "unknown" } : recaptcha;
 }
 
-function readLoads(loads: readonly PublicAuditV2BrowserObservation[]): PublicAuditV2BrowserObservation[] {
-  return loads.filter(({ status, beforeChoiceConnections }) => status === "observed" && beforeChoiceConnections !== undefined);
+/** Las cargas con lectura y las fallidas, que se publican sin comprobar en su posición. */
+function listedLoads(loads: readonly PublicAuditV2BrowserObservation[]): PublicAuditV2BrowserObservation[] {
+  return loads.filter(({ status, beforeChoiceConnections }) => status !== "observed" || beforeChoiceConnections !== undefined);
+}
+
+function unreadLoad(): PublicAuditBeforeChoiceLoadV1 {
+  return { rows: [], stored: [], unverified: true };
+}
+
+/** La etapa no devolvió las dos cargas: ninguna ausencia consta, así que P5 a P7 no pueden quedar «no aplica». */
+export function unreadBeforeChoice(): PublicAuditPublishedBeforeChoiceV1 {
+  return { version: 1, loads: [unreadLoad(), unreadLoad()] };
 }
 
 /** Lo que va solo al registro cifrado, en el mismo orden que las cargas y filas publicadas. */
 export function beforeChoiceTracesOfLoads(loads: readonly PublicAuditV2BrowserObservation[]) {
-  return readLoads(loads).map(({ beforeChoiceConnections, beforeChoiceStored }) => ({
-    rows: beforeChoiceConnections!.rows.map(({ trace }) => trace),
+  return listedLoads(loads).map(({ beforeChoiceConnections, beforeChoiceStored }) => ({
+    rows: beforeChoiceConnections?.rows.map(({ trace }) => trace) ?? [],
     ...(beforeChoiceStored?.trace === undefined ? {} : { stored: beforeChoiceStored.trace }),
   }));
 }

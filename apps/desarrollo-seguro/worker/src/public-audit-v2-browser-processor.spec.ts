@@ -1067,6 +1067,24 @@ describe("createPublicAuditV2BrowserProcessor consent stage in the report (T5c, 
     expect(report.coverage.unobserved.map(({ causeCode }) => causeCode)).toEqual(["consent_browser_timeout"]);
   });
 
+  it.each(["failed", "thrown"])("with consent loads %s, publishes them as unverified so P6 and P7 are not «no aplica»", async (mode) => {
+    const { instance } = processor({
+      consentStage: true,
+      readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+      observe: async (_url, _signal, options) => {
+        if (options.consentStage !== true) return observed({});
+        if (mode === "thrown") throw new Error("boom");
+        return failedObservation;
+      },
+    });
+
+    const result = await instance.execute(CLAIM, signal()) as { report: Record<string, unknown> };
+    const unread = { rows: [], stored: [], unverified: true };
+
+    expect(result.report.consentStage).toEqual({ status: "indeterminate", motive: "observation_failed" });
+    expect(result.report.beforeChoiceConnections).toEqual({ version: 1, loads: [unread, unread] });
+  });
+
   it("with the flag on but no policy reader, the report carries no consent stage and keeps the generic cause", async () => {
     const { instance } = processor({
       afterReject: true,

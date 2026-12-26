@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
-import { beforeChoiceOfLoads } from "./public-audit-v2-before-choice-loads.js";
+import { beforeChoiceOfLoads, beforeChoiceTracesOfLoads } from "./public-audit-v2-before-choice-loads.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 
 const { classifier } = createDefaultPublicAuditTrackerCatalogV2();
@@ -55,6 +55,28 @@ describe("carga sin comprobar (proxy de egreso)", () => {
     expect(published!.rows[0]).not.toHaveProperty("cookieless");
     expect(published!.rows[0]).not.toHaveProperty("notPersisted");
     expect(published!.recaptcha).toEqual({ persistentCookie: true, protectedAction: "unknown" });
+  });
+});
+
+describe("P6 y P7 sin lectura completa", () => {
+  const failed = { status: "failed" } as PublicAuditV2BrowserObservation;
+  const unread = { rows: [], stored: [], unverified: true };
+
+  it("una carga fallida se publica sin comprobar, en su posición", () => {
+    const seen = load([row("example.net", ["user"])]);
+    const published = beforeChoiceOfLoads([failed, seen], classifier)!;
+    expect(published.loads[0]).toEqual(unread);
+    expect(published.loads[1]!.rows).toHaveLength(1);
+    expect(beforeChoiceTracesOfLoads([failed, seen])).toHaveLength(2);
+    expect(beforeChoiceOfLoads([failed, failed], classifier)).toEqual({ version: 1, loads: [unread, unread] });
+  });
+
+  it("una lista de conexiones truncada no permite afirmar ausencias y conserva los rasgos de lo visto", () => {
+    const sent = { ...row("example.net", ["user"]), cookieless: true };
+    const truncated = { status: "observed", beforeChoiceConnections: { version: 1, rows: [sent], truncated: true } };
+    const [published] = beforeChoiceOfLoads([truncated as unknown as PublicAuditV2BrowserObservation], classifier)!.loads;
+    expect(published).toMatchObject({ truncated: true, unverified: true });
+    expect(published!.rows[0]).toMatchObject({ cookieless: true });
   });
 });
 
