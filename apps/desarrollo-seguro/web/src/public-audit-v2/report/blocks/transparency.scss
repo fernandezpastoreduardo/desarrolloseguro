@@ -73,6 +73,8 @@
     }
 
     summary {
+      min-height: tk.$touch-target;
+      align-content: center;
       cursor: pointer;
     }
   }
