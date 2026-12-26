@@ -22,6 +22,13 @@ describe("colector de accesibilidad: carrera con el DOM (H5)", () => {
     expect(results.some((result) => result.state === "error")).toBe(false);
   });
 
+  it("si un nodo se retira mientras se enlaza, la carga se relee y se mide", async () => {
+    const browser = fakeBrowser([{ snapshots: [[{ tag: "a" }]], queryNodeIds: [[1]], goneNodes: 1 }]);
+    const runLoad = createPlaywrightAccessibilityLoadRunner({ browser, targetUrl: TARGET, now: () => 0, timeoutMs: 15_000 });
+
+    await expect(runLoad("desktop", 1, CODES)).resolves.toHaveLength(CODES.length);
+  });
+
   it("si la discrepancia persiste tras los reintentos, la carga falla con un diagnóstico sin valores de la página", async () => {
     const browser = fakeBrowser([{ snapshots: [[{ tag: "a" }]], queryNodeIds: [[1, 2]] }]);
     const runLoad = createPlaywrightAccessibilityLoadRunner({ browser, targetUrl: TARGET, now: () => 0, timeoutMs: 15_000 });

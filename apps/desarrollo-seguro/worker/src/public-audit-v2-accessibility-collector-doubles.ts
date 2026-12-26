@@ -13,6 +13,8 @@ export type FakeLoadScriptV1 = {
   readonly snapshots: readonly (readonly FakeElementV1[])[];
   /** Lo que devuelve cada `DOM.querySelectorAll`, en orden. */
   readonly queryNodeIds: readonly (readonly number[])[];
+  /** Cuántas veces `DOM.describeNode` falla porque el nodo ya no existe. */
+  readonly goneNodes?: number;
   /** Peticiones GET que la página hace durante la navegación. */
   readonly requests?: number;
   /** Bytes que notifica `Network.dataReceived` durante la navegación. */
@@ -61,6 +63,7 @@ function fakeContext(script: FakeLoadScriptV1) {
   const routeHandlers: RouteHandler[] = [];
   let snapshotIndex = 0;
   let queryIndex = 0;
+  let goneNodes = script.goneNodes ?? 0;
   const listeners = new Map<string, Listener[]>();
   const emit = (event: string, params: unknown) => {
     for (const listener of listeners.get(event) ?? []) listener(params);
@@ -80,6 +83,10 @@ function fakeContext(script: FakeLoadScriptV1) {
           return { nodeIds: [...nodeIds] };
         }
         case "DOM.describeNode":
+          if (goneNodes > 0) {
+            goneNodes -= 1;
+            throw new Error("Protocol error (DOM.describeNode): Could not find node with given id");
+          }
           return { node: { nodeName: "A", backendNodeId: (params?.nodeId ?? 0) + 1000 } };
         case "Accessibility.getFullAXTree":
           return { nodes: [] };
