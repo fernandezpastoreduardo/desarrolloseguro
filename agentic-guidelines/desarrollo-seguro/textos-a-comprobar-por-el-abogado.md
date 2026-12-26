@@ -12,6 +12,13 @@ Los textos del dictamen n.º 18 están aplicados. Pendientes los de la medición
 | PERF3-2 | Ídem, `PERFORMANCE_PARTIAL_COPY.atLeast`; delante de LCP, CLS, TBT y peso | al menos | Provisional. |
 | PERF3-3 | Ídem, `PERFORMANCE_PARTIAL_COPY.evidenceStatus`; fila de evidencia | medición parcial: se agotó el tiempo | Provisional. |
 
+## Plazo de los registros en la política (MEJORA-retencion-logs, 2026-12-26)
+
+| Id | Ubicación | Texto | Estado |
+|---|---|---|---|
+| LOG-P1 | `desarrollo-seguro/politica-de-privacidad.html`, apartado 04 | Los registros técnicos de los contenedores de DesarrolloSeguro.org, tanto los ficheros activos como los rotados y sus copias en el registro del sistema, se eliminan dentro de los 30 días, salvo que exista una incidencia, reclamación, investigación o deber legal documentado que justifique una conservación más larga. | Provisional. Adapta la redacción de los dictámenes 29 (E.2) y 34 (A2) a los contenedores propios; «eliminan o anonimizan» queda en «eliminan». |
+| LOG-P2 | Ídem | Este plazo no cubre los registros del proxy de entrada Caddy, cuyo plazo no se ha comprobado. | Provisional. Pregunta: ¿qué debe decir la política sobre los registros del proxy de entrada, que trata datos de los visitantes y no gestiona este repositorio? |
+
 ## Bloque «Accesibilidad» (F2)
 
 Sin textos pendientes: aprobados por el dictamen n.º 18.

@@ -18,14 +18,14 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
 
 1. **Visita y uso del portal:** solicitudes HTTP(S) al servidor y registros de
    acceso. La configuración desplegada envía el access log de Nginx a stdout y
-   Docker lo guarda con `json-file`, sin límites de tamaño ni rotación. El
+   los contenedores escriben en journald, con copia en syslog. El
    formato Nginx predeterminado puede incluir la dirección del proxy Caddy que
    conecta con Nginx, fecha, método y URI completa (incluida query), estado,
    referente y user-agent. Nginx no está configurado para sustituir esa
-   dirección por la IP real del visitante. La política debe indicar que no
-   existe un plazo automático ni rotación configurada para esos logs;
-   permanecen hasta su borrado manual o la sustitución/eliminación del
-   contenedor. No atribuirles una retención de una hora.
+   dirección por la IP real del visitante. La política indica un máximo de 30 días
+   para los registros de los contenedores propios (dictámenes 29 y 34; comprobado en el VPS el
+   2026-12-26: journald 21 días con fichero diario, syslog semanal con 3 rotaciones) y que ese plazo
+   no cubre los del proxy de entrada Caddy, no comprobados. No atribuirles una retención de una hora.
 2. **Solicitud de auditoría:** el visitante entrega una URL HTTPS completa con
    ruta y query. La ruta y query quedan ligadas al informe público; el destino
    recibe solicitudes desde el VPS y sus recursos autorizados pueden ser

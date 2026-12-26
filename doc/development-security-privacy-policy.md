@@ -23,9 +23,10 @@ clientes.
   El formato de acceso puede incluir URI con query, fecha, método, estado,
   referente y user-agent. El campo de dirección remota de Nginx corresponde al
   proxy Caddy; Nginx no sustituye ese valor por la IP real del visitante.
-- En el VPS, Docker usa el controlador `json-file` sin opciones de tamaño o
-  rotación. Por eso no existe borrado automático configurado para los logs; la
-  política pública lo indica en lugar de atribuirles un plazo ficticio.
+- Los contenedores de Desarrollo Seguro escriben en journald (retención de 21 días,
+  fichero diario) y el VPS copia a syslog (rotación semanal, 3 copias): como mucho
+  28 días (comprobado el 26 de diciembre de 2026). La política declara un máximo de
+  30 días, sin contar los registros del proxy Caddy de entrada, no comprobados.
 - IONOS presta el VPS para la web, API y base de datos y trata allí los datos
   alojados para suministrar la infraestructura. El responsable confirma que la
   configuración actual no transfiere esos datos fuera del EEE.
