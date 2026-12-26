@@ -35,8 +35,7 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
    Eso es caducidad de vigencia, no borrado físico. En producción, la purga
    general puede conservar los datos del informe hasta 90 días desde su
    finalización. La política debe distinguir ambos plazos. El perfil actual
-   `domain-v5` no entra en la purga de inactividad de 30 días, que cubre perfiles
-   anteriores.
+   La inactividad de 30 días no borra informes de ningún perfil.
 4. **Informes públicos:** los informes pueden consultarse por su identificador
    público mientras se conservan. La caducidad a 60 minutos solo marca que el
    informe ya no está vigente para la consulta actual; no lo vuelve privado ni

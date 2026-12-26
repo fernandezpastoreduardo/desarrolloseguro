@@ -3155,7 +3155,7 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(remaining.rows[0]).toEqual({ runs: 0, checks: 0, metrics: 0 });
   });
 
-  it("purges inactive public reports while preserving monitored and certified domains", async () => {
+  it("keeps public domain reports for 90 days despite 30 days of inactivity", async () => {
     const completedAt = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
     const completeOldReport = async (
       hostname: string,
@@ -3163,6 +3163,7 @@ describePostgres.sequential("PostgresScanStore", () => {
       profileVersion: "domain-v1" | "domain-v3",
       checks: ScanCheck[],
       verdict: "pass" | "inconclusive",
+      reportCompletedAt: Date = completedAt,
     ): Promise<string> => {
       await store.ensureDomain(hostname, enrollment, profileVersion);
       await store.ensureFreshScan({ hostname, profileVersion, trigger: "requested" });
@@ -3174,8 +3175,8 @@ describePostgres.sequential("PostgresScanStore", () => {
         hostname,
         profileVersion,
         scannerVersion: TEST_SCANNER,
-        startedAt: new Date(completedAt.getTime() - 1_000),
-        completedAt,
+        startedAt: new Date(reportCompletedAt.getTime() - 1_000),
+        completedAt: reportCompletedAt,
         verdict,
         scope: ["/"],
         checks,
@@ -3204,26 +3205,51 @@ describePostgres.sequential("PostgresScanStore", () => {
       makeEligibleDomainV3Checks(),
       "pass",
     );
+    const expiredReport = await completeOldReport(
+      "expired-public.example.net",
+      "on_demand",
+      "domain-v1",
+      makeDomainV1Checks(),
+      "inconclusive",
+      new Date(Date.now() - 100 * 24 * 60 * 60 * 1000),
+    );
+    // El trabajo termina cuando su informe: se retrasa como en una base con historia.
+    await pool.query(
+      `UPDATE ds_scan_jobs SET finished_at = runs.completed_at
+       FROM ds_scan_runs AS runs WHERE runs.job_id = ds_scan_jobs.id`,
+    );
+    const jobIds = await pool.query<{ id: string; job_id: string }>(
+      "SELECT id, job_id FROM ds_scan_runs WHERE id IN ($1, $2)",
+      [inactiveReport, expiredReport],
+    );
+    const jobOf = (reportId: string): string => jobIds.rows.find((row) => row.id === reportId)!.job_id;
+    const state = async () =>
+      (
+        await pool.query(
+          `SELECT
+             (SELECT count(*) FROM ds_scan_runs WHERE id = $1)::integer AS inactive_runs,
+             (SELECT count(*) FROM ds_scan_jobs WHERE id = $2)::integer AS inactive_jobs,
+             (SELECT count(*) FROM ds_scan_runs WHERE id = $3)::integer AS expired_runs,
+             (SELECT count(*) FROM ds_scan_jobs WHERE id = $4)::integer AS expired_jobs,
+             (SELECT count(*) FROM ds_scan_runs WHERE id IN ($5, $6))::integer AS preserved_runs`,
+          [inactiveReport, jobOf(inactiveReport), expiredReport, jobOf(expiredReport), monitoredReport, certifiedReport],
+        )
+      ).rows[0];
+    const inactivityCutoff = () => new Date(Date.now() - 30 * 24 * 60 * 60 * 1000 - 60_000);
+
     const tooRecentCutoff = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000);
     await expect(
       pool.query("SELECT public.ds_purge_inactive_public_reports($1)", [tooRecentCutoff]),
     ).rejects.toThrow("public_report_inactivity_window_not_reached");
 
-    const purge = await pool.query<{ ds_purge_inactive_public_reports: number }>(
-      "SELECT public.ds_purge_inactive_public_reports($1)",
-      [new Date(Date.now() - 30 * 24 * 60 * 60 * 1000 - 60_000)],
-    );
-    expect(purge.rows[0].ds_purge_inactive_public_reports).toBe(9);
-    const remaining = await pool.query(
-      `SELECT
-         (SELECT count(*) FROM ds_scan_runs WHERE id = $1)::integer AS inactive_runs,
-         (SELECT count(*) FROM ds_scan_runs WHERE id IN ($2, $3))::integer AS preserved_runs,
-         (SELECT count(*) FROM ds_scan_jobs WHERE id IN (
-           SELECT job_id FROM ds_scan_runs WHERE id IN ($2, $3)
-         ))::integer AS preserved_jobs`,
-      [inactiveReport, monitoredReport, certifiedReport],
-    );
-    expect(remaining.rows[0]).toEqual({ inactive_runs: 0, preserved_runs: 2, preserved_jobs: 2 });
+    const early = await pool.query("SELECT public.ds_purge_inactive_public_reports($1) AS deleted", [inactivityCutoff()]);
+    expect(early.rows[0]).toEqual({ deleted: 0 });
+    expect(await state()).toEqual({ inactive_runs: 1, inactive_jobs: 1, expired_runs: 1, expired_jobs: 1, preserved_runs: 2 });
+
+    await pool.query("SELECT public.ds_purge_expired_reports($1)", [new Date(Date.now() - 90 * 24 * 60 * 60 * 1000 - 60_000)]);
+    const cleanup = await pool.query("SELECT public.ds_purge_inactive_public_reports($1) AS deleted", [inactivityCutoff()]);
+    expect(cleanup.rows[0]).toEqual({ deleted: 1 });
+    expect(await state()).toEqual({ inactive_runs: 1, inactive_jobs: 1, expired_runs: 0, expired_jobs: 0, preserved_runs: 2 });
   });
 
   async function queueAndClaim(

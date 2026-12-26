@@ -17,15 +17,10 @@ informe correspondiente. La interfaz muestra que las puntuaciones solo son
 comparables cuando comparten el mismo perfil de controles; no mezcla perfiles
 históricos de forma silenciosa.
 
-La purga de inactividad descrita a continuación no borra los informes de auditoría de URL, que solo retira la
-purga de 90 días.
-
-La conservación pública ya aplica una ventana de inactividad de 30 días para
-informes `on_demand` sin certificación activa. El scheduler diario ejecuta una
-función `SECURITY DEFINER` con el rol aislado `ds_retention`; elimina únicamente
-los informes públicos y sus trabajos terminados, conserva los informes
-certificados y los dominios monitorizados, y rechaza cortes más recientes de
-la ventana. La migración beta 025 reactiva la caché de una hora y el intervalo
+Los enlaces de informes, incluidos los antiguos de dominio (`domain-v1` a `domain-v3`), no se retiran por
+inactividad: los borra la purga de 90 días. La limpieza diaria de 30 días solo elimina los trabajos `on_demand`
+cuyo informe ya borró esa purga. La ejecuta una función `SECURITY DEFINER` con el rol aislado `ds_retention`,
+que rechaza cortes más recientes de la ventana. La migración beta 025 reactiva la caché de una hora y el intervalo
 de 24 horas entre admisiones cuando la caché ha caducado. La migración 027 permite
 reintentar tras un fallo terminal, porque la ventana solo se aplica a trabajos
 completados. La coordinación de

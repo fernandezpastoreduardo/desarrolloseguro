@@ -40,13 +40,13 @@ describe("report retention scheduler", () => {
     );
   });
 
-  it("purges inactive public reports using the separate 30-day policy", async () => {
+  it("cleans orphan public scan jobs with the separate 30-day window, without the report purge", async () => {
     const now = new Date("2026-11-10T12:00:00.000Z");
     const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 3 }] });
 
     await expect(runInactivePublicReportCleanup({ query }, () => now)).resolves.toBe(3);
     expect(query).toHaveBeenCalledWith(
-      "SELECT public.ds_purge_inactive_public_reports($1) AS deleted_rows",
+      "SELECT public.ds_purge_orphan_public_scan_jobs($1) AS deleted_rows",
       [new Date(now.getTime() - PUBLIC_INACTIVITY_WINDOW_MS)],
     );
   });
@@ -320,5 +320,16 @@ describe("stale domain purge", () => {
   it("rejects an invalid count", async () => {
     const { runStaleDomainPurge } = await import("./retention-scheduler.js");
     await expect(runStaleDomainPurge({ query: vi.fn().mockResolvedValue({ rows: [{ deleted_rows: "x" }] }) })).rejects.toThrow();
+  });
+});
+
+describe("retention cycle notification bound", () => {
+  it("keeps running when a cycle affects more rows than a notification may report", async () => {
+    const { runRetentionScheduler } = await import("./retention-scheduler.js");
+    const controller = new AbortController();
+    const onSuccess = vi.fn(() => controller.abort());
+    const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 400, cleared_rows: 400 }] });
+    await runRetentionScheduler({ query }, { signal: controller.signal, onSuccess });
+    expect(onSuccess).toHaveBeenCalledWith("retention_cycle_completed", 1_000);
   });
 });

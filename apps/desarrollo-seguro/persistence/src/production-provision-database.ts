@@ -619,6 +619,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     ) FROM ${WORKER_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_purge_expired_reports(timestamptz),
       public.ds_purge_inactive_public_reports(timestamptz),
+      public.ds_purge_orphan_public_scan_jobs(timestamptz),
       public.ds_purge_failed_job_categories(timestamptz),
       public.ds_purge_stale_domains(timestamptz, integer),
       public.ds_purge_public_audit_visual_evidence(timestamptz),

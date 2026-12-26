@@ -370,7 +370,7 @@ enlaces a cada informe y advierte que las puntuaciones solo son comparables
 entre perfiles iguales.
 
 **Estado de B:** además del historial, la Beta aplica la caché pública de una
-hora, elimina fichas no certificadas tras 30 días de inactividad y conserva la
+hora, conserva las fichas hasta la purga de 90 días (sin retirada por inactividad) y conserva la
 comparabilidad por perfil. El progreso se consulta mediante el estado de la
 admisión; SSE es opcional y no forma parte de la aceptación de B.
 
