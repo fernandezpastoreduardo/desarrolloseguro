@@ -91,11 +91,59 @@ export type PublicAuditTransparencyDeclarationV1 = {
   list: PublicAuditTransparencyPartnerListV1 | null;
 };
 
+/**
+ * Datos que el propio sitio declara recabar, él o sus socios y terceros, si se acepta. Solo nombres de datos: catálogo
+ * cerrado en orden de publicación, sin citas ni nombres de empresas. No se comparan con lo observado ni puntúan.
+ */
+export const PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1 = [
+  "precise_location", "location", "browsing_data",
+  "ip_address", "cookie_identifiers", "unique_identifiers", "device_identifiers",
+  "device_characteristics", "devices_used", "interactions", "profile_data",
+  "email", "phone", "name", "registration_data", "personal_data",
+] as const;
+export type PublicAuditTransparencyDeclaredDataCodeV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1)[number];
+
+/** Lo que dicen el aviso o muro y su panel de preferencias. La política enlazada no aporta datos. */
+export const PUBLIC_AUDIT_TRANSPARENCY_DECLARED_SOURCES_V1 = ["notice", "panel"] as const;
+export type PublicAuditTransparencyDeclaredSourceV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_DECLARED_SOURCES_V1)[number];
+
+/** Cómo llama el texto a quienes recaban o reciben el dato. Nunca un nombre propio. */
+export const PUBLIC_AUDIT_TRANSPARENCY_DECLARED_RECIPIENTS_V1 = ["partners", "providers", "third_parties", "collaborators"] as const;
+export type PublicAuditTransparencyDeclaredRecipientV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_DECLARED_RECIPIENTS_V1)[number];
+
+export const PUBLIC_AUDIT_TRANSPARENCY_DECLARED_STATUSES_V1 = ["declared", "none_recognized", "unreadable", "not_applicable"] as const;
+export type PublicAuditTransparencyDeclaredStatusV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_DECLARED_STATUSES_V1)[number];
+
+export const PUBLIC_AUDIT_TRANSPARENCY_DECLARED_UNREADABLE_REASONS_V1 = ["notice_unread", "time_limit", "read_error"] as const;
+export const PUBLIC_AUDIT_TRANSPARENCY_DECLARED_NOT_APPLICABLE_REASONS_V1 = ["no_notice", "no_accept_option"] as const;
+export type PublicAuditTransparencyDeclaredReasonV1 =
+  | (typeof PUBLIC_AUDIT_TRANSPARENCY_DECLARED_UNREADABLE_REASONS_V1)[number]
+  | (typeof PUBLIC_AUDIT_TRANSPARENCY_DECLARED_NOT_APPLICABLE_REASONS_V1)[number];
+
+export const PUBLIC_AUDIT_TRANSPARENCY_DECLARED_NOT_READ_REASONS_V1 = ["time_limit", "read_error", "not_offered"] as const;
+export type PublicAuditTransparencyDeclaredNotReadReasonV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_DECLARED_NOT_READ_REASONS_V1)[number];
+
+export type PublicAuditTransparencyDeclaredDataItemV1 = {
+  code: PublicAuditTransparencyDeclaredDataCodeV1;
+  recipients: PublicAuditTransparencyDeclaredRecipientV1[];
+  sources: PublicAuditTransparencyDeclaredSourceV1[];
+};
+
+export type PublicAuditTransparencyDeclaredDataV1 = {
+  status: PublicAuditTransparencyDeclaredStatusV1;
+  reason: PublicAuditTransparencyDeclaredReasonV1 | null;
+  sourcesRead: PublicAuditTransparencyDeclaredSourceV1[];
+  sourcesNotRead: { source: PublicAuditTransparencyDeclaredSourceV1; reason: PublicAuditTransparencyDeclaredNotReadReasonV1 }[];
+  items: PublicAuditTransparencyDeclaredDataItemV1[];
+};
+
 export type PublicAuditTransparencyMeasurementV1 = {
   measurementVersion: typeof PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1;
   observedAt: string;
   signals: PublicAuditTransparencySignalV1[];
   declaration: PublicAuditTransparencyDeclarationV1 | null;
+  /** Ausente: informe sin esta lista; no se pinta. */
+  declaredData?: PublicAuditTransparencyDeclaredDataV1;
 };
 
 export type PublicAuditTransparencyResultV1 = {
@@ -149,7 +197,9 @@ const MAX_COUNT = 100_000;
 const MAX_CATEGORIES = 64;
 
 export function parsePublicAuditTransparencyMeasurementV1(input: unknown): PublicAuditTransparencyMeasurementV1 {
-  const value = record(input, ["measurementVersion", "observedAt", "signals", "declaration"]);
+  const declaredData = isRecord(input) && Object.hasOwn(input, "declaredData");
+  const value = record(input, ["measurementVersion", "observedAt", "signals", "declaration",
+    ...(declaredData ? ["declaredData"] : [])]);
   if (value.measurementVersion !== PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1 || !isCanonicalUtc(value.observedAt) ||
       !Array.isArray(value.signals) || value.signals.length !== PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.length) invalid();
   return {
@@ -157,7 +207,57 @@ export function parsePublicAuditTransparencyMeasurementV1(input: unknown): Publi
     observedAt: value.observedAt,
     signals: value.signals.map((signal, index) => parseSignal(signal, PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1[index]!)),
     declaration: value.declaration === null ? null : parseDeclaration(value.declaration),
+    ...(declaredData ? { declaredData: parseDeclaredData(value.declaredData) } : {}),
   };
+}
+
+function parseDeclaredData(input: unknown): PublicAuditTransparencyDeclaredDataV1 {
+  const value = record(input, ["status", "reason", "sourcesRead", "sourcesNotRead", "items"]);
+  const { status, reason } = value;
+  if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_DECLARED_STATUSES_V1, status)) invalid();
+  const sourcesRead = parseClosedList(value.sourcesRead, PUBLIC_AUDIT_TRANSPARENCY_DECLARED_SOURCES_V1);
+  const sourcesNotRead = parseSourcesNotRead(value.sourcesNotRead, sourcesRead);
+  if (!Array.isArray(value.items)) invalid();
+  let previous = -1;
+  const items = value.items.map((entry): PublicAuditTransparencyDeclaredDataItemV1 => {
+    const item = record(entry, ["code", "recipients", "sources"]);
+    if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1, item.code)) invalid();
+    // En el orden del catálogo, que es el de publicación; así tampoco se repite ninguno.
+    const position = PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1.indexOf(item.code);
+    if (position <= previous) invalid();
+    previous = position;
+    const recipients = parseClosedList(item.recipients, PUBLIC_AUDIT_TRANSPARENCY_DECLARED_RECIPIENTS_V1);
+    const sources = parseClosedList(item.sources, PUBLIC_AUDIT_TRANSPARENCY_DECLARED_SOURCES_V1);
+    if (sources.length === 0 || !sources.every((source) => sourcesRead.includes(source))) invalid();
+    return { code: item.code, recipients, sources };
+  });
+  const read = status === "declared" || status === "none_recognized";
+  if ((status === "declared") !== (items.length > 0) || sourcesRead.includes("notice") !== read ||
+      (!read && sourcesRead.length > 0)) invalid();
+  if (read ? reason !== null : !isOneOf<PublicAuditTransparencyDeclaredReasonV1>(status === "unreadable"
+    ? PUBLIC_AUDIT_TRANSPARENCY_DECLARED_UNREADABLE_REASONS_V1
+    : PUBLIC_AUDIT_TRANSPARENCY_DECLARED_NOT_APPLICABLE_REASONS_V1, reason)) invalid();
+  return { status, reason: reason as PublicAuditTransparencyDeclaredReasonV1 | null, sourcesRead, sourcesNotRead, items };
+}
+
+function parseClosedList<T extends string>(input: unknown, allowed: readonly T[]): T[] {
+  if (!Array.isArray(input) || new Set(input).size !== input.length) invalid();
+  return input.map((entry) => isOneOf(allowed, entry) ? entry : invalid());
+}
+
+function parseSourcesNotRead(
+  input: unknown,
+  sourcesRead: readonly PublicAuditTransparencyDeclaredSourceV1[],
+): PublicAuditTransparencyDeclaredDataV1["sourcesNotRead"] {
+  if (!Array.isArray(input)) invalid();
+  const seen = new Set<string>(sourcesRead);
+  return input.map((entry) => {
+    const { source, reason } = record(entry, ["source", "reason"]);
+    if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_DECLARED_SOURCES_V1, source) || seen.has(source) ||
+        !isOneOf(PUBLIC_AUDIT_TRANSPARENCY_DECLARED_NOT_READ_REASONS_V1, reason)) invalid();
+    seen.add(source);
+    return { source, reason };
+  });
 }
 
 function parseSignal(input: unknown, code: PublicAuditTransparencySignalCodeV1): PublicAuditTransparencySignalV1 {

@@ -12,9 +12,17 @@ import {
 /* Chromium real contra un servidor loopback a través de un proxy loopback: sin DNS ni red externa. */
 const HOST = "scan-fixture.example.net";
 const PAGE = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body>
-<div role="dialog" aria-label="Aviso de cookies" id="cookie-banner"><p>Usamos cookies.</p><button id="fx-accept">Aceptar todo</button>
+<div role="dialog" aria-label="Aviso de cookies" id="cookie-banner"><p>Usamos cookies. Nosotros y nuestros socios tratamos su dirección IP.</p><button id="fx-accept">Aceptar todo</button>
 <button id="fx-configure">Configurar</button><button id="fx-partners">Ver nuestros socios</button></div><main><h1>Portada de prueba</h1></main>
 <script>
+document.getElementById("fx-accept").addEventListener("click", () => fetch("/pulsado-aceptar"));
+document.getElementById("fx-configure").addEventListener("click", () => {
+  const panel = document.createElement("div");
+  panel.innerHTML = "<p>Nuestros socios usan:</p><ul><li>sus datos de navegación</li></ul><button id='fx-save'>Guardar y salir</button>";
+  document.getElementById("cookie-banner").append(panel);
+  panel.querySelector("button").addEventListener("click", () => fetch("/pulsado-guardar"));
+  fetch("/abierto-configurar");
+});
 window.__tcfapi = (command, version, callback) => {
   if (command === "addEventListener") callback({ listenerId: 1, tcString: "${transparencyTestTcString([755, 756])}" }, true);
 };
@@ -76,8 +84,15 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real", () => {
     expect(Object.fromEntries(result.transparency!.signals.map(({ code, state }) => [code, state]))).toMatchObject({
       "TR-A1": "detected", "TR-A3": "not_detected", "TR-B1": "detected", "TR-C2": "detected",
     });
-    // Solo la petición de la propia página, una por carga: sin enlace a la política, `TR-A1` confirma con una segunda carga.
-    expect(requested.filter((url) => url.includes("vendor-list"))).toHaveLength(2);
+    // Datos declarados: el aviso y el panel, abierto una vez en su carga aparte; nunca pulsa «Aceptar» ni guardar.
+    expect(result.transparency!.declaredData).toEqual({ status: "declared", reason: null, sourcesRead: ["notice", "panel"],
+      sourcesNotRead: [], items: [{ code: "browsing_data", recipients: ["partners"], sources: ["panel"] },
+        { code: "ip_address", recipients: ["partners"], sources: ["notice"] }] });
+    expect(requested.filter((url) => url === "/abierto-configurar")).toHaveLength(1);
+    expect(requested.filter((url) => url.startsWith("/pulsado-"))).toEqual([]);
+    // Solo la petición de la propia página, una por carga: sin enlace a la política, `TR-A1` confirma con una segunda carga, y el panel
+    // de «datos declarados» se abre en una tercera.
+    expect(requested.filter((url) => url.includes("vendor-list"))).toHaveLength(3);
     const everything = JSON.stringify([result, diagnostics, written.mock.calls.map(([chunk]) => String(chunk))]);
     for (const marker of TRANSPARENCY_LIST_MARKERS) expect(everything).not.toContain(marker);
     written.mockRestore();

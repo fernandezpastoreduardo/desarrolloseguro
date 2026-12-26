@@ -104,7 +104,7 @@ type Report = {
 /** Ejecuta el procesador con una lectura por cada carga que pide el paso posterior y valida como el bucle del worker. */
 async function run(
   loads: (PublicAuditV2AfterReject | Error)[], options: ("accept" | "reject" | "configure")[] = ["accept", "configure"],
-  rejection = "technical_only", policyStatesExclusion = false, unverifiedLoad: number | null = null,
+  rejection = "technical_only", policyStatesExclusion = false, unverifiedLoad: number | null = null, transparency = false,
 ) {
   let next = 0;
   const observe = vi.fn(async (_url: string, _signal: AbortSignal, requested?: PublicAuditV2BrowserObserveOptions) => {
@@ -119,7 +119,7 @@ async function run(
   let tick = Date.parse("2026-12-16T10:00:00.000Z");
   const processor = createPublicAuditV2BrowserProcessor({
     runner: { execute: withNetworkPhases(async () => ({ checks: GOOD })) } as never,
-    observeBeforeChoice: observe, afterReject: true, consentStage: true,
+    observeBeforeChoice: observe, afterReject: true, consentStage: true, transparency,
     readCookiePolicy: (async (input: { buttonLabel?: string }) => policyStatesExclusion && input.buttonLabel !== undefined
       ? { status: "read", source: { priority: 2, cmpId: null, tieBreak: false, otherCandidatesCount: 0 }, declarations: [],
         declaredCount: 0, textSha256: "0".repeat(64), statesButtonExcludesAll: true }
@@ -132,7 +132,7 @@ async function run(
   const report = (result as unknown as { report: Report }).report;
   const control = (id: string) => report.score.controls.find(({ controlId }) => controlId === id)!;
   expect(() => parsePublicAuditPublicReportV2(report)).not.toThrow();
-  return { report, l2: control("L2"), l4: control("L4"), choiceLoads: next };
+  return { report, l2: control("L2"), l4: control("L4"), choiceLoads: next, requests: observe.mock.calls.map((call) => call[2]) };
 }
 
 describe("REJ2: segunda carga solo con persistencia de rastreo", () => {
@@ -313,5 +313,14 @@ describe("segunda carga sin verificar la salida", () => {
     const { l4 } = await run(
       [equivalent([tracker], changes), equivalent([tracker], changes)], undefined, "technical_only", false, 1);
     expect(l4).toEqual({ controlId: "L4", status: "not_evaluated", deduction: 0, observation: "substitute_inconclusive" });
+  });
+});
+
+describe("la segunda carga de la elección no repite Transparencia ni su lectura de datos declarados", () => {
+  it("la pide solo la primera carga", async () => {
+    const { requests } = await run([equivalent([tracker]), equivalent([tracker])], ["accept", "configure"], "technical_only",
+      false, null, true);
+    expect(requests.filter((request) => request?.afterReject === true).map((request) => request?.transparency === true))
+      .toEqual([true, false]);
   });
 });

@@ -11,21 +11,27 @@ import {
 export const PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS = {
   /** Lectura de la carga ya abierta. */
   readMs: 5_000,
-  /** Enlace de privacidad, comparación de botones y su única carga adicional. */
+  /** Enlace de privacidad, comparación de botones y su carga adicional. */
   probeMs: 8_000,
+  /** Carga aparte para leer el panel: con el margen, como mucho 10 s añadidos. */
+  declaredMs: 8_000,
   /** Margen antes de abandonar unas comprobaciones que no respetan su propio plazo. */
   probeGraceMs: 2_000,
 } as const;
 
 export type PublicAuditV2TransparencyReadFacts =
-  Omit<PublicAuditV2TransparencyPageFacts, "observedAt" | "privacyResponse" | "rejectLessVisible" | "privacyProbe">;
+  Omit<PublicAuditV2TransparencyPageFacts,
+    "observedAt" | "privacyResponse" | "rejectLessVisible" | "privacyProbe" | "panel">;
 type Probed = Pick<PublicAuditV2TransparencyPageFacts, "privacyResponse" | "rejectLessVisible" | "privacyProbe">;
+type Declared = Pick<PublicAuditV2TransparencyPageFacts, "panel">;
 
 const UNREAD: PublicAuditV2TransparencyReadFacts = {
   pageComplete: false, privacyLink: null, rejectWordingVisible: null, controlNodes: null, tcString: null,
-  vendorList: null, firstLayerToggles: null, tcfPresent: null, partnersMentioned: null,
+  vendorList: null, firstLayerToggles: null, tcfPresent: null, partnersMentioned: null, noticeText: null,
+  noticeFailure: null,
 };
 const UNPROBED: Probed = { privacyResponse: null, rejectLessVisible: null, privacyProbe: null };
+const UNDECLARED: Declared = { panel: null };
 
 export type PublicAuditV2TransparencyFailure = "timeout" | "error";
 
@@ -54,11 +60,14 @@ export function publishPublicAuditV2Transparency(
   probed: Probed | null,
   observedAt: string,
   onFailure: () => void,
+  declared: Declared | null = null,
 ): PublicAuditTransparencyMeasurementV1 {
   try {
-    return readPublicAuditV2Transparency({ ...(facts ?? UNREAD), ...(probed ?? UNPROBED), observedAt });
+    return readPublicAuditV2Transparency({
+      ...(facts ?? UNREAD), ...(probed ?? UNPROBED), ...(declared ?? UNDECLARED), observedAt,
+    });
   } catch {
     onFailure();
-    return readPublicAuditV2Transparency({ ...UNREAD, ...UNPROBED, observedAt });
+    return readPublicAuditV2Transparency({ ...UNREAD, ...UNPROBED, ...UNDECLARED, observedAt });
   }
 }

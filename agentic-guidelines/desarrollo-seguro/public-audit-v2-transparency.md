@@ -54,6 +54,24 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 28. (misma fecha, central) Para los socios **manda la cifra que el aviso enseña a la persona**; la de la lista técnica (cadena TCF) se muestra en el detalle explicando la diferencia. Sustituye a «resta la menor» de la decisión 25.
 29. (2026-12-25, central) **Se conecta lo ya observado y lo que no puede existir es «no aplica»:** con rechazo en la primera capa, `TR-B5` «no detectada» y `TR-B6` «no aplica»; primera capa leída sin casillas opcionales, `TR-B2` «no detectada» (solo primera capa); sin API del TCF, sin lista y sin mención de socios en la página, `TR-C1` y `TR-C2` «no aplica». Botones repetidos por dos gestores se comparan por nombre.
 
+30. (2026-12-26, encargo de la central; sustituye a lo recuperado de 12c) **El informe puede listar los datos que la web declara recabar si aceptas.** Solo cuentan el aviso y su panel; la política enlazada no aporta datos. Solo nombres de datos: sin citas literales, sin nombres de empresas y sin rótulos jurídicos, preceptos ni organismo. No se compara con lo observado, no resta y no es un hallazgo. Sustituye, solo para este apartado, a las decisiones 5 (no se lee texto) y a la carga adicional única de la 26.
+
+## Datos que la web declara recabar si aceptas
+
+**Fuentes:** `notice` (texto visible del aviso o muro de la carga inicial) y `panel` (en una **carga aparte**, que se descarta: un solo clic en «Configurar» o, si no lo hay, en «Ver nuestros socios», y lectura de lo que aparece una vez deja de cambiar). Nunca se pulsa «Aceptar», «Guardar» ni ningún control con palabras de aceptar, guardar, enviar o pagar. Solo con un «Aceptar» reconocido en la primera capa.
+
+**Regla de atribución:** cuenta una frase que nombra un dato, dice que se recoge o se trata y quién lo hace (la web en primera persona, o sus socios, proveedores, colaboradores o terceros). Se descarta si niega o dice que se deja de hacer, habla de rechazar, suscribirse o ejercer derechos, define en general qué es una cookie, indica cómo escribir a la web o habla de socios de un club o asociación. «Cookies de terceros», «enlaces de terceros» y similares no nombran a quien recaba. «Nuestro correo» no es un dato del visitante. La frase que anuncia con «:» alcanza a la línea siguiente y a los elementos de su lista. Ante la duda no se lista.
+
+**Catálogo cerrado, en orden de publicación:** ubicación precisa, ubicación, navegación, dirección IP, identificadores de cookies, identificadores únicos, identificador de dispositivo, características del dispositivo, dispositivos usados, interacciones, datos de perfil, correo electrónico, teléfono, nombre y apellidos, datos de registro y datos personales sin detallar.
+
+**Contrato:** campo opcional `declaredData` de `transparencyMeasurement`; ausente, no se pinta. `status`: `declared`, `none_recognized`, `unreadable` (`reason`: `notice_unread`, `time_limit`, `read_error`) o `not_applicable` (`no_notice`, `no_accept_option`); `sourcesRead`; `sourcesNotRead` (`source`, `reason`: `time_limit`, `read_error`, `not_offered`); `items` (`code`, `recipients`: `partners`, `providers`, `third_parties`, `collaborators`, vacío si solo lo dice de sí misma; `sources`). Con la salida del proxy sin verificar, «no reconocido» y «no aplica» pasan a `unreadable`. El parser de `core` rechaza claves desconocidas: `core` y `web` se despliegan antes que `worker` o a la vez. Esta unidad no pinta nada: la presentación es de `web` (RD-15, rediseño del informe), que solo pinta `status: declared`.
+
+**Límites:** el panel, 8 s (10 s como tope duro). La segunda carga de la elección no repite Transparencia.
+
+**Criterio de encendido (autorizado):** como mucho 10 s añadidos por análisis y la misma lista en 3 de 3 pasadas sobre heraldo.es y talentoypersonas.com. **Encendido el 2026-12-26** (`PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED = true`). Medido con la observación real: el panel añadió entre 1,5 y 4,5 s y cada sitio dio la misma lista en 3 de 3 (talentoypersonas.com, ninguna: «no reconocido»). En heraldo.es el panel necesita el tope de 128 túneles del proxy de salida (`nodo/TRHERALDO`); con 32 no se abre, el informe lo dice en `sourcesNotRead` y los datos salen solo del aviso, iguales en 3 de 3.
+
+**Límites de la lectura:** solo español e inglés y el vocabulario de `worker/src/public-audit-v2-transparency-declared.ts`; una frase fuera de esas formas no se reconoce, así que la lista puede quedarse corta.
+
 ## Regla única de `TR-A1` (2026-12-25, visto bueno de la central; sustituye a las anteriores sobre esta señal)
 
 1. Enlace a una política de privacidad, propio o externo: **no detectada** (`TR-A2` según toque; un enlace externo no se comprueba y `TR-A2` queda «no medida»).
@@ -93,7 +111,7 @@ Cada señal sin medir se registra en el diagnóstico interno del worker (`public
   - Los controles sin contexto de consentimiento (criterio Q13) no se clasifican: `TR-A3`, `TR-A4` y `TR-B1` quedan entonces «no medida».
 - Bandera `DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED` (`worker/src/public-audit-v2-transparency-config.ts`), **encendida** en `compose.production.yaml` (decisión 26). Conectada del registro de procesadores al ejecutor y al compositor; solo actúa con el navegador V2.
 - De la copia de la lista no sale nada del ejecutor: se guarda en memoria durante la visita y cruza solo el contrato cerrado de recuentos; lo comprueban `public-audit-v2-transparency-reading.spec.ts`, `-flag.spec.ts` y la prueba en Chromium.
-- Con la bandera encendida hay como mucho una carga adicional del sitio, solo si hay aviso con aceptar y rechazar y la carga inicial muestra diferencia; misma puerta de peticiones, cupo propio y 25 s como máximo. Nada se pulsa.
+- Con la bandera encendida hay como mucho dos cargas adicionales del sitio, con la misma puerta de peticiones y cupo propio: la de comparación de botones (solo si hay aceptar y rechazar y la carga inicial muestra diferencia; nada se pulsa) y la del panel (solo si hay «Configurar» o «Ver nuestros socios»; un clic para abrirlo, decisión 30).
 - Pendiente: `TR-D1`, `TR-D2`, el panel más allá de la primera capa, el texto de `TR-C1` (dictamen #43), la validación con sitios reales y la pieza 7 (calibración).
 
 ## Alcance y fuera de alcance
@@ -102,7 +120,7 @@ Dentro: señales de forma sobre la página de inicio y su mecanismo de consentim
 
 Fuera:
 
-- Leer o interpretar el texto libre de políticas de privacidad, cookies o condiciones.
+- Leer o interpretar el texto libre de políticas de privacidad, cookies o condiciones, salvo el aviso y su panel para los datos declarados (decisión 30), que no alimentan ninguna señal.
 - Comparar lo declarado con lo observado.
 - Opciones de interés legítimo (spec propia).
 - Aceptar, guardar preferencias, contratar o pagar.
@@ -333,7 +351,8 @@ Por informe: origen y fecha de cada dato, recuentos de socios, identificadores d
 9. Ningún texto contiene los términos prohibidos; una prueba de presentación lo verifica.
 10. A 390 y 1440 px no hay desplazamiento horizontal y cada icono tiene texto.
 11. La nota de la dimensión, cuando se muestra, lleva «No cuenta en la nota global todavía».
-12. La auditoría no pulsa «Aceptar» ni «Guardar» y no hace peticiones a terceros que la visita no hiciera .
+12. La auditoría no pulsa «Aceptar» ni «Guardar». La única petición a terceros que la visita inicial no hiciera es la que provoque el propio sitio al abrir su panel (decisión 30).
+13. Ningún dato declarado aparece sin una frase del aviso o del panel que lo nombre y diga quién lo recaba, sin negarlo; de la frase no se publica nada.
 
 ## Troceo propuesto
 

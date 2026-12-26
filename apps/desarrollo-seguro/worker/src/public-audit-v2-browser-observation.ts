@@ -8,6 +8,11 @@ import { COOKIELESS_REPEAT_BUDGET_MS } from "./public-audit-v2-cookieless-repeat
 import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import { probePublicAuditV2Transparency } from "./public-audit-v2-transparency-probes.js";
 import { readPublicAuditV2TransparencyPage, watchPublicAuditV2SiteVendorList } from "./public-audit-v2-transparency-page.js";
+import {
+  publicAuditV2TransparencyPanelControl,
+  readPublicAuditV2DeclaredPanel,
+} from "./public-audit-v2-transparency-declared-page.js";
+import { PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED } from "./public-audit-v2-transparency-reading.js";
 import { publicAuditV2TransparencyUnmeasured, type PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import { publicAuditV2TransparencyControls } from "./public-audit-v2-transparency-reading.js";
 import {
@@ -528,9 +533,34 @@ export async function observePublicAuditV2BeforeChoice(
           gate.exitAuxiliaryBudget();
         }
       }
+      let declared = null;
+      if (PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED && transparencyReading !== null) {
+        const reading = transparencyReading;
+        const quotas = new CookielessAuxStages();
+        gate.enterAuxiliaryBudget(quotas);
+        try {
+          const panel = await withinPublicAuditV2TransparencyLimit(() => readPublicAuditV2DeclaredPanel({
+            url: page.url(),
+            control: publicAuditV2TransparencyPanelControl(reading.facts.controlNodes),
+            openContext: async () => {
+              quotas.openStage();
+              return { context: await createGatedObservationContext(browser, {
+                gate, ledger, onBlocked: () => undefined, onCreated: (created) => session.attachExtraContext(created),
+              }) };
+            },
+            budgetMs: auxProbeBudgetMs(PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.declaredMs, performance.now() - startedAt),
+            signal: stop.signal,
+          }), PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.declaredMs + PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.probeGraceMs,
+            // Sin respuesta, la lista dice que el panel no se leyó.
+            () => undefined);
+          declared = { panel };
+        } finally {
+          gate.exitAuxiliaryBudget();
+        }
+      }
       let interpretFailed = false;
       transparency = publishPublicAuditV2Transparency(transparencyReading?.facts ?? null, probed, now().toISOString(),
-        () => { interpretFailed = true; });
+        () => { interpretFailed = true; }, declared);
       transparencyUnmeasured = publicAuditV2TransparencyUnmeasured(transparency, {
         read: readFailure, probe: probeFailure, interpretFailed, unread: transparencyReading?.unread ?? [],
         pageComplete: transparencyReading?.facts.pageComplete === true,
