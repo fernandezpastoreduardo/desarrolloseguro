@@ -17,7 +17,6 @@ const guardScript = path.join(here, 'db-recreate-guard.sh');
 const windowScript = path.join(here, 'db-log-window.sh');
 const purgeScript = path.join(here, 'db-backup-purge.sh');
 const libScript = path.join(here, 'lib-ops.sh');
-const migrationsScript = path.join(here, 'migrations-check.sh');
 const overrideFile = path.join(repo, 'docker', 'log-rotation', 'compose.db-logging.yaml');
 const journaldGuide = path.join(repo, 'agentic-guidelines', 'desarrollo-seguro', 'ops-journald-guia.md');
 const doublesDir = path.join(here, 'test-doubles');
@@ -42,6 +41,10 @@ function makeSandbox() {
   fs.writeFileSync(path.join(dir, 'calls.log'), '');
   fs.mkdirSync(path.join(dir, 'state'));
   fs.mkdirSync(path.join(dir, 'backups'));
+  fs.mkdirSync(path.join(dir, 'secrets'));
+  for (const s of ['development_security_admin_password', 'development_security_database_tls.crt', 'development_security_database_tls.key']) {
+    fs.writeFileSync(path.join(dir, 'secrets', s), 'synthetic-only\n');
+  }
   // Proyecto simulado: fixture del compose base, scripts reales del repo y el override real.
   fs.writeFileSync(
     path.join(dir, 'compose.production.yaml'),
@@ -136,7 +139,8 @@ function runWindow(sb) {
       DS_OPS_CONFIRM: 'RECREAR-BD-LOGS',
       DS_OPS_HEALTH_TIMEOUT_S: '2',
       DS_OPS_RESTORE_TIMEOUT_S: '3',
-      DS_OPS_MIGRATION_CHECK_CMD: migrationsScript,
+      DS_OPS_DB_VOLUME: 'development-security-postgres-pg19',
+      DEVELOPMENT_SECURITY_SECRETS_DIR: path.join(sb.dir, 'secrets'),
     },
   });
 }
@@ -263,14 +267,6 @@ test('guardia: con marcador v1 usa base + override y compara con ese mismo conju
   assert.match(outOf(r), /db_guard=ok mode=log-override/);
 });
 
-// ---------------------------------------------------------------- modo del índice
-
-test('migrations-check.sh es ejecutable en el índice de git (el guardia exige -x; el modo del fichero local no basta)', () => {
-  const r = spawnSync('git', ['-C', repo, 'ls-files', '-s', '--', 'scripts/ops/migrations-check.sh'], { encoding: 'utf8' });
-  assert.equal(r.status, 0, outOf(r));
-  assert.match(r.stdout, /^100755 /u, `modo en el índice: ${r.stdout.trim()}`);
-});
-
 // ---------------------------------------------------------------- purga de backups
 
 function writeBackup(dir, daysAgo, status) {
@@ -353,17 +349,6 @@ test('purga: plazo en una sola constante (lib-ops.sh) y sin literales 30 en los 
     const text = fs.readFileSync(f, 'utf8');
     assert.doesNotMatch(text, /(^|[^0-9])30([^0-9]|$)/mu, `${path.basename(f)} no debe repetir el plazo`);
   }
-});
-
-// ---------------------------------------------------------------- comprobación de migraciones
-
-test('migraciones: la comprobación es el comando real del repo y pasa sobre el registro actual', () => {
-  assert.ok(fs.existsSync(migrationsScript), 'falta scripts/ops/migrations-check.sh');
-  const pkg = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
-  assert.equal(pkg.scripts['migrations:check'], 'node scripts/check-migration-registry.mjs');
-  const r = spawnSync('bash', [migrationsScript], { encoding: 'utf8', env: process.env });
-  assert.equal(r.status, 0, outOf(r));
-  assert.match(outOf(r), /Migration registry check passed/);
 });
 
 // ---------------------------------------------------------------- guía de journald

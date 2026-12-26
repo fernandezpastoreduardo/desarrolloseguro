@@ -60,6 +60,16 @@ function run(script, args, env) {
   return { rc: r.status, out: `${r.stdout}${r.stderr}` };
 }
 
+// Secretos sintéticos de la BD dentro del mktemp de la prueba.
+function secretsDir(dir) {
+  const d = path.join(dir, 'secrets');
+  fs.mkdirSync(d, { recursive: true });
+  for (const s of ['development_security_admin_password', 'development_security_database_tls.crt', 'development_security_database_tls.key']) {
+    fs.writeFileSync(path.join(d, s), 'synthetic-only\n');
+  }
+  return d;
+}
+
 const windowEnv = (sb, extra = {}) => {
   const h = new Date().getUTCHours();
   return {
@@ -75,16 +85,11 @@ const windowEnv = (sb, extra = {}) => {
     DS_OPS_CONFIRM: 'RECREAR-BD-LOGS',
     DS_OPS_HEALTH_TIMEOUT_S: '2',
     DS_OPS_RESTORE_TIMEOUT_S: '3',
-    DS_OPS_MIGRATION_CHECK_CMD: path.join(sb.dir, 'migrate-check.sh'),
+    DS_OPS_DB_VOLUME: 'development-security-postgres-pg19',
+    DEVELOPMENT_SECURITY_SECRETS_DIR: secretsDir(sb.dir),
     ...extra,
   };
 };
-
-function writeMigrateCheck(sb, rc) {
-  const f = path.join(sb.dir, 'migrate-check.sh');
-  fs.writeFileSync(f, `#!/usr/bin/env bash\necho ran >> "${sb.dir}/migrate.marker"\nexit ${rc}\n`);
-  fs.chmodSync(f, 0o755);
-}
 
 // ---------------------------------------------------------------- journald
 
@@ -194,7 +199,6 @@ test('backup: si pg_restore falla, rc 3 y no hay manifest verificado', () => {
 
 test('ventana: plan por defecto no para, no recrea ni hace backup', () => {
   const sb = makeSandbox();
-  writeMigrateCheck(sb, 0);
   const r = run(windowScript, ['plan'], windowEnv(sb));
   assert.equal(r.rc, 0, r.out);
   assert.match(r.out, /db_window=plan/);
@@ -204,7 +208,6 @@ test('ventana: plan por defecto no para, no recrea ni hace backup', () => {
 
 test('ventana: sin modo se comporta como plan (dry-run por defecto)', () => {
   const sb = makeSandbox();
-  writeMigrateCheck(sb, 0);
   const r = run(windowScript, [], windowEnv(sb));
   assert.equal(r.rc, 0, r.out);
   assert.equal(sb.calls().filter((x) => x.includes('--force-recreate')).length, 0);
@@ -212,7 +215,6 @@ test('ventana: sin modo se comporta como plan (dry-run por defecto)', () => {
 
 test('ventana: apply sin DS_OPS_CONFIRM se rechaza (rc 2) sin efectos', () => {
   const sb = makeSandbox();
-  writeMigrateCheck(sb, 0);
   const r = run(windowScript, ['apply'], windowEnv(sb, { DS_OPS_CONFIRM: '' }));
   assert.equal(r.rc, 2, r.out);
   assert.match(r.out, /reason=confirmation_missing/);
@@ -221,7 +223,6 @@ test('ventana: apply sin DS_OPS_CONFIRM se rechaza (rc 2) sin efectos', () => {
 
 test('ventana: apply fuera de la ventana UTC se rechaza (rc 4) sin efectos', () => {
   const sb = makeSandbox();
-  writeMigrateCheck(sb, 0);
   const h = new Date().getUTCHours();
   const r = run(windowScript, ['apply'], windowEnv(sb, { DS_OPS_WINDOW_UTC: `${(h + 2) % 24}-${(h + 3) % 24}` }));
   assert.equal(r.rc, 4, r.out);
@@ -231,7 +232,6 @@ test('ventana: apply fuera de la ventana UTC se rechaza (rc 4) sin efectos', () 
 
 test('ventana: si el backup verificado falla, no se recrea nada (rc 3)', () => {
   const sb = makeSandbox();
-  writeMigrateCheck(sb, 0);
   const r = run(windowScript, ['apply'], windowEnv(sb, { DOUBLE_COUNTS_RESTORED: 'public|users|9' }));
   assert.equal(r.rc, 3, r.out);
   assert.match(r.out, /reason=backup_not_verified/);
@@ -240,7 +240,6 @@ test('ventana: si el backup verificado falla, no se recrea nada (rc 3)', () => {
 
 test('ventana: apply completo hace backup verificado, recrea con el override de logs, comprueba y no borra volúmenes', () => {
   const sb = makeSandbox();
-  writeMigrateCheck(sb, 0);
   const r = run(windowScript, ['apply'], windowEnv(sb));
   assert.equal(r.rc, 0, r.out);
   assert.match(r.out, /db_window=ok/);
@@ -249,13 +248,11 @@ test('ventana: apply completo hace backup verificado, recrea con el override de 
   const recreate = c.findIndex((x) => x.includes('--force-recreate') && x.includes('db-logging'));
   const backup = c.findIndex((x) => x.includes('--format=custom'));
   assert.ok(backup >= 0 && recreate > backup, 'el backup verificado debe ir antes de recrear');
-  assert.ok(fs.existsSync(path.join(sb.dir, 'migrate.marker')), 'debe ejecutar la comprobación de migraciones');
-  assert.equal(c.filter((x) => !isOwnRestoreRemoval(x) && / down |volume|-v |system prune/.test(x)).length, 0);
+  assert.equal(c.filter((x) => !isOwnRestoreRemoval(x) && / down |volume (rm|prune)|--volumes| -v |system prune/.test(x)).length, 0);
 });
 
 test('ventana: ya aplicada es idempotente (already_applied, sin backup ni recreación)', () => {
   const sb = makeSandbox({ logcfg: APPLIED });
-  writeMigrateCheck(sb, 0);
   const r = run(windowScript, ['apply'], windowEnv(sb));
   assert.equal(r.rc, 0, r.out);
   assert.match(r.out, /db_window=already_applied/);
@@ -264,7 +261,6 @@ test('ventana: ya aplicada es idempotente (already_applied, sin backup ni recrea
 
 test('ventana: si la BD no queda sana tras recrear, revierte a la config base y sale con rc 5', () => {
   const sb = makeSandbox();
-  writeMigrateCheck(sb, 0);
   const r = run(windowScript, ['apply'], windowEnv(sb, { DOUBLE_HEALTH_NEW: 'unhealthy' }));
   assert.equal(r.rc, 5, r.out);
   assert.match(r.out, /db_window=reverted/);
@@ -276,31 +272,20 @@ test('ventana: si la BD no queda sana tras recrear, revierte a la config base y 
 
 test('ventana: si el límite de logs no queda aplicado, revierte y sale con rc 6', () => {
   const sb = makeSandbox();
-  writeMigrateCheck(sb, 0);
   const r = run(windowScript, ['apply'], windowEnv(sb, { DOUBLE_NO_LOG_APPLY: '1' }));
   assert.equal(r.rc, 6, r.out);
   assert.match(r.out, /reason=log_rotation_not_applied/);
   assert.equal(fs.readFileSync(path.join(sb.dir, 'logcfg'), 'utf8'), BASE);
 });
 
-test('ventana: si la comprobación de migraciones falla, revierte y sale con rc 6', () => {
-  const sb = makeSandbox();
-  writeMigrateCheck(sb, 1);
-  const r = run(windowScript, ['apply'], windowEnv(sb));
-  assert.equal(r.rc, 6, r.out);
-  assert.match(r.out, /reason=migration_check_failed/);
-  assert.equal(fs.readFileSync(path.join(sb.dir, 'logcfg'), 'utf8'), BASE);
-});
-
 test('ventana: rollback explícito recrea sin el override y no restaura datos', () => {
   const sb = makeSandbox({ logcfg: APPLIED });
-  writeMigrateCheck(sb, 0);
   const r = run(windowScript, ['rollback'], windowEnv(sb));
   assert.equal(r.rc, 0, r.out);
   assert.match(r.out, /db_window=rollback_ok/);
   assert.equal(fs.readFileSync(path.join(sb.dir, 'logcfg'), 'utf8'), BASE);
   const c = sb.calls();
-  assert.equal(c.filter((x) => x.includes('--format=custom') || x.includes(' rm ') || /volume/.test(x)).length, 0);
+  assert.equal(c.filter((x) => x.includes('--format=custom') || x.includes(' rm ') || /volume (rm|prune)|--volumes/.test(x)).length, 0);
 });
 
 // ---------------------------------------------------------------- guardia previa al despliegue
@@ -345,7 +330,6 @@ test('guardia: falta el compose del despliegue (rc 2)', () => {
 
 test('ventana: falta una variable obligatoria (sin valor por defecto que oculte el error)', () => {
   const sb = makeSandbox();
-  writeMigrateCheck(sb, 0);
   const env = windowEnv(sb);
   delete env.DS_OPS_BACKUP_DIR;
   const r = run(windowScript, ['plan'], env);

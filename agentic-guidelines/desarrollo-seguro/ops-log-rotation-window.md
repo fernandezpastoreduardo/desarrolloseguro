@@ -43,13 +43,18 @@ Compose reales en un laboratorio efímero, con la copia de `db-backup-verify.sh`
 El override pone en el servicio de la BD un label `ds.ops.log-rotation=v1`. Ese label es el **marcador**: solo lo tiene
 un contenedor recreado por la ventana.
 
-- **Antes de la ventana**: el guardia ve que el contenedor no tiene marcador, calcula el hash con
-  `compose.production.yaml` solo, y lo compara con el del contenedor. Coinciden: `db_guard=ok mode=base`. El despliegue
-  no añade el override.
+- **Cómo compara**: resuelve los montajes relativos contra el directorio de proyecto del contenedor (label
+  `com.docker.compose.project.working_dir`), porque cada despliegue llega en una release nueva. Sin esto
+  `./docker/postgres-pg_hba.conf` cambiaba de ruta y el guardia salía siempre `blocked`. Aparte compara el contenido de
+  `pg_hba.conf` entre las dos releases (`reason=pg_hba_changed`). La retención conserva la release que la BD usa.
+- **Antes de la ventana**: sin marcador, compara con `compose.production.yaml` solo. Si la BD se creó con un bloque de
+  Compose distinto del actual saldrá `db_guard=blocked`; el despliegue no la nombra y continúa. No se ha comprobado con
+  cuál se creó la del VPS.
 - **Después de la ventana**: el contenedor tiene marcador. El guardia calcula el hash con los dos ficheros y coincide:
   `db_guard=ok mode=log-override`. El despliegue añade el override a todas sus órdenes `docker compose`.
 - **Deriva**: si la configuración de la BD en el compose cambia sin ventana, el hash no coincide: `db_guard=blocked`,
-  rc 1, y el despliegue aborta (rc 4) antes de levantar nada.
+  rc 1. El despliegue actual no nombra la BD, así que lo anota (`db_guard_drift_not_targeted`) y continúa; solo abortaría
+  (rc 4) si una orden llegara a nombrarla.
 - **Marcador desconocido** (cualquier valor distinto de `v1`): rc 2 y el despliegue aborta.
 
 Un despliegue normal **no recrea la BD**: sus órdenes `up` no incluyen el servicio de la BD. La prueba de contrato
@@ -64,26 +69,32 @@ Si se hace `rollback`, la BD vuelve a la configuración base sin marcador. El si
 1. Confirmación y ventana. Si no, rc 2 o 4 sin efectos.
 2. Un único contenedor de la BD en el proyecto. Si no, rc 2.
 3. Si el límite ya está aplicado: `already_applied`, rc 0, sin backup ni recreación.
-4. Backup verificado con `db-backup-verify.sh backup`. Si no verifica: rc 3, sin recrear nada.
-5. `docker compose -f base -f db-logging.yaml up -d --no-deps --force-recreate <bd>`.
-6. Salud `healthy` dentro de `DS_OPS_HEALTH_TIMEOUT_S`. Si no: vuelta atrás, rc 5.
-7. Comprobaciones: el LogConfig del contenedor contiene `max-size 50m` y `max-file 5` (si no, vuelta atrás, rc 6), y
-   `DS_OPS_MIGRATION_CHECK_CMD` sale con 0 (si no, vuelta atrás, rc 6).
+4. **Precondiciones** (solo lectura; si falla alguna, rc 8 y no se toca nada), con la configuración nueva y con la de
+   vuelta atrás:
+   - `DEVELOPMENT_SECURITY_SECRETS_DIR` contiene la contraseña de administración y el certificado y la clave TLS de la BD;
+   - el volumen montado es `DS_OPS_DB_VOLUME` (`development-security-postgres-pg19`), y el compose montaría ese mismo;
+   - `PGDATA` del compose es el del contenedor que corre, y está dentro del volumen;
+   - la imagen del compose es la del contenedor que corre (misma etiqueta y mismo identificador);
+   - la base responde y tiene tablas.
+5. Backup verificado con `db-backup-verify.sh backup`. Si no verifica: rc 3, sin recrear nada.
+6. `docker compose -f base -f db-logging.yaml up -d --no-deps --no-build --pull never --force-recreate <bd>`.
+7. Salud `healthy` dentro de `DS_OPS_HEALTH_TIMEOUT_S`. Si no: vuelta atrás, rc 5.
+8. El LogConfig contiene `max-size 50m` y `max-file 5`, y la base tiene las mismas tablas que antes. Si no: vuelta
+   atrás, rc 6.
 
 La vuelta atrás recrea con la configuración base del compose. Si tampoco queda sana, sale con rc 7 para intervención
-manual. `rollback` hace solo la vuelta atrás. **No restaura datos**: para eso está el backup verificado.
-
-## Comprobación de migraciones (`DS_OPS_MIGRATION_CHECK_CMD`)
-
-Valor previsto: `scripts/ops/migrations-check.sh`, que ejecuta el mismo comando que `pnpm run migrations:check`
-(`node scripts/check-migration-registry.mjs`). **Es estática**: compara el registro de migraciones con los `.sql`. No mira
-la BD viva. La aplicación real de migraciones en cada despliegue la hace el servicio `development-security-migrate`.
+manual. `rollback` hace solo la vuelta atrás, con las mismas precondiciones. **No restaura datos**: para eso está el
+backup verificado. En el host solo hacen falta `bash`, `docker` y `openssl` (no `node`).
 
 ## Copia previa a la ventana
 
 La ventana usa el mismo `db-backup-verify.sh` que la copia diaria. Si la copia diaria está instalada en el host, pasa a
 la ventana el mismo `DS_OPS_BACKUP_DIR` y la misma clave (`/etc/ds-backup/ds-backup.env`): así la copia previa queda bajo
 la purga diaria y no se crea una segunda clave. Para restaurar, `db-backup-restore.sh` (`ops-backup-cifrado.md`).
+
+**La purga diaria borra la copia previa** en cuanto hay otra verificada más reciente (con la copia instalada, la de las
+03:30 UTC siguientes). Si se quiere conservar como punto de vuelta, hay que copiar su `.dump.enc` y su `.manifest` fuera
+de `DS_OPS_BACKUP_DIR` antes de esa hora, y borrarlos a mano dentro del plazo de conservación.
 
 ## Prerrequisitos antes de aplicar en un host
 
@@ -113,8 +124,14 @@ Su `compose.production.yaml` y su `docker/log-rotation/compose.db-logging.yaml` 
 Nombre de proyecto de Compose: `desarrollo-seguro`. La ventana recrea la BD con esa configuración, no con la de la
 release que se estaba ejecutando.
 
-Variables: las `DS_OPS_*` se pasan en la propia sesión del operador (ver «Variables» en `scripts/ops/db-log-window.sh`).
-El despliegue no necesita ninguna variable nueva: solo `AUDIT_ALLOWED_NETWORKS` y `DS_HOST_PUBLIC_IPV4`.
+Variables, en la propia sesión del operador (ver «Variables» en `scripts/ops/db-log-window.sh`). Además de las `DS_OPS_*`:
+
+```bash
+export DEVELOPMENT_SECURITY_SECRETS_DIR=/opt/desarrollo-seguro/secrets   # sin ella fallan recreación y vuelta atrás
+export DS_OPS_DB_VOLUME=development-security-postgres-pg19
+```
+
+Sin `DEVELOPMENT_SECURITY_SECRETS_DIR` el compose busca los secretos en `./.secrets` de la release, que no existe.
 
 Clave de las copias: `DS_OPS_BACKUP_KEY_FILE` es obligatoria en `plan`, `apply` y `rollback`. Es una ruta fuera del
 repositorio y de las releases. Si el fichero no existe, `apply` la genera: cópiala fuera del host antes de depender de
@@ -123,18 +140,37 @@ las copias (`ops-backup-cifrado.md`).
 Pasos (con `R` = directorio de la release):
 
 1. `cd R`
-2. Plan, sin efectos: `DS_OPS_PROJECT=desarrollo-seguro DS_OPS_COMPOSE_FILE=$R/compose.production.yaml
+2. Plan, sin efectos (ya comprueba las precondiciones; debe salir `preflight=ok`): `DS_OPS_PROJECT=desarrollo-seguro DS_OPS_COMPOSE_FILE=$R/compose.production.yaml
    DS_OPS_LOG_OVERRIDE_FILE=$R/docker/log-rotation/compose.db-logging.yaml DS_OPS_DB_SERVICE=development-security-database`
    más el resto de `DS_OPS_*` de producción → `bash scripts/ops/db-log-window.sh plan`. Debe salir `state=pending` o `already_applied`.
 3. Aplicar, solo dentro de `DS_OPS_WINDOW_UTC`: `DS_OPS_CONFIRM=RECREAR-BD-LOGS` → `bash scripts/ops/db-log-window.sh apply`.
-   Hace copia verificada, recrea con el override, comprueba salud y migraciones. Si algo falla, revierte o no toca la BD.
+   Hace copia verificada, recrea con el override, comprueba salud y tablas. Si algo falla, revierte o no toca la BD.
 4. Comprobación: el contenedor lleva `ds.ops.log-rotation=v1` y los despliegues siguientes muestran `db_guard=ok mode=log-override`.
 5. Vuelta atrás, si hace falta: `bash scripts/ops/db-log-window.sh rollback` (no restaura datos: para eso está la copia verificada).
 
 Espacio libre: el despliegue aborta antes de construir si hay menos de 10 GB libres (`scripts/ops/disk-free-guard.sh`).
 
+## Rotación forzada por antigüedad (dictamen 29 E.3): propuesta, sin aplicar
+
+El límite de Compose es de tamaño (`50m` × 5 = 250 MB por contenedor; 10 contenedores, 2,5 GB). Un servicio que escriba
+poco no llega a rotar, así que la edad no tiene tope. Para no pasar de 30 días hay tres vías:
+
+| Vía | Edad máxima | Coste y riesgo |
+|---|---|---|
+| A. Recrear los contenedores cada P días | P, más el retraso si una pasada falla. Con P = 21 quedan 9 días de margen. | Corte en cada pasada, también de la BD (ventana con copia). Hay que programarla y vigilarla. |
+| B. `logrotate` diario sobre los `*-json.log`, con k = 20 copias | (k + 1) × 1 día = 21 días. | Sin cortes, pero Docker desaconseja que otra herramienta toque esos ficheros. |
+| C. Driver `journald` en los servicios | `MaxRetentionSec` + `MaxFileSec` = 21 + 1 = 22 días, ya aplicado en el VPS. | Un cambio de compose y, para la BD, una ventana. Comparte el tope de 1 GiB del host. |
+
+**Propuesta: C.** Reutiliza un límite de edad que ya existe y no necesita tareas periódicas. Con 1 GiB para 22 días caben
+unos 46 MiB al día entre todo el host; por encima, journald borra antes (nunca después). Antes de aplicarla hay que medir
+en el VPS el volumen diario (`journalctl --disk-usage`), y comprobar qué copia a syslog y con qué rotación: con 3 semanas
+de copias rotadas cada semana, una entrada vive como mucho 28 días, pero con rotación por otra cadencia hay que rehacer
+la cuenta. Si se decide antes de ejecutar la ventana de la BD, conviene hacer las dos cosas en la misma recreación.
+
 ## No verificado
 
+- Ensayo con Docker real del servicio de BD de `compose.production.yaml`, con releases en directorios distintos y sin
+  `node` en el PATH: abortos por secretos, volumen, `PGDATA` e imagen sin recrear; ventana, vuelta atrás y guardia.
 - Docker y Compose reales: probados en un laboratorio efímero (proyecto único, recursos etiquetados, limpieza por nombre).
   El laboratorio incluye la copia cifrada, su restauración y el borrado del volumen de la restauración. No se ha probado
   journald ni systemd reales, ni ningún servidor. La BD del lab usa la imagen declarada en el repo y

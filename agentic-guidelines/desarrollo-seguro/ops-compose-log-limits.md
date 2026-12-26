@@ -8,7 +8,7 @@ Se definen una sola vez (`x-ds-logging`) y cada servicio las referencia.
 
 **La BD (`development-security-database`) queda fuera a propósito.** Cambiar su bloque de Compose cambia su hash de
 configuración, y una orden `up` que la nombrara la recrearía sin copia previa ni ventana. Su límite lo pone la ventana
-manual con `docker/log-rotation/compose.db-logging.yaml` (`ops-log-rotation-window.md`, rama OPS2R).
+manual con `docker/log-rotation/compose.db-logging.yaml` (`ops-log-rotation-window.md`).
 
 Fuera de alcance: los contenedores que el coordinador crea con `docker run` (no son servicios de Compose), el proxy
 público del VPS, journald y syslog.
